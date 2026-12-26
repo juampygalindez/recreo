@@ -41,7 +41,10 @@ export function Account() {
   if (demo)
     return (
       <Screen back>
-        <Head title="Tu cuenta" sub="Estás mirando un ejemplo con datos inventados. Salí del ejemplo para usar tu cuenta." />
+        <Head
+          title="Tu cuenta"
+          sub={`Estás mirando un ejemplo con datos inventados.${SERVER ? ' Salí del ejemplo para usar tu cuenta.' : ''}`}
+        />
         <Btn
           kind="pri"
           big
