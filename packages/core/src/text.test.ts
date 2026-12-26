@@ -47,6 +47,8 @@ test('courses as teachers write them', () => {
   expect(t('3° 2ª Historia; 1ro C Prácticas del Lenguaje')).toEqual(['3° 2ª|Historia', '1° C|Prácticas del Lenguaje']);
   expect(t('5to Física')).toEqual(['5°|Física']);
   expect(t('2B')).toEqual(['2° B|']);
+  expect(t('3B 3C y 4A Lengua')).toEqual(['3° B|Lengua', '3° C|Lengua', '4° A|Lengua']);
+  expect(t('3B Lengua 5° A Literatura')).toEqual(['3° B|Lengua', '5° A|Literatura']);
   expect(t('Taller')).toEqual(['?Taller']);
 });
 test('rosters', () => {

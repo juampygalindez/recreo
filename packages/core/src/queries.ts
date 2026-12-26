@@ -129,9 +129,9 @@ export type Action =
   | { do: 'mark'; course: string; of: string; student: string }
   | { do: 'setMark'; course: string; of: string; student: string; v: string }
   | { do: 'assessment'; course: string; id: string | null }
-  | { do: 'term'; term: number }
+  | { do: 'term'; course: string; term: number }
   | { do: 'roster'; course: string }
-  | { do: 'averages'; course: string }
+  | { do: 'averages'; course: string; term: number }
   | { do: 'course'; course: string; tab: Tab }
   | { do: 'student'; student: string; course: string }
   | { do: 'reminderDone'; id: string }
@@ -181,7 +181,7 @@ export function issues(db: Store, c: C, term: number, now: Now): Issue[] {
         kind: 'term',
         text: `Este es el ${P.name}, que terminó el ${shortDate(P.to)}.`,
         button: 'Ir al actual',
-        action: { do: 'term', term: current },
+        action: { do: 'term', course, term: current },
       });
     for (const e of evs) {
       if (!e.date)
@@ -243,7 +243,7 @@ export function issues(db: Store, c: C, term: number, now: Now): Issue[] {
         count: noClose,
         text: `${plural(noClose, 'nota', 'notas')} de cierre por poner.`,
         button: 'Usar promedios',
-        action: { do: 'averages', course },
+        action: { do: 'averages', course, term },
       });
     const far = st.filter(s => {
       const f = markValue(db, c, k, s.id),
@@ -462,18 +462,16 @@ export const calendar = (db: Store): CalendarItem[] =>
           .filter(a => a.date)
           .map((a): CalendarItem => ({ id: a.id, date: a.date, title: `${a.name}, ${c.name}`, kind: 'assessment', course: c.id })),
       ),
-      ...db
-        .all('reminder')
-        .map((r): CalendarItem => ({
-          id: r.id,
-          date: r.date,
-          title: r.title,
-          kind: 'reminder',
-          remind: r.remind,
-          ...(r.course ? { course: r.course } : {}),
-          ...(r.school ? { school: r.school } : {}),
-          ...(r.done ? { done: true } : {}),
-        })),
+      ...db.all('reminder').map((r): CalendarItem => ({
+        id: r.id,
+        date: r.date,
+        title: r.title,
+        kind: 'reminder',
+        remind: r.remind,
+        ...(r.course ? { course: r.course } : {}),
+        ...(r.school ? { school: r.school } : {}),
+        ...(r.done ? { done: true } : {}),
+      })),
     ].sort((a, b) => a.date.localeCompare(b.date)),
   );
 /** Phone notifications to have scheduled: one morning notice per reminder and per term close. */

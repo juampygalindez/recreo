@@ -135,7 +135,7 @@ export type ParsedCourse = { ok: true; name: string; subject: string } | { ok: f
 /** "3B Lengua, 5° A Literatura". A subject written once covers the courses next to it. */
 export function parseCourses(text: string): ParsedCourse[] {
   const out = String(text)
-    .split(/[,;\n]+|\s+y\s+(?=\d)/i)
+    .split(/[,;\n]+|\s+y\s+(?=\d)|\s+(?=\d{1,2}\s*[°º]?\s*[a-z](?![a-zñáéíóú]))/i)
     .map(t => t.trim())
     .filter(Boolean)
     .map((t): ParsedCourse => {

@@ -1,5 +1,5 @@
 import type { Action, Now, Store } from '@recreo/core';
-import { currentTerm, hhmm, isoDay, setMark, setReminderDone, useAverages as fillAverages } from '@recreo/core';
+import { hhmm, isoDay, setMark, setReminderDone, useAverages as fillAverages } from '@recreo/core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AssessmentForm } from '../forms/AssessmentForm.tsx';
 import { CourseForm } from '../forms/CourseForm.tsx';
@@ -112,15 +112,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return show(<AssessmentForm course={a.course} id={a.id} />);
         case 'term':
           close();
-          return go(location.pathname + `?periodo=${a.term + 1}`);
+          return go(to.course(a.course, 'notas', { periodo: a.term + 1 }));
         case 'roster':
           return show(<RosterForm course={a.course} />, 'firm');
-        case 'averages': {
-          const c = db.get('course', a.course)!,
-            term = Number(new URLSearchParams(location.search).get('periodo') ?? currentTerm(db, c, now) + 1) - 1;
-          fillAverages(db, c, term);
+        case 'averages':
+          fillAverages(db, db.get('course', a.course)!, a.term);
           return toast('Cierre completado con los promedios redondeados. Podés cambiar cualquiera.', true);
-        }
         case 'course':
           close();
           return go(to.course(a.course, a.tab));

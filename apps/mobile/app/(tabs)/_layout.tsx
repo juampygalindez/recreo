@@ -1,0 +1,39 @@
+import { needsSetup, THEME } from '@recreo/core';
+import { router, Tabs } from 'expo-router';
+import { useSyncExternalStore } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { useApp, useDb } from '../../src/lib/app.tsx';
+import { Setup } from '../../src/pages/Setup.tsx';
+import { Brand, TabBar } from '../../src/ui/Frame.tsx';
+import { T } from '../../src/ui/kit.tsx';
+
+export default function TabsLayout() {
+  const db = useDb(),
+    { user, syncer } = useApp();
+  const synced = useSyncExternalStore(
+    fn => syncer?.subscribe(fn) ?? (() => {}),
+    () => !syncer || syncer.lastSync !== null || ['error', 'offline', 'auth'].includes(syncer.status),
+  );
+  if (needsSetup(db))
+    return user && !synced ? (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: THEME.sea }}>
+        <Brand />
+        <T>Trayendo tus cursos…</T>
+        <ActivityIndicator color={THEME.ink} />
+      </View>
+    ) : (
+      <Setup />
+    );
+  return (
+    <Tabs
+      screenOptions={{ headerShown: false }}
+      tabBar={({ state }) => (
+        <TabBar at={state.routes[state.index]!.name} onGo={name => router.navigate(name === 'index' ? '/' : `/${name}`)} />
+      )}
+    >
+      {['index', 'cursos', 'calendario', 'informes'].map(name => (
+        <Tabs.Screen key={name} name={name} />
+      ))}
+    </Tabs>
+  );
+}

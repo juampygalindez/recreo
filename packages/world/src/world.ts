@@ -36,6 +36,8 @@ export interface WorldOptions {
   present?: () => void;
   still?: () => boolean;
   shadowSize?: number;
+  /** The phone took the surface away in the middle of a frame. Without this, the error is thrown. */
+  onLost?(error: unknown): void;
 }
 interface Tween {
   start: number;
@@ -513,8 +515,14 @@ export class World {
       this.dirty = false;
       this.lastFrame = now;
       this.frames++;
-      this.r.render(this.scene, this.cam);
-      this.o.present?.();
+      try {
+        this.r.render(this.scene, this.cam);
+        this.o.present?.();
+      } catch (e) {
+        if (!this.o.onLost) throw e;
+        this.setVisible(false);
+        return this.o.onLost(e);
+      }
     }
     if (this.tweens.size || idle) this.wake();
   };
