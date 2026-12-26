@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import './core.js';
+import './data.js';
+const { parseMark, parseClip, findStudent, parseQuick, readSheet, regions } = Core;
+assert.deepEqual(parseMark(''), { empty: true });
+assert.deepEqual(parseMark('7,5'), { n: 7.5 });
+assert.deepEqual(parseMark('A'), { aus: true });
+assert.equal(parseMark('75').sug, 7.5);
+assert.ok(parseMark('0').err && parseMark('hola').err && parseMark('11').err);
+assert.deepEqual(parseClip('8\t9\r\n7\t\r\n'), [['8', '9'], ['7', '']]);
+const st = [{ ape: 'Benítez', nom: 'Ana' }, { ape: 'Benítez', nom: 'Luca' }, { ape: 'Sosa', nom: 'Sofía' }];
+assert.equal(findStudent('Benitez', st), null, 'ambiguous names never pick somebody');
+assert.equal(findStudent('BENITEZ, luca', st), st[1]);
+assert.deepEqual(parseQuick('sofia 8.5', st), { who: st[2], kind: 'nota', value: '8,5' });
+assert.equal(parseQuick('Sofía llegó tarde', st).kind, 'T');
+assert.equal(parseQuick('luca benitez no trajo la carpeta', st).value, 'No trajo la carpeta');
+const sheet = readSheet([['Apellido y nombre', 'TP 3'], ['Sosa, Sofía', 9], ['Nadie, Juan', 4], ['Benítez, Ana', '7,5']], st);
+assert.equal(sheet.cols[0].name, 'TP 3');
+assert.deepEqual(sheet.rows.map(r => r.st), [st[2], null, st[0]]);
+assert.equal(readSheet([['x', 1]], st), null);
+for (const n of [1, 5, 22, 30]) { const r = regions(n, 360, 460); assert.equal(r.length, n); assert.ok(r.every(p => p.d.length > 20 && !/NaN/.test(p.d))); }
+const { parseCursos, leerLista, partirNombre } = Core;
+assert.deepEqual(parseCursos('3B Lengua, 5° A Literatura'), [{ curso: '3° B', mat: 'Lengua' }, { curso: '5° A', mat: 'Literatura' }]);
+assert.deepEqual(parseCursos('3b, 3C y 4a matemática').map(c => c.curso + c.mat), ['3° BMatemática', '3° CMatemática', '4° AMatemática']);
+assert.deepEqual(parseCursos('3° 2ª Historia; 1ro C Prácticas del Lenguaje'), [{ curso: '3° 2ª', mat: 'Historia' }, { curso: '1° C', mat: 'Prácticas del Lenguaje' }]);
+assert.equal(parseCursos('5to Física')[0].curso, '5°');
+assert.equal(parseCursos('2B')[0].mat, '');
+assert.ok(parseCursos('Taller')[0].err);
+assert.deepEqual(partirNombre('12. BENÍTEZ, ANA SOFÍA'), { ape: 'Benítez', nom: 'Ana Sofía' });
+assert.deepEqual(partirNombre('de la Fuente Bruno'), { ape: 'De la Fuente', nom: 'Bruno' });
+assert.deepEqual(partirNombre('Bruno de la Fuente', true), { ape: 'De la Fuente', nom: 'Bruno' });
+assert.deepEqual(leerLista('Listado de alumnos\nApellido y Nombre\n1 Sosa, Uma\n\n2 Paz, Ciro 45123456').filas, [{ ape: 'Sosa', nom: 'Uma' }, { ape: 'Paz', nom: 'Ciro' }]);
+assert.deepEqual(leerLista([['N°', 'Nombre', 'Apellido', 'DNI'], [1, 'uma', 'SOSA', 45123456]]).filas, [{ ape: 'Sosa', nom: 'Uma' }]);
+assert.deepEqual(leerLista([[1, 'Sosa', 'Uma'], [2, 'Paz', 'Ciro']]).filas[1], { ape: 'Paz', nom: 'Ciro' });
+assert.deepEqual(leerLista([['Escuela', 'Curso', 'Materia', 'Apellido', 'Nombre'], ['EES 1', '3B', 'Lengua', 'Sosa', 'Uma'], ['', '', '', '', '']]), { todo: true, filas: [{ escuela: 'EES 1', curso: '3B', mat: 'Lengua', ape: 'Sosa', nom: 'Uma' }] });
+assert.equal(leerLista('').filas.length, 0);
+// Every surname in a list must survive the header filter
+const dificiles = ['Navarro, Ana', 'Núñez, Luz', 'Ordóñez, Ian', 'Cursio, Leo', 'Nombela, Eva', 'Listorti, Paz', 'Alumni, Teo', 'Materazzi, Gino', 'Documet, Lis'];
+assert.deepEqual(leerLista('N° Apellido y nombre\n' + dificiles.join('\n')).filas.map(f => `${f.ape}, ${f.nom}`), dificiles);
+assert.equal(leerLista(dificiles.join('\n')).filas.length, dificiles.length);
+const todos = Object.values(Data.seed().grupos).flat();
+assert.equal(leerLista(todos.map(s => `${s.ape.toUpperCase()}, ${s.nom}`).join('\n')).filas.length, todos.length);
+const ej = Data.lista(60, 30); assert.equal(new Set(ej.map(s => s.ape + s.nom)).size, 30); assert.ok(ej.every(s => s.ape && s.nom)); assert.equal(Data.planillaTodo().length, 70);
+const seed = Data.seed(), vacio = Data.vacio();
+assert.deepEqual(Object.keys(vacio).sort(), Object.keys(seed).sort(), 'an empty account has the same shape as the demo');
+for (const c of seed.cursos) {
+  const names = seed.grupos[c.grupo].map(s => s.ape + s.nom);
+  assert.equal(new Set(names).size, names.length, 'unique students in ' + c.id);
+  assert.equal(seed.evals[c.id].length, seed.escuelas.find(e => e.id === c.esc).periodos.length);
+}
+console.log('ok');
