@@ -17,12 +17,20 @@ Branch: `feat/product-apps` (local). Delivery: ask-on-risk. Tests: `pnpm test` (
 - Every entity is a row `{c, id, d, at}`. Last write wins per row, so two devices editing different marks never collide. Rows are the unit of storage, undo and sync.
 
 ## Tasks
-- [ ] T1 core package (S1, S2, S4), inline
-- [ ] T2 server and sync (S2, S4), inline, high risk item 2 (auth)
-- [ ] T3 world package (S1, S3, S5), inline
-- [ ] T4 web app (S1, S3, S5), inline
-- [ ] T5 native app (S1, S3, S5), inline
-- [ ] T6 performance measurements and end-to-end check (S2, S3), inline
+- [x] T1 core package (S1, S2, S4), inline. bab2531, courses without commas in a248c12
+- [x] T2 server and sync (S2, S4), inline, high risk item 2 (auth). 0bd0b0e, limits in 5d7475e
+- [x] T3 world package (S1, S3, S5), inline. 0582125
+- [x] T4 web app (S1, S3, S5), inline. 674956c
+- [x] T5 native app (S1, S3, S5), inline. a248c12, release build in 5d7475e. Android only: iOS cannot be built on Windows
+- [ ] T6 performance measurements and end-to-end check (S2, S3), inline. Independent verifier on accounts and data isolation pending
 
 ## Log
 - L1 (2026-12-26) User: "Construye esto en la version app nativa y en la version web. Hazlo de la mejor forma posible para el escalado y con la mejor performance. Se profesional"
+- L2 (2026-12-26) User: "para probar en la app antiva utiliza mi celular, intalala mediante metro". Installed on a Xiaomi 2412DPC0AG, Android 17.
+- L3 (2026-12-26) User: "sino mueve el proyecto a C;/projects/". Not needed: the long paths came from the ninja in CMake 3.22; 3.31 builds. See `apps/mobile/scripts/android.mjs`.
+- L4 (2026-12-26) React 19.3.0 across the repository because Expo 58 pins it.
+- L5 (2026-12-26) Android destroys the 3D surface of a covered screen, so `Stage.tsx` builds the world again each time a surface arrives.
+- L6 (2026-12-26) Release only: the optimizer removed the classes that expo-gl's C++ looks up by name. Kept with a rule in `app.config.ts`. Always try the release build on a phone.
+- L7 (2026-12-26) Checks. `pnpm test` 51/51, `pnpm e2e` 6/6, typecheck clean, production bundle starts and answers. On the phone: first day, list by hand, demo, marks, documents (PDF and Excel opened and read), account, sync both ways, change made without a server kept through a force stop and uploaded later.
+- L8 (2026-12-26) Measured on that phone, release build, 120 Hz: first frame 400 to 427 ms cold; scrolling with the 3D on screen 0.25% late frames (p95 13 ms); entering a classroom 5.8% (p99 21 ms); 15 marks in a row 0.31%. APK 33 MB (arm64), memory 271 MB. Sync load test on a desktop: 615 syncs/s, poll p95 101 ms, push p95 251 ms.
+- L9 (2026-12-26) Not checked: iOS, notices arriving on the phone, picking an Excel file on the phone, reading a photo (no key), real mail, the container image (Docker was off), screen readers.

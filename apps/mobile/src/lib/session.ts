@@ -119,6 +119,5 @@ export async function deleteAccount(password: string) {
 /** Sends what is left before signing out. True when nothing would be lost. */
 export async function flush(): Promise<boolean> {
   await mine.settled();
-  await current.syncer?.run();
-  return !mine.pending;
+  return current.syncer ? current.syncer.drain() : !mine.pending;
 }

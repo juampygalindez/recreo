@@ -63,6 +63,7 @@ export function Account() {
 }
 function Door({ old }: { old: User | null }) {
   const { show, toast } = useApp(),
+    db = useDb(),
     [mode, setMode] = useState<Mode>('in'),
     [sent, setSent] = useState(false),
     [f, set] = useState({ name: '', email: old?.email ?? '', password: '' }),
@@ -94,6 +95,19 @@ function Door({ old }: { old: User | null }) {
     }
     await inside(mode === 'up' ? await api.signUp({ name, email, password }) : await api.signIn({ email, password }));
   });
+  const erase = () =>
+    show(
+      <Confirm
+        title="¿Borrar los datos de este teléfono?"
+        text={
+          db.pending
+            ? `${plural(db.pending, 'cambio', 'cambios')} no ${db.pending === 1 ? 'llegó' : 'llegaron'} a la cuenta ${old!.email} y se ${db.pending === 1 ? 'pierde' : 'pierden'}. Lo demás sigue en la cuenta.`
+            : `Todo sigue guardado en la cuenta ${old!.email}.`
+        }
+        button="Borrar los datos"
+        onYes={() => void leave().then(home)}
+      />,
+    );
   const to = (m: Mode) => {
     setMode(m);
     setSent(false);
@@ -157,7 +171,11 @@ function Door({ old }: { old: User | null }) {
         {mode !== 'up' && <Link text="Crear una cuenta" onPress={() => to('up')} />}
         {mode !== 'in' && <Link text="Ya tengo cuenta" onPress={() => to('in')} />}
         {mode === 'in' && <Link text="Olvidé mi contraseña" onPress={() => to('forgot')} />}
+        {old && <Link text="Borrar los datos de este teléfono" onPress={erase} />}
       </View>
+      {!old && mode === 'in' && db.all('school').length > 0 && (
+        <Small>Lo que ya cargaste en este teléfono se suma a la cuenta con la que entres.</Small>
+      )}
       {!old && <Small>La cuenta es opcional. Sin ella, todo queda guardado solo en este teléfono.</Small>}
     </Screen>
   );
@@ -173,13 +191,14 @@ function Mine({ user }: { user: User }) {
   const out = async () => {
     setBusy(true);
     const clean = await flush(),
+      left = db.pending + (syncer?.rejected.size ?? 0),
       end = () => void leave().then(home);
     setBusy(false);
     if (clean) return end();
     show(
       <Confirm
         title="Hay cambios sin subir"
-        text={`${plural(db.pending, 'cambio', 'cambios')} todavía no ${db.pending === 1 ? 'llegó' : 'llegaron'} a tu cuenta. Si salís ahora, se ${db.pending === 1 ? 'pierde' : 'pierden'}.`}
+        text={`${plural(left, 'cambio', 'cambios')} no ${left === 1 ? 'llegó' : 'llegaron'} a tu cuenta. Si salís ahora, se ${left === 1 ? 'pierde' : 'pierden'}.`}
         button="Salir igual"
         onYes={end}
       />,

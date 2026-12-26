@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const LIST = 'Acosta, Lucía\nBenítez, Ana\nCabrera, Tomás\nDíaz, Nahuel';
 /** Every test fails on any uncaught error or console error, whatever else it checks. */
-const watch = (p: Page, expected = /401|ERR_INTERNET_DISCONNECTED|Failed to load resource/) => {
+const watch = (p: Page, expected = /401|409|ERR_INTERNET_DISCONNECTED|Failed to load resource/) => {
   const bad: string[] = [];
   p.on('pageerror', e => bad.push(String(e.stack)));
   p.on('console', m => {
@@ -160,6 +160,55 @@ test('without internet: opens, keeps the work, and uploads it later', async ({ p
   await context.setOffline(false);
   await expect(page.getByText('Todo guardado')).toBeVisible({ timeout: 20_000 });
   clean();
+});
+
+test("a shared computer: another person's session never gets the first one's work", async ({ page, context, browser }) => {
+  const ana = person(),
+    beto = person();
+  await page.goto('/');
+  await setup(page);
+  await signUp(page, ana);
+  await expect(page.getByText('Todo guardado')).toBeVisible({ timeout: 15_000 });
+  await grid(page);
+  await expect(page.getByText('Todo guardado')).toBeVisible({ timeout: 15_000 });
+  // Ana's session ends with work still to send, and Beto starts to sign in and gives up
+  await context.clearCookies();
+  await page.getByLabel('Acosta, Lucía, TP Uno').fill('9');
+  await page.keyboard.press('Enter');
+  await page.waitForResponse(r => r.url().endsWith('/v1/sync') && r.status() === 401);
+  await page.goto('/cuenta');
+  await expect(page.getByRole('heading', { name: 'Entrá de nuevo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Crear una cuenta' }).click();
+  await page.getByLabel('Tu nombre').fill('Beto');
+  await page.getByLabel('Correo').fill(beto.email);
+  await page.getByLabel('Contraseña').fill(beto.password);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByText('En este equipo hay cambios de otra cuenta')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  const refused = page.waitForResponse(r => r.url().endsWith('/v1/sync'));
+  await page.reload();
+  expect((await refused).status()).toBe(409);
+  const other = await signIn(browser, beto);
+  await expect(other.getByRole('heading', { name: '¿En qué escuelas das clases?' })).toBeVisible({ timeout: 15_000 });
+  // Ana comes back and nothing was lost
+  await page.getByLabel('Correo').fill(ana.email);
+  await page.getByLabel('Contraseña').fill(ana.password);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page.getByText('Todo guardado')).toBeVisible({ timeout: 15_000 });
+  await page.locator('.tree').getByRole('link', { name: /3° B/ }).click();
+  await expect(page.getByLabel('Acosta, Lucía, TP Uno')).toHaveValue('9');
+});
+
+test('signing out without internet closes the session when it comes back', async ({ page, context }) => {
+  await signUp(page, person());
+  await expect(page.getByRole('heading', { name: '¿En qué escuelas das clases?' })).toBeVisible({ timeout: 15_000 });
+  await page.goto('/cuenta');
+  await expect(page.getByText(/Sincronizado a las/)).toBeVisible({ timeout: 15_000 });
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Salir', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '¿En qué escuelas das clases?' })).toBeVisible();
+  await context.setOffline(false);
+  await expect.poll(async () => (await context.cookies()).filter(c => c.name.includes('session_token')).length).toBe(0);
 });
 
 test('a wrong password says so, and the session ends everywhere when the account is deleted', async ({ page, browser }) => {

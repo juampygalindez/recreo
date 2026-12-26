@@ -14,7 +14,11 @@ import { createLimiter } from './limit.ts';
 import { PHOTO_BYTES, PHOTO_TYPES, takePhotoTurn, type PhotoType, type ReadPhoto } from './photo.ts';
 import { QuotaExceeded, sync } from './sync.ts';
 
-const SyncBody = z.object({ cursor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER), rows: z.array(z.unknown()).max(PUSH_LIMIT) });
+const SyncBody = z.object({
+  account: z.string(),
+  cursor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  rows: z.array(z.unknown()).max(PUSH_LIMIT),
+});
 type Env = { Variables: { account: string } };
 
 export function createApp({ pool, auth, config, readPhoto }: { pool: pg.Pool; auth: Auth; config: Config; readPhoto: ReadPhoto | null }) {
@@ -69,10 +73,12 @@ export function createApp({ pool, auth, config, readPhoto }: { pool: pg.Pool; au
 
   app.use('/v1/*', async (c, next) => {
     c.header('cache-control', 'no-store');
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    const { headers, response: session } = await auth.api.getSession({ headers: c.req.raw.headers, returnHeaders: true });
     if (!session) return c.json({ error: 'signed_out' }, 401);
     if (!allow(session.user.id)) return c.json({ error: 'slow_down' }, 429);
     c.set('account', session.user.id);
+    // The renewed cookie has to reach the browser, or the session ends 90 days after signing in whatever the use
+    if (!c.req.header('authorization')) for (const x of headers.getSetCookie()) c.header('set-cookie', x, { append: true });
     return next();
   });
   app.get('/v1/config', c => c.json({ photo: !!readPhoto }));
@@ -82,6 +88,8 @@ export function createApp({ pool, auth, config, readPhoto }: { pool: pg.Pool; au
     if (!c.req.header('content-type')?.startsWith('application/json')) return c.json({ error: 'json_only' }, 415);
     const body = SyncBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'bad_request' }, 400);
+    // On a shared computer the session can change while someone else's rows are still on it
+    if (body.data.account !== c.get('account')) return c.json({ error: 'other_account' }, 409);
     return c.json(await sync(pool, c.get('account'), body.data.cursor, body.data.rows));
   });
 

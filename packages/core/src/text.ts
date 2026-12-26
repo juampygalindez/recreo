@@ -15,7 +15,9 @@ export const clean = (s: unknown, max = 80) =>
     .replace(/[<>\u0000-\u001f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, max);
+    .slice(0, max)
+    // Never half an emoji: Postgres refuses it
+    .replace(/[\uD800-\uDBFF]$/, '');
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const fmt = (n: number | null | undefined) => (n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ','));
 export const fmt1 = (n: number | null | undefined) => (n == null ? '' : fmt(Math.round(n * 10) / 10));

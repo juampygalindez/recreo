@@ -73,7 +73,7 @@ async function teacher(email = `docente${++people}@escuela.test`) {
   expect(token).toBeTruthy();
   const as = { authorization: `Bearer ${token}` };
   const push = async (cursor: number, rows: unknown[]) => {
-    const r = await post('/v1/sync', { cursor, rows }, as);
+    const r = await post('/v1/sync', { account: id, cursor, rows }, as);
     expect(r.status).toBe(200);
     return (await r.json()) as SyncResponse & { rejected: string[] };
   };
@@ -155,6 +155,16 @@ describe('accounts', () => {
     expect(last.slice(0, 20)).not.toContain(429);
     expect(last.slice(20)).toEqual([429, 429, 429, 429]);
   });
+  test('using the app renews the browser session', async () => {
+    const t = await teacher(),
+      res = await post('/api/auth/sign-in/email', { email: t.email, password: PASSWORD }),
+      cookie = res.headers.getSetCookie()[0]!.split(';')[0]!,
+      get = () => fetch(`${base}/v1/config`, { headers: { cookie } });
+    expect((await get()).headers.getSetCookie()).toEqual([]);
+    await pool.query(`update session set "expiresAt" = now() + interval '5 days' where "userId" = $1`, [t.id]);
+    const again = (await get()).headers.getSetCookie();
+    expect(again.join()).toMatch(/session_token=[^;]+;.*Max-Age=7776000/);
+  });
   test('deleting the account needs the password and leaves no data', async () => {
     const t = await teacher();
     await t.push(0, [topic('a', 'hola', T0)]);
@@ -182,6 +192,14 @@ describe('sync', () => {
     await b.push(0, [topic('same-id', 'de B', T0 + 9)]);
     expect((await a.push(0, [])).rows).toEqual([topic('same-id', 'de A', T0)]);
   });
+  test("rows of one account never travel with another person's session", async () => {
+    const a = await teacher(),
+      b = await teacher(),
+      res = await post('/v1/sync', { account: a.id, cursor: 0, rows: [topic('de-a', 'de A', T0)] }, b.as);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'other_account' });
+    expect((await b.push(0, [])).rows).toEqual([]);
+  });
   test('the later edit wins, retries change nothing, and deletions travel', async () => {
     const t = await teacher(),
       one = await t.push(0, [topic('x', 'primero', T0)]);
@@ -202,11 +220,13 @@ describe('sync', () => {
       { c: 'topic', id: 'bad', d: { course: 'c', date: 'ayer', text: '' }, at: 1 },
       { c: 'user', id: 'x', d: {}, at: 1 },
       topic('nul', 'a\u0000b', T0),
+      topic('half', 'a\ud83d', T0),
+      topic('emoji', '🍎', T0),
       null,
     ]);
-    expect(r.rejected).toEqual(['topic/bad', 'user/x', 'topic/nul', 'undefined/undefined']);
+    expect(r.rejected).toEqual(['topic/bad', 'user/x', 'topic/nul', 'topic/half', 'undefined/undefined']);
     const all = (await t.push(0, [])).rows;
-    expect(all.map(x => x.id).sort()).toEqual(['d', 'f']);
+    expect(all.map(x => x.id).sort()).toEqual(['d', 'emoji', 'f']);
     expect(all.find(x => x.id === 'd')).toEqual(topic('d', 'dos', T0 + 1));
     expect(all.find(x => x.id === 'f')!.at).toBeLessThan(Date.now() + 10_000);
     await t.push(0, [{ ...topic('extra', 'ok', T0), d: { course: 'c1', date: '2026-05-05', text: 'ok', junk: 'x'.repeat(5000) } }]);
@@ -214,7 +234,13 @@ describe('sync', () => {
   });
   test('a malformed request is refused', async () => {
     const t = await teacher();
-    for (const body of [null, {}, { cursor: -1, rows: [] }, { cursor: 0, rows: Array(301).fill(topic('x', 'y', 1)) }])
+    for (const body of [
+      null,
+      {},
+      { cursor: 0, rows: [] },
+      { account: t.id, cursor: -1, rows: [] },
+      { account: t.id, cursor: 0, rows: Array(301).fill(topic('x', 'y', 1)) },
+    ])
       expect((await post('/v1/sync', body, t.as)).status).toBe(400);
     expect((await post('/v1/sync', { cursor: 0, rows: ['x'.repeat(2.1e6)] }, { ...t.as, connection: 'close' })).status).toBe(413);
   });
@@ -267,7 +293,7 @@ describe('sync', () => {
     const t = await teacher();
     await t.push(0, [topic('a', 'v', T0)]);
     await pool.query('update sync_account set rows = $2 where id = $1', [t.id, MAX_ROWS]);
-    expect((await post('/v1/sync', { cursor: 0, rows: [topic('b', 'v', T0)] }, t.as)).status).toBe(413);
+    expect((await post('/v1/sync', { account: t.id, cursor: 0, rows: [topic('b', 'v', T0)] }, t.as)).status).toBe(413);
     expect((await t.push(0, [topic('a', 'editar sí', T0 + 1)])).rows).toHaveLength(1);
   });
   test('pull uses the index', async () => {
@@ -310,6 +336,8 @@ test('two real devices: a year of work goes up and comes down, then both edit', 
     b = new Store(),
     A = device(a),
     B = device(b);
+  a.setMeta({ account: t.id });
+  b.setMeta({ account: t.id });
   a.markAllDirty();
   A.start();
   await vi.waitFor(() => expect(a.pending).toBe(0), 20_000);

@@ -23,7 +23,8 @@ export interface Session {
 }
 
 export const api: Api = createApi({ base: '', online: () => navigator.onLine });
-const disk = browserDisk();
+const disk = browserDisk(),
+  SIGN_OUT = 'recreo.signout';
 let current: Session, mine: Store;
 const listeners = new Set<() => void>();
 export const session = {
@@ -57,8 +58,12 @@ export async function boot() {
   disk.onReload(() => location.reload());
   if (sessionStorage.getItem('demo')) startDemo();
   else useMine();
+  void endSession();
   document.addEventListener('visibilitychange', () => current.syncer?.setActive(!document.hidden));
-  addEventListener('online', () => current.syncer?.kick());
+  addEventListener('online', () => {
+    void endSession();
+    current.syncer?.kick();
+  });
   addEventListener('offline', () => current.syncer?.kick());
 }
 function useMine() {
@@ -88,6 +93,7 @@ export function leaveDemo() {
 
 /** Someone else's leftovers never mix with this account. Returns false if there is unsent work to decide about. */
 export async function enter(user: User, force = false): Promise<boolean> {
+  localStorage.removeItem(SIGN_OUT);
   if (!joinAccount(mine, user)) {
     if (mine.pending && !force) return false;
     await forget();
@@ -104,9 +110,18 @@ async function forget() {
   await mine.wipe();
   mine = await Store.open(disk);
 }
+/** Only the server can remove the session cookie. Signing out without internet stays noted until it can. */
+async function endSession() {
+  if (!localStorage.getItem(SIGN_OUT)) return;
+  await api.signOut().then(
+    () => localStorage.removeItem(SIGN_OUT),
+    () => {},
+  );
+}
 /** Leaves nothing behind: school computers are shared. */
 export async function leave() {
-  await api.signOut().catch(() => {});
+  localStorage.setItem(SIGN_OUT, '1');
+  await endSession();
   await forget();
   disk.reloadOthers();
   useMine();
@@ -120,6 +135,5 @@ export async function deleteAccount(password: string) {
 /** Sends what is left before signing out. True when nothing would be lost. */
 export async function flush(): Promise<boolean> {
   await mine.settled();
-  await current.syncer?.run();
-  return !mine.pending;
+  return current.syncer ? current.syncer.drain() : !mine.pending;
 }

@@ -1,12 +1,12 @@
 import { COLORS, TABLES, type Table } from '@recreo/core';
 import { z } from 'zod';
 
-// Postgres jsonb cannot store U+0000, and one such character would block the whole outbox
+// Postgres jsonb cannot store U+0000 or half an emoji, and one such character would block the whole outbox
 const text = (max: number) =>
   z
     .string()
     .max(max)
-    .refine(s => !s.includes('\u0000'), 'null character');
+    .refine(s => !/\u0000|\p{Surrogate}/u.test(s), 'not storable');
 const id = z
   .string()
   .min(1)

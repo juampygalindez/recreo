@@ -70,7 +70,8 @@ export function createApi({ base, online, token }: ApiOptions) {
     online,
     async send(req: SyncRequest, signal: AbortSignal): Promise<SyncResponse> {
       const res = await call('/v1/sync', { body: req, signal });
-      if (res.status === 401) throw new AuthLost();
+      // 409: someone else signed in on this device
+      if (res.status === 401 || res.status === 409) throw new AuthLost();
       if (!res.ok) throw new ApiError(`sync ${res.status}`);
       return (await res.json()) as SyncResponse;
     },

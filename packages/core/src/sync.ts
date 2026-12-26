@@ -2,6 +2,8 @@ import type { Row, Store } from './store.ts';
 
 export const PUSH_LIMIT = 300;
 export interface SyncRequest {
+  /** Whose rows these are. The server refuses them when the session belongs to someone else. */
+  account: string;
   cursor: number;
   rows: Row[];
 }
@@ -34,6 +36,7 @@ export class Syncer {
   lastSync: number | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running = false;
+  private now: Promise<void> = Promise.resolve();
   private again = false;
   private stopped = true;
   private active = true;
@@ -90,11 +93,20 @@ export class Syncer {
     }
   }
 
-  async run(): Promise<void> {
-    if (this.running) {
-      this.again = true;
-      return;
-    }
+  /** Resolves when the round in progress ends. */
+  run(): Promise<void> {
+    if (this.running) this.again = true;
+    else this.now = this.round();
+    return this.now;
+  }
+  /** Sends everything there is. True when nothing would be lost by erasing this device. */
+  async drain(): Promise<boolean> {
+    // The round in progress may have started before the last edit
+    await this.run();
+    if (this.store.pending) await this.run();
+    return !this.store.pending && !this.rejected.size;
+  }
+  private async round(): Promise<void> {
     if (!this.net.online()) {
       this.set('offline');
       this.plan(POLL);
@@ -110,7 +122,10 @@ export class Syncer {
         const limit = setTimeout(() => this.abort?.abort(), TIMEOUT);
         let res: SyncResponse;
         try {
-          res = await this.net.send({ cursor: +(this.store.meta.cursor ?? 0), rows }, this.abort.signal);
+          res = await this.net.send(
+            { account: this.store.meta.account ?? '', cursor: +(this.store.meta.cursor ?? 0), rows },
+            this.abort.signal,
+          );
         } finally {
           clearTimeout(limit);
         }

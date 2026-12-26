@@ -225,6 +225,31 @@ describe('sync', () => {
     await vi.waitFor(() => expect(db.pending).toBe(0));
     s.stop();
   });
+  test('leaving a device waits for the last edit, and says when something would be lost', async () => {
+    const { db } = small();
+    db.setMeta({ account: 'ana' });
+    const srv = new FakeServer(),
+      asked: string[] = [];
+    let refuse = false;
+    const s = new r.Syncer(db, {
+      online: () => true,
+      send: async q => {
+        asked.push(q.account);
+        const res = await srv.send(q);
+        await new Promise(ok => setTimeout(ok, 5));
+        return refuse ? { ...res, rejected: ['mark/e:s'] } : res;
+      },
+    });
+    s.start();
+    r.setMark(db, 'c', 'e', 's', '7');
+    expect(await s.drain()).toBe(true);
+    expect(srv.rows.get('marke:s')?.d).toMatchObject({ v: '7' });
+    expect(new Set(asked)).toEqual(new Set(['ana']));
+    refuse = true;
+    r.setMark(db, 'c', 'e', 's', '8');
+    expect(await s.drain()).toBe(false);
+    s.stop();
+  });
   test('a server that is down keeps the work and retries', async () => {
     const srv = new FakeServer(),
       { db } = small(),
