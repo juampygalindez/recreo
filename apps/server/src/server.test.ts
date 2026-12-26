@@ -142,7 +142,7 @@ describe('accounts', () => {
   test('guessing passwords is slowed down, and the client cannot fake its address', async () => {
     const t = await teacher(),
       last: number[] = [];
-    for (let i = 0; i < 12; i++)
+    for (let i = 0; i < 24; i++)
       last.push(
         (
           await post(
@@ -152,8 +152,8 @@ describe('accounts', () => {
           )
         ).status,
       );
-    expect(last.slice(0, 8)).not.toContain(429);
-    expect(last.slice(8)).toEqual([429, 429, 429, 429]);
+    expect(last.slice(0, 20)).not.toContain(429);
+    expect(last.slice(20)).toEqual([429, 429, 429, 429]);
   });
   test('deleting the account needs the password and leaves no data', async () => {
     const t = await teacher();

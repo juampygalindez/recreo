@@ -4,12 +4,13 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'e2e',
   timeout: 90_000,
-  workers: 3,
-  fullyParallel: true,
+  // WebGL runs on the processor here: several browsers at once starve the server and the clocks of the tests
+  workers: 1,
   reporter: 'line',
   use: {
     baseURL: 'http://localhost:5173',
     channel: 'chrome',
+    contextOptions: { reducedMotion: 'reduce' },
     locale: 'es-AR',
     timezoneId: 'America/Argentina/Buenos_Aires',
     trace: 'retain-on-failure',

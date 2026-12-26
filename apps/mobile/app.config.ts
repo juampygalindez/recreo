@@ -61,8 +61,17 @@ export default {
     ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#a6dbea' }],
     ['expo-notifications', { icon: './assets/notice.png', color: '#0d5270' }],
     ['expo-image-picker', { cameraPermission: 'Para sacarle una foto a la lista de estudiantes.', microphonePermission: false }],
-    // Only to try a release build against a server on this computer
-    ['expo-build-properties', { android: { usesCleartextTraffic: process.env.RECREO_LOCAL === '1' } }],
+    [
+      'expo-build-properties',
+      {
+        android: {
+          // Only to try a release build against a server on this computer
+          usesCleartextTraffic: process.env.RECREO_LOCAL === '1',
+          // expo-gl ships no rules of its own, and its C++ side finds these classes and methods by name
+          extraProguardRules: '-keep class expo.modules.gl.** { *; }',
+        },
+      },
+    ],
   ],
   experiments: { typedRoutes: false, reactCompiler: false },
 } satisfies ExpoConfig;

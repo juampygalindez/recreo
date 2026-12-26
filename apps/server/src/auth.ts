@@ -49,9 +49,10 @@ export function createAuth(pool: pg.Pool, config: Config, send: SendMail) {
       storage: 'database',
       window: 60,
       max: 60,
+      // Per address. A whole school shares one, so these leave room for a staff room on its first day
       customRules: {
-        '/sign-in/email': { window: 60, max: 8 },
-        '/sign-up/email': { window: 3600, max: 20 },
+        '/sign-in/email': { window: 60, max: 20 },
+        '/sign-up/email': { window: 3600, max: config.production ? 60 : 1000 },
         '/request-password-reset': { window: 3600, max: 5 },
         '/reset-password': { window: 60, max: 5 },
         '/delete-user': { window: 60, max: 5 },
