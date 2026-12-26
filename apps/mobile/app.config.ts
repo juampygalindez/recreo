@@ -60,6 +60,15 @@ export default {
     ],
     ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#a6dbea' }],
     ['expo-notifications', { icon: './assets/notice.png', color: '#0d5270' }],
+    [
+      '@react-native-community/datetimepicker',
+      {
+        android: {
+          datePicker: { colorAccent: { light: '#0d5270', dark: '#0d5270' } },
+          timePicker: { numbersSelectorColor: { light: '#0d5270', dark: '#0d5270' } },
+        },
+      },
+    ],
     ['expo-image-picker', { cameraPermission: 'Para sacarle una foto a la lista de estudiantes.', microphonePermission: false }],
     [
       'expo-build-properties',
@@ -67,8 +76,6 @@ export default {
         android: {
           // Only to try a release build against a server on this computer
           usesCleartextTraffic: process.env.RECREO_LOCAL === '1',
-          // expo-gl ships no rules of its own, and its C++ side finds these classes and methods by name
-          extraProguardRules: '-keep class expo.modules.gl.** { *; }',
         },
       },
     ],

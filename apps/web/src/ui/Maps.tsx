@@ -1,9 +1,32 @@
 import type { C, E, S } from '@recreo/core';
 import { attendance, badge, courseName, coursesOf, fullName, hash, legend, PALETTE, students, THEME } from '@recreo/core';
-import type { Ref } from 'react';
+import {
+  classroom,
+  countryside,
+  meadow,
+  PERSON,
+  person,
+  school,
+  SCHOOL,
+  seats,
+  type Anchor,
+  type PersonSpec,
+  type SchoolSpec,
+} from '@recreo/drawings';
+import { memo, useMemo, type Ref } from 'react';
 import { useApp, useDb } from '../lib/app.tsx';
 import { Icon, tone } from './kit.tsx';
-import { Stage, type StageHandle } from './Stage.tsx';
+import { Drawing, Stage, type StageHandle } from './Stage.tsx';
+
+const box = (a: Anchor) => ({ left: a.x, top: a.y, width: a.w, '--tall': `${a.h}px` }) as object;
+const Building = memo(function Building({ kind, people, colors }: { kind: number; people: boolean; colors: string }) {
+  const of = useMemo(() => school({ colors: colors.split(' ').filter(Boolean), people }, kind), [kind, people, colors]);
+  return <Drawing of={of} w={SCHOOL.w} h={SCHOOL.h} />;
+});
+const Pupil = memo(function Pupil({ id, shirt, state }: PersonSpec) {
+  const of = useMemo(() => person({ id, shirt, state }), [id, shirt, state]);
+  return <Drawing of={of} w={PERSON.w} h={PERSON.h} className="figure" />;
+});
 
 interface SchoolsProps {
   list: E[];
@@ -14,32 +37,38 @@ interface SchoolsProps {
 }
 export function SchoolMap({ list, handle, bubble, onSchool, onCourse }: SchoolsProps) {
   const db = useDb(),
-    specs = list.map(s => {
+    specs: SchoolSpec[] = list.map(s => {
       const L = coursesOf(db, s.id);
-      return { id: s.id, colors: [...new Set(L.map(c => PALETTE[c.color].edge))], people: L.some(c => students(db, c).length > 0) };
+      return { colors: [...new Set(L.map(c => PALETTE[c.color].edge))], people: L.some(c => students(db, c).length > 0) };
     });
   return (
     <Stage
       kind="schools"
       items={list}
-      signature={JSON.stringify(specs)}
-      paint={w => w.showSchools(specs)}
+      signature={String(list.length)}
+      plan={(w, h) => {
+        const g = meadow(list.length, w, h);
+        return { back: countryside(g, w, h), at: g.at };
+      }}
       label="Tus escuelas"
       handle={handle}
       style={{ '--extra': Math.max(0, Math.ceil(list.length / 2) - 2) } as object}
       empty={<p className="here">Acá va tu primera escuela</p>}
     >
       {(s, at) => {
-        const L = coursesOf(db, s.id);
+        const L = coursesOf(db, s.id),
+          i = list.indexOf(s),
+          drawing = <Building kind={i} people={specs[i]!.people} colors={specs[i]!.colors.join(' ')} />;
         return (
-          <div key={s.id} className="school-label" style={at}>
+          <div key={s.id} className="school-label" style={box(at)}>
             {bubble?.school === s.id && <span className="bubble">{bubble.text}</span>}
             {onSchool && L.length ? (
               <button type="button" className="building" onClick={() => onSchool(s.id)}>
+                {drawing}
                 <span className="sr">Entrar a {s.name}</span>
               </button>
             ) : (
-              <span className="building" />
+              <span className="building">{drawing}</span>
             )}
             <b className="sign">{s.name}</b>
             <div className="rooms">
@@ -100,30 +129,35 @@ export function ClassMap({
       shirt: b ? LEVEL[b.level] : [edge, fill, '#ffffff', edge, fill][Math.floor(hash(i, s.last.length) * 5)]!,
     } as const;
   });
-  const specs = people.map(({ id, shirt, state }) => ({ id, shirt, state }));
   return (
     <Stage
       kind="class"
       items={st}
-      signature={c.id + JSON.stringify(specs)}
-      paint={w => w.showClass(`${c.id}-${marks ? 'm' : 'a'}`, specs, [fill, edge], card)}
+      signature={`${st.length} ${card} ${fill}`}
+      plan={(w, h) => {
+        const s = seats(st.length, w, h, card);
+        return { back: classroom(s, w, h, [fill, edge]), at: s.at };
+      }}
       label={`Aula de ${courseName(c)}`}
       style={{ ...tone(c.color), '--rows': Math.ceil(st.length / 4) } as object}
     >
-      {(s, at, small) => {
+      {(s, at) => {
         const p = people.find(x => x.id === s.id)!,
           b = p.badge,
           cls = b ? (b.level === 'bad' ? 'bad' : b.level) : p.state === 'A' ? 'is-absent' : p.state === 'T' ? 'is-late' : '';
         const body = (
-          <span className="card">
-            {b?.text && <i>{b.text}</i>}
-            <b>{s.first || s.last}</b>
-            <small>{p.state ? STATE[p.state] : s.first ? s.last : ''}</small>
-          </span>
+          <>
+            <Pupil id={p.id} shirt={p.shirt} state={p.state} />
+            <span className="card">
+              {b?.text && <i>{b.text}</i>}
+              <b>{s.first || s.last}</b>
+              <small>{p.state ? STATE[p.state] : s.first ? s.last : ''}</small>
+            </span>
+          </>
         );
         const props = {
-          className: `pupil ${cls} ${small ? 'mini' : ''}`,
-          style: 'left' in at ? { ...at, height: `calc(var(--tall) + ${card}px)` } : at,
+          className: `pupil ${cls} ${at.w < 84 ? 'mini' : ''}`,
+          style: { ...box(at), height: at.h + card },
         };
         return still ? (
           <div key={s.id} {...props}>

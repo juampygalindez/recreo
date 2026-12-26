@@ -5,7 +5,7 @@ A smart panel for secondary-school teachers in Argentina: attendance, marks, rem
 | Folder | What it is |
 | --- | --- |
 | `packages/core` | Domain, on-device store, undo and the sync engine. No DOM, no React |
-| `packages/world` | The 3D schools and classrooms (Three.js) |
+| `packages/drawings` | The comic-style schools, classrooms and people, as plain SVG paths |
 | `apps/web` | React and Vite. Installable, works offline |
 | `apps/mobile` | Expo and React Native. SQLite on the phone, native notices |
 | `apps/server` | Hono and Postgres. Accounts and one sync endpoint |

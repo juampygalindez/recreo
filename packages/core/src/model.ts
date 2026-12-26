@@ -117,7 +117,7 @@ export type With<T> = T & { id: string };
 
 export const COLORS = ['rosa', 'amarillo', 'verde', 'naranja', 'lila', 'coral', 'menta', 'arena'] as const;
 export type Color = (typeof COLORS)[number];
-/** Fill and border of each course colour. One source for web, native and the 3D world. */
+/** Fill and border of each course colour. One source for web, native and the drawings. */
 export const PALETTE: Record<Color, { fill: string; edge: string }> = {
   rosa: { fill: '#fac3d2', edge: '#df6687' },
   amarillo: { fill: '#ffe68a', edge: '#dba61c' },

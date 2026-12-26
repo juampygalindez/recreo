@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'e2e',
   timeout: 90_000,
-  // WebGL runs on the processor here: several browsers at once starve the server and the clocks of the tests
+  // The tests share one server and one database
   workers: 1,
   reporter: 'line',
   use: {
@@ -14,7 +14,6 @@ export default defineConfig({
     locale: 'es-AR',
     timezoneId: 'America/Argentina/Buenos_Aires',
     trace: 'retain-on-failure',
-    launchOptions: { args: ['--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'] },
   },
   webServer: [
     { command: 'pnpm --filter @recreo/server dev', url: 'http://localhost:8787/healthz', reuseExistingServer: true, cwd: '../..' },

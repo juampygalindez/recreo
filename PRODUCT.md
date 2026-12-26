@@ -7,7 +7,7 @@
 adaptive: a web app for the computer and a native app for the phone (Android built and tested; iOS shares the code and has not been built)
 
 ## Stack
-TypeScript monorepo: React on the web, Expo / React Native on the phone, Hono and Postgres behind them, one shared domain and one shared 3D world. See README.md. `prototype/` keeps the first static version.
+TypeScript monorepo: React on the web, Expo / React Native on the phone, Hono and Postgres behind them, one shared domain and one shared set of comic-style drawings. See README.md. `prototype/` keeps the first static version.
 
 ## Users
 Secondary-school teachers in Argentina who often teach in several schools. Source: testimony of one working teacher. They use a phone between classes and a computer when marking at home.

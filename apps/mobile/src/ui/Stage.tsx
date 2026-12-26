@@ -1,13 +1,10 @@
 import { THEME } from '@recreo/core';
-import type { Anchor, World } from '@recreo/world';
-import { useIsFocused } from 'expo-router';
-import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { AccessibilityInfo, PixelRatio, StyleSheet, View, type ViewStyle } from 'react-native';
-import { Small } from './kit.tsx';
+import { burst, type Anchor, type Shape } from '@recreo/drawings';
+import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
-let still = false,
-  broken = false;
+let still = false;
 void AccessibilityInfo.isReduceMotionEnabled().then(v => {
   still = v;
 });
@@ -15,152 +12,105 @@ AccessibilityInfo.addEventListener('reduceMotionChanged', v => {
   still = v;
 });
 
-const load = () => import('@recreo/world');
-/** Reads the 3D code while nobody is waiting for it. */
-export const warmUp = () => {
-  setTimeout(() => void load().catch(() => {}), 1500);
-};
-async function build(gl: ExpoWebGLRenderingContext, onLost: () => void): Promise<World> {
-  const { World, WebGLRenderer } = await load();
-  // three only needs a canvas to measure and to listen for lost contexts; the phone's surface plays that part
-  const canvas = {
-    width: gl.drawingBufferWidth,
-    height: gl.drawingBufferHeight,
-    style: {},
-    addEventListener() {},
-    removeEventListener() {},
-  };
-  const renderer = new WebGLRenderer({
-    canvas: canvas as unknown as HTMLCanvasElement,
-    context: gl as unknown as WebGL2RenderingContext,
-    alpha: true,
-    antialias: true,
-  });
-  return new World({ renderer, present: () => gl.endFrameEXP(), still: () => still, shadowSize: 1024, onLost });
-}
+/** Strokes on a sheet of w by h units, drawn `width` points wide. */
+export const Drawing = memo(function Drawing({ of, w, h, width }: { of: Shape[]; w: number; h: number; width: number }) {
+  return (
+    <Svg viewBox={`0 0 ${w} ${h}`} width={width} height={(width * h) / w} pointerEvents="none">
+      {of.map((s, i) => (
+        <Path
+          key={i}
+          d={s.d}
+          fill={s.fill}
+          {...(s.line ? { stroke: s.ink, strokeWidth: s.line, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const } : {})}
+        />
+      ))}
+    </Svg>
+  );
+});
+
 export interface StageHandle {
   enter(id: string): Promise<void>;
-  hop(id: string): void;
-}
-export interface At {
-  style: ViewStyle;
-  tall: number;
-  small: boolean;
-  flat: boolean;
 }
 interface Props<X extends { id: string }> {
   items: X[];
   height: number;
-  /** Everything the drawing depends on, in one string. */
+  /** Places every item in the box and draws what is behind them. */
+  plan(w: number, h: number): { back: Shape[]; at: Anchor[] };
+  /** Everything the plan depends on besides the size, in one string. */
   signature: string;
-  paint(world: World): Anchor[];
-  /** The real, touchable thing for each item. */
-  children(item: X, at: At): ReactNode;
+  children(item: X, at: Anchor): ReactNode;
   label: string;
   handle?: Ref<StageHandle> | undefined;
   empty?: ReactNode;
 }
-/** A drawing with native labels on top. The labels are the interface; if the drawing fails they show as a plain list. */
-export function Stage<X extends { id: string }>({ items, height, signature, paint, children, label, handle, empty }: Props<X>) {
-  const world = useRef<World | null>(null),
-    size = useRef({ w: 0, h: 0 }),
-    draw = useRef(paint),
-    turn = useRef(0),
-    focused = useIsFocused();
-  const [anchors, setAnchors] = useState<Map<string, Anchor> | null>(null),
-    [flat, setFlat] = useState(broken),
-    [entering, setEntering] = useState(false);
-  draw.current = paint;
-  const place = useCallback(() => {
-    const w = world.current,
-      { w: W, h: H } = size.current;
-    if (!w || !W || !H) return;
-    w.resize(W, H, PixelRatio.get());
-    setAnchors(new Map(draw.current(w).map(a => [a.id, a])));
-  }, []);
-  const drop = useCallback(() => {
-    turn.current++;
-    const w = world.current;
-    world.current = null;
-    try {
-      w?.dispose();
-    } catch {
-      /* its surface is already gone */
-    }
-  }, []);
-  // Android destroys the surface of a covered screen and gives a new, empty one on the way back, so this can run many times
-  const start = useCallback(
-    (gl: ExpoWebGLRenderingContext) => {
-      drop();
-      const mine = turn.current;
-      build(gl, () => {
-        if (turn.current === mine) drop();
-      })
-        .then(w => {
-          if (turn.current !== mine) return w.dispose();
-          world.current = w;
-          place();
-          w.setVisible(true);
-        })
-        .catch(e => {
-          if (turn.current !== mine) return;
-          console.error(e);
-          broken = true;
-          setFlat(true);
-        });
-    },
-    [place, drop],
-  );
-  useLayoutEffect(() => drop, [drop]);
-  useEffect(() => {
-    world.current?.setVisible(focused);
-    if (focused) setEntering(false);
-  }, [focused]);
-  useLayoutEffect(place, [signature, place]);
+/** A comic panel: one drawing behind, and over it the real, touchable things. */
+export function Stage<X extends { id: string }>({ items, height, plan, signature, children, label, handle, empty }: Props<X>) {
+  const [width, setWidth] = useState(0),
+    [ringing, setRinging] = useState(''),
+    set = useMemo(() => (width ? plan(width, height) : null), [width, height, signature]);
   useImperativeHandle(
     handle,
     () => ({
       async enter(id) {
-        if (!world.current || still) return;
-        setEntering(true);
-        await world.current.enter(id);
+        if (still) return;
+        setRinging(id);
+        await new Promise(ok => setTimeout(ok, 420));
+        setRinging('');
       },
-      hop: id => world.current?.hop(id),
     }),
     [],
   );
+  const bell = set?.at[items.findIndex(x => x.id === ringing)];
   return (
-    <View
-      style={flat ? s.flat : [s.stage, { height }]}
-      accessibilityLabel={label}
-      onTouchStart={() => world.current?.touch()}
-      onLayout={e => {
-        const { width: w, height: h } = e.nativeEvent.layout;
-        size.current = { w, h };
-        place();
-      }}
-    >
-      {!flat && <GLView style={StyleSheet.absoluteFill} msaaSamples={4} onContextCreate={start} />}
-      {!entering &&
-        (flat || anchors) &&
-        items.map(x => {
-          const a = anchors?.get(x.id);
-          return flat
-            ? children(x, { style: {}, tall: 0, small: false, flat })
-            : a
-              ? children(x, { style: { position: 'absolute', left: a.x, top: a.y, width: a.w }, tall: a.h, small: a.w < 84, flat })
-              : null;
-        })}
-      {!flat && !anchors && (
-        <Small style={{ position: 'absolute', bottom: 12, alignSelf: 'center' }} color={THEME.water}>
-          Preparando el lugar…
-        </Small>
+    <View style={[s.stage, { height }]} accessibilityLabel={label} onLayout={e => setWidth(e.nativeEvent.layout.width - 2 * EDGE)}>
+      {set && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Drawing of={set.back} w={width} h={height} width={width} />
+        </View>
       )}
+      {set && items.map((x, i) => children(x, set.at[i]!))}
+      {bell && <Ring x={bell.x + bell.w / 2} y={bell.y + bell.h * 0.42} />}
       {!items.length && empty}
     </View>
   );
 }
+const BELL = burst(200, 104);
+function Ring({ x, y }: { x: number; y: number }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 380, easing: Easing.linear, useNativeDriver: true }).start();
+  }, [t]);
+  const mix = (at: number[], to: (number | string)[]) => t.interpolate({ inputRange: at, outputRange: to as number[] });
+  return (
+    <Animated.View
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={[
+        s.ring,
+        {
+          left: x - 105,
+          top: y - 55,
+          opacity: mix([0, 0.25, 1], [0, 1, 1]),
+          transform: [
+            { scale: mix([0, 0.4, 0.6, 1], [0.4, 1.12, 1, 1.03]) },
+            { rotate: mix([0, 0.4, 0.6, 0.8, 1], ['-14deg', '-5deg', '-9deg', '-4deg', '-7deg']) },
+          ],
+        },
+      ]}
+    >
+      <Svg viewBox="0 0 200 104" width={210} height={109} style={StyleSheet.absoluteFill}>
+        <Path d={BELL} fill="#ffd84f" stroke={THEME.ink} strokeWidth={4} strokeLinejoin="round" />
+      </Svg>
+      <Text allowFontScaling={false} style={s.shout}>
+        ¡RIIING!
+      </Text>
+    </Animated.View>
+  );
+}
+const EDGE = 2.5;
 const s = StyleSheet.create({
-  stage: { overflow: 'hidden', borderRadius: 12, backgroundColor: THEME.sea2 },
-  flat: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  stage: { overflow: 'hidden', borderRadius: 6, borderWidth: EDGE, borderColor: THEME.ink, backgroundColor: THEME.sea2 },
+  ring: { position: 'absolute', width: 210, height: 109, zIndex: 5, alignItems: 'center', justifyContent: 'center' },
+  shout: { fontFamily: 'Asap', fontWeight: '800', fontStyle: 'italic', fontSize: 32, color: THEME.red },
 });

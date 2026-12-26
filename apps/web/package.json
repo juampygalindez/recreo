@@ -13,7 +13,7 @@
   "dependencies": {
     "@fontsource-variable/asap": "^6.0.0",
     "@recreo/core": "workspace:*",
-    "@recreo/world": "workspace:*",
+    "@recreo/drawings": "workspace:*",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "react": "19.3.0",

@@ -4,15 +4,12 @@ import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { LogBox, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from '../src/lib/provider.tsx';
 import { boot } from '../src/lib/session.ts';
 import { Btn, H1, T } from '../src/ui/kit.tsx';
-import { warmUp } from '../src/ui/Stage.tsx';
 
-// Harmless in development: three.js asks GL for options that Expo's GL does not have
-LogBox.ignoreLogs([/EXGL: gl\.pixelStorei/]);
 void SplashScreen.preventAutoHideAsync();
 const ready = boot();
 /** A broken screen never takes the data with it. */
@@ -32,10 +29,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 export default function Layout() {
   const [on, set] = useState(false);
   useEffect(() => {
-    void ready.then(() => {
-      set(true);
-      warmUp();
-    });
+    void ready.then(() => set(true));
   }, []);
   useEffect(() => {
     if (on) void SplashScreen.hideAsync();

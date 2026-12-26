@@ -440,11 +440,11 @@ function Moment({
     <>
       <Box label={label} text={text} onPress={() => set(true)} small={mode === 'time'} />
       {open && (
+        // The system's own calendar: the Material one closes the app unless the whole theme is Material
         <DateTimePicker
           value={value}
           mode={mode}
           is24Hour
-          design="material"
           onValueChange={(_, d) => {
             set(false);
             if (d) onChange(d);

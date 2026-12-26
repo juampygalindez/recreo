@@ -12,7 +12,6 @@ import { Setup } from './pages/Setup.tsx';
 import { Room, Today } from './pages/Today.tsx';
 import { Icon } from './ui/kit.tsx';
 import { QuickNote, QuickSheet } from './ui/QuickNote.tsx';
-import { warmUp } from './ui/Stage.tsx';
 import { SyncButton } from './ui/SyncButton.tsx';
 
 const NAV: [string, string, string, IconName][] = [
@@ -150,7 +149,6 @@ export function Shell() {
     () =>
       syncer ? syncer.lastSync !== null || syncer.status === 'error' || syncer.status === 'offline' || syncer.status === 'auth' : true,
   );
-  useEffect(warmUp, []);
   useEffect(() => {
     if (first.current) {
       first.current = false;

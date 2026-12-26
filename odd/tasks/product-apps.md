@@ -3,15 +3,16 @@ Objective: turn the prototype into a real product: web app, native app, and a sy
 Branch: `feat/product-apps` (local). Delivery: ask-on-risk. Tests: `pnpm test` (Vitest).
 
 ## Specs
-- S1. "Construye esto en la version app nativa y en la version web." Both apps cover what the prototype does: schools map and classroom in 3D, attendance, marks, courses/schools/students management, list loading, calendar with reminders, reports, first run from empty.
+- S1. "Construye esto en la version app nativa y en la version web." Both apps cover what the prototype does: schools map and classroom drawn as in S6, attendance, marks, courses/schools/students management, list loading, calendar with reminders, reports, first run from empty.
 - S2. "Hazlo de la mejor forma posible para el escalado". Assumption: per-teacher accounts, offline first, sync through a stateless API over Postgres; every query is scoped to one account and served by an index.
-- S3. "con la mejor performance". Assumption: 3D is loaded after the page is usable, draws only when something changes, and typing a mark re-renders one cell.
+- S3. "con la mejor performance". Assumption: a touch redraws only the person it changed, and typing a mark re-renders one cell.
 - S4. "Se profesional". Tests on the domain, the sync engine and the API; real sign-in; no simulated features presented as real.
 - S5. From the prototype sessions: fewest taps; Spanish (Argentina) copy; looks are random by id, never inferred from the name; green meadow, sun and soft horizon.
+- S6. "Le saquemos el 3D, que sean svg hermosos estilo revista argentina de historietas". No 3D left in either app. Same drawings on both, original characters. Accessible names and gestures do not change.
 
 ## Architecture
 - `packages/core`: domain, store, sync engine, queries, commands, demo data. No DOM, no React.
-- `packages/world`: Three.js scenes. Receives plain data and a renderer, returns screen anchors for labels.
+- `packages/drawings`: comic-style schools, classrooms and people as plain SVG paths, and where each one goes. No DOM, no React.
 - `apps/server`: Hono + Postgres. Auth (better-auth) and one sync endpoint.
 - `apps/web`: React + Vite. `apps/mobile`: Expo / React Native.
 - Every entity is a row `{c, id, d, at}`. Last write wins per row, so two devices editing different marks never collide. Rows are the unit of storage, undo and sync.
@@ -19,10 +20,11 @@ Branch: `feat/product-apps` (local). Delivery: ask-on-risk. Tests: `pnpm test` (
 ## Tasks
 - [x] T1 core package (S1, S2, S4), inline. bab2531, courses without commas in a248c12
 - [x] T2 server and sync (S2, S4), inline, high risk item 2 (auth). 0bd0b0e, limits in 5d7475e
-- [x] T3 world package (S1, S3, S5), inline. 0582125
+- [x] T3 world package, inline. 0582125. Replaced by T7
 - [x] T4 web app (S1, S3, S5), inline. 674956c
 - [x] T5 native app (S1, S3, S5), inline. a248c12, release build in 5d7475e. Android only: iOS cannot be built on Windows
-- [ ] T6 performance measurements and end-to-end check (S2, S3), inline. Independent verifier on accounts and data isolation pending
+- [x] T6 performance measurements and end-to-end check (S2, S3), inline. Independent verifier on accounts and data isolation: one blocker, fixed in 4350e22
+- [x] T7 comic drawings instead of 3D, on both apps (S6), inline. The commit that adds this line
 
 ## Log
 - L1 (2026-12-26) User: "Construye esto en la version app nativa y en la version web. Hazlo de la mejor forma posible para el escalado y con la mejor performance. Se profesional"
@@ -34,3 +36,8 @@ Branch: `feat/product-apps` (local). Delivery: ask-on-risk. Tests: `pnpm test` (
 - L7 (2026-12-26) Checks. `pnpm test` 51/51, `pnpm e2e` 6/6, typecheck clean, production bundle starts and answers. On the phone: first day, list by hand, demo, marks, documents (PDF and Excel opened and read), account, sync both ways, change made without a server kept through a force stop and uploaded later.
 - L8 (2026-12-26) Measured on that phone, release build, 120 Hz: first frame 400 to 427 ms cold; scrolling with the 3D on screen 0.25% late frames (p95 13 ms); entering a classroom 5.8% (p99 21 ms); 15 marks in a row 0.31%. APK 33 MB (arm64), memory 271 MB. Sync load test on a desktop: 615 syncs/s, poll p95 101 ms, push p95 251 ms.
 - L9 (2026-12-26) Not checked: iOS, notices arriving on the phone, picking an Excel file on the phone, reading a photo (no key), real mail, the container image (Docker was off), screen readers.
+- L10 (2026-12-26) Verifier: with an expired session, someone else signing in on the same device could mix two accounts. Every sync request now names its account and the server answers 409 when it is not the signed-in one.
+- L11 (2026-12-26) User: "Le saquemos el 3D, que sean svg hermosos estilo revista argentina de historietas". L5, L6 and the 3D figures in L8 no longer apply.
+- L12 (2026-12-26) Checks. `pnpm test` 54/54, `pnpm e2e` 8/8, typecheck clean. On the phone, release build, 120 Hz: first frame 408 to 449 ms cold, scrolling the schools 0.07% late frames, memory 262 MB, APK 30.5 MB (arm64). Attendance and a reminder with its date saved.
+- L13 (2026-12-26) Found on the phone: choosing a date closed the app. The Material calendar needs a Material theme for the whole app, so the system's own calendar is used, in the app's colour.
+- L14 (2026-12-26) Not checked: the list in L9 still stands.
