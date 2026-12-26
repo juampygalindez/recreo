@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { AndroidConfig, withAndroidStyles } from 'expo/config-plugins';
 
 const fonts = '../../node_modules/@expo-google-fonts/asap',
   weights = [
@@ -17,7 +18,22 @@ const narrow = (
 ).map(([weight, name]) => ({ path: `${fonts}-condensed/${name}/AsapCondensed_${name}.ttf`, weight }));
 const italic = { path: `${fonts}/800ExtraBold_Italic/Asap_800ExtraBold_Italic.ttf`, weight: 800, style: 'italic' as const };
 
-export default {
+/** Recreo is light even on a phone in dark mode, and so are the calendar and the clock it opens. */
+const light = (config: ExpoConfig) =>
+  withAndroidStyles(config, c => {
+    const app = c.modResults.resources.style?.find(x => x.$.name === 'AppTheme');
+    if (!app) throw new Error('AppTheme is missing from styles.xml');
+    app.$.parent = 'Theme.AppCompat.Light.NoActionBar';
+    c.modResults = AndroidConfig.Styles.assignStylesValue(c.modResults, {
+      add: true,
+      parent: { name: 'AppTheme', parent: app.$.parent },
+      name: 'colorAccent',
+      value: '#0d5270',
+    });
+    return c;
+  });
+
+const config = {
   name: 'Recreo',
   slug: 'recreo',
   scheme: 'recreo',
@@ -60,15 +76,6 @@ export default {
     ],
     ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#a6dbea' }],
     ['expo-notifications', { icon: './assets/notice.png', color: '#0d5270' }],
-    [
-      '@react-native-community/datetimepicker',
-      {
-        android: {
-          datePicker: { colorAccent: { light: '#0d5270', dark: '#0d5270' } },
-          timePicker: { numbersSelectorColor: { light: '#0d5270', dark: '#0d5270' } },
-        },
-      },
-    ],
     ['expo-image-picker', { cameraPermission: 'Para sacarle una foto a la lista de estudiantes.', microphonePermission: false }],
     [
       'expo-build-properties',
@@ -82,3 +89,4 @@ export default {
   ],
   experiments: { typedRoutes: false, reactCompiler: false },
 } satisfies ExpoConfig;
+export default light(config);

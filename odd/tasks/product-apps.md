@@ -39,5 +39,5 @@ Branch: `feat/product-apps` (local). Delivery: ask-on-risk. Tests: `pnpm test` (
 - L10 (2026-12-26) Verifier: with an expired session, someone else signing in on the same device could mix two accounts. Every sync request now names its account and the server answers 409 when it is not the signed-in one.
 - L11 (2026-12-26) User: "Le saquemos el 3D, que sean svg hermosos estilo revista argentina de historietas". L5, L6 and the 3D figures in L8 no longer apply.
 - L12 (2026-12-26) Checks. `pnpm test` 54/54, `pnpm e2e` 8/8, typecheck clean. On the phone, release build, 120 Hz: first frame 408 to 449 ms cold, scrolling the schools 0.07% late frames, memory 262 MB, APK 30.5 MB (arm64). Attendance and a reminder with its date saved.
-- L13 (2026-12-26) Found on the phone: choosing a date closed the app. The Material calendar needs a Material theme for the whole app, so the system's own calendar is used, in the app's colour.
+- L13 (2026-12-26) Found on the phone: choosing a date closed the app. The Material calendar needs a Material theme for the whole app, so the system's own calendar and clock are used. On a phone in dark mode their numbers could not be read: the whole app now has a light theme (`app.config.ts`).
 - L14 (2026-12-26) Not checked: the list in L9 still stands.
