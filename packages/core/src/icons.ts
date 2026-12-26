@@ -1,0 +1,25 @@
+/** Line icons on a 24 px grid: the inside of an <svg>. One source for web and phone. */
+export const ICONS = {
+  today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+  book: '<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14m6-12v14"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  map: '<path d="M4 20V10l8-5 8 5v10z"/><path d="M10 20v-5h4v5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>',
+  report: '<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7m-7 4h5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  undo: '<path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  alert: '<path d="M12 4 2.8 20h18.4zM12 10v4m0 3v.01"/>',
+  cloud: '<path d="M7 19a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 9.5 4.8 4.8 0 0 1 17.5 19z"/>',
+  cloudOff: '<path d="M7 19a4.5 4.5 0 0 1-.4-9m3-3.5A6 6 0 0 1 18 9.5a4.8 4.8 0 0 1 2.5 7.5M17 19H7M4 4l16 16"/>',
+  right: '<path d="m9 5 7 7-7 7"/>',
+  left: '<path d="m15 5-7 7 7 7"/>',
+  pencil: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
+  upload: '<path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/>',
+  download: '<path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/>',
+} as const;
+export type IconName = keyof typeof ICONS;

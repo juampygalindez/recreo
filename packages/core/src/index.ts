@@ -7,3 +7,5 @@ export * from './queries.ts';
 export * from './commands.ts';
 export * from './reports.ts';
 export * from './demo.ts';
+export * from './account.ts';
+export * from './icons.ts';

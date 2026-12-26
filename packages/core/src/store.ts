@@ -1,9 +1,19 @@
 import type { Table, Tables, With } from './model.ts';
 import { TABLES } from './model.ts';
 
-export interface Row { c: Table; id: string; d: object | null; at: number }
-export interface StoredRow extends Row { dirty: boolean }
-export interface Snapshot { rows: StoredRow[]; meta: Record<string, string> }
+export interface Row {
+  c: Table;
+  id: string;
+  d: object | null;
+  at: number;
+}
+export interface StoredRow extends Row {
+  dirty: boolean;
+}
+export interface Snapshot {
+  rows: StoredRow[];
+  meta: Record<string, string>;
+}
 /** One implementation per platform: IndexedDB on web, SQLite on the phone. `save` must be atomic. */
 export interface Persistence {
   load(): Promise<Snapshot>;
@@ -17,8 +27,17 @@ export interface Writer {
 }
 
 const INDEXES: { [T in Table]: readonly string[] } = {
-  school: [], course: ['school', 'group'], student: ['group'], assessment: ['course'], mark: ['course', 'student'], closure: ['course'],
-  attendance: ['course', 'student'], roll: ['course'], topic: ['course'], note: ['student'], reminder: ['school', 'course'],
+  school: [],
+  course: ['school', 'group'],
+  student: ['group'],
+  assessment: ['course'],
+  mark: ['course', 'student'],
+  closure: ['course'],
+  attendance: ['course', 'student'],
+  roll: ['course'],
+  topic: ['course'],
+  note: ['student'],
+  reminder: ['school', 'course'],
 };
 const UNDO_STEPS = 40;
 const key = (c: Table, id: string) => `${c}/${id}`;
@@ -50,10 +69,14 @@ export class Store {
   private flushing: Promise<void> | null = null;
   private disk: Persistence | null;
 
-  constructor(disk: Persistence | null = null) { this.disk = disk; this.ephemeral = !disk; }
+  constructor(disk: Persistence | null = null) {
+    this.disk = disk;
+    this.ephemeral = !disk;
+  }
 
   static async open(disk: Persistence): Promise<Store> {
-    const s = new Store(disk), snap = await disk.load();
+    const s = new Store(disk),
+      snap = await disk.load();
     s.meta = snap.meta;
     for (const r of snap.rows) s.set(r);
     s.rev++;
@@ -61,8 +84,12 @@ export class Store {
   }
 
   // ---- reads ----
-  get<T extends Table>(table: T, id: string): With<Tables[T]> | undefined { return this.live[table].get(id); }
-  all<T extends Table>(table: T): With<Tables[T]>[] { return [...this.live[table].values()]; }
+  get<T extends Table>(table: T, id: string): With<Tables[T]> | undefined {
+    return this.live[table].get(id);
+  }
+  all<T extends Table>(table: T): With<Tables[T]>[] {
+    return [...this.live[table].values()];
+  }
   by<T extends Table>(table: T, field: keyof Tables[T] & string, value: string): With<Tables[T]>[] {
     const ids = this.index.get(`${table}.${field}.${value}`);
     return ids ? [...ids].flatMap(id => this.live[table].get(id) ?? []) : [];
@@ -72,15 +99,23 @@ export class Store {
     if (!this.cache.has(name)) this.cache.set(name, make());
     return this.cache.get(name) as R;
   }
-  get pending() { return this.dirtyKeys.size; }
-  get canUndo() { return this.undoStack.length > 0; }
-  forgetUndo() { this.undoStack = []; }
+  get pending() {
+    return this.dirtyKeys.size;
+  }
+  get canUndo() {
+    return this.undoStack.length > 0;
+  }
+  forgetUndo() {
+    this.undoStack = [];
+  }
 
   // ---- writes ----
   tx<R>(fn: (w: Writer) => R): R {
-    const before = new Map<string, Row>(), at = this.tick();
+    const before = new Map<string, Row>(),
+      at = this.tick();
     const write = (c: Table, id: string, d: object | null) => {
-      const k = key(c, id), old = this.rows.get(k);
+      const k = key(c, id),
+        old = this.rows.get(k);
       if (!d && !old?.d) return;
       if (d && old?.d && JSON.stringify(old.d) === JSON.stringify(d)) return;
       if (!before.has(k)) before.set(k, { c, id, d: old?.d ?? null, at: 0 });
@@ -88,7 +123,10 @@ export class Store {
     };
     const out = fn({
       put: (c, id, d) => write(c, id, d),
-      patch: (c, id, d) => { const old = this.rows.get(key(c, id))?.d; if (old) write(c, id, { ...old, ...d }); },
+      patch: (c, id, d) => {
+        const old = this.rows.get(key(c, id))?.d;
+        if (old) write(c, id, { ...old, ...d });
+      },
       del: (c, id) => write(c, id, null),
     });
     if (before.size) {
@@ -104,72 +142,147 @@ export class Store {
     if (!step) return false;
     const at = this.tick();
     for (const r of step) this.commit({ ...r, at, dirty: true });
-    this.changed(step.map(r => key(r.c, r.id)), true);
+    this.changed(
+      step.map(r => key(r.c, r.id)),
+      true,
+    );
     return true;
   }
 
   // ---- sync ----
   outbox(limit: number): Row[] {
     const out: Row[] = [];
-    for (const k of this.dirtyKeys) { if (out.length >= limit) break; const { c, id, d, at } = this.rows.get(k)!; out.push({ c, id, d, at }); }
+    for (const k of this.dirtyKeys) {
+      if (out.length >= limit) break;
+      const { c, id, d, at } = this.rows.get(k)!;
+      out.push({ c, id, d, at });
+    }
     return out;
   }
   /** The server has these versions. A row edited again meanwhile stays dirty. */
   acknowledge(sent: Row[]) {
-    for (const r of sent) { const now = this.rows.get(key(r.c, r.id)); if (now?.dirty && now.at === r.at) this.commit({ ...now, dirty: false }); }
+    for (const r of sent) {
+      const now = this.rows.get(key(r.c, r.id));
+      if (now?.dirty && now.at === r.at) this.commit({ ...now, dirty: false });
+    }
   }
   applyRemote(incoming: Row[], meta: Record<string, string> = {}) {
     const touched: string[] = [];
     for (const r of incoming) {
-      const k = key(r.c, r.id), mine = this.rows.get(k);
+      const k = key(r.c, r.id),
+        mine = this.rows.get(k);
       this.lastAt = Math.max(this.lastAt, r.at);
       if (!TABLES.includes(r.c) || (mine?.dirty && mine.at > r.at)) continue;
-      this.commit({ c: r.c, id: r.id, d: r.d, at: r.at, dirty: false }); touched.push(k);
+      this.commit({ c: r.c, id: r.id, d: r.d, at: r.at, dirty: false });
+      touched.push(k);
     }
-    this.setMeta(meta);
+    this.keepMeta(meta);
     this.changed(touched, false);
   }
   /** Rows another tab already wrote to disk. */
-  adopt(rows: StoredRow[]) { for (const r of rows) { const mine = this.rows.get(key(r.c, r.id)); if (!mine || r.at > mine.at || (r.at === mine.at && !r.dirty)) this.set(r); } this.changed(rows.map(r => key(r.c, r.id)), false); }
+  adopt(rows: StoredRow[]) {
+    for (const r of rows) {
+      const mine = this.rows.get(key(r.c, r.id));
+      if (!mine || r.at > mine.at || (r.at === mine.at && !r.dirty)) this.set(r);
+    }
+    this.changed(
+      rows.map(r => key(r.c, r.id)),
+      false,
+    );
+  }
   /** Local work becomes part of the account that just signed in. */
-  markAllDirty() { for (const [k, r] of this.rows) if (!r.dirty) { this.commit({ ...r, dirty: true }); void k; } this.changed([], true); }
-  setClock(serverNow: number) { const d = serverNow - Date.now(); this.offset = Math.abs(d) > 2000 ? d : 0; }
-  setMeta(m: Record<string, string>) { Object.assign(this.meta, m); Object.assign(this.queueMeta, m); this.schedule(); }
+  markAllDirty() {
+    for (const [k, r] of this.rows)
+      if (!r.dirty) {
+        this.commit({ ...r, dirty: true });
+        void k;
+      }
+    this.changed([], true);
+  }
+  setClock(serverNow: number) {
+    const d = serverNow - Date.now();
+    this.offset = Math.abs(d) > 2000 ? d : 0;
+  }
+  setMeta(m: Record<string, string>) {
+    this.keepMeta(m);
+    this.rev++;
+    this.schedule();
+    this.listeners.forEach(f => f());
+  }
 
   // ---- subscriptions ----
-  subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  };
   subscribeRow(table: Table, id: string, fn: () => void) {
-    const k = key(table, id); let set = this.rowListeners.get(k);
+    const k = key(table, id);
+    let set = this.rowListeners.get(k);
     if (!set) this.rowListeners.set(k, (set = new Set()));
     set.add(fn);
-    return () => { set.delete(fn); if (!set.size) this.rowListeners.delete(k); };
+    return () => {
+      set.delete(fn);
+      if (!set.size) this.rowListeners.delete(k);
+    };
   }
   /** Fires only for changes made here, never for the ones that come from the server. */
-  onLocalWrite(fn: () => void) { this.writeListeners.add(fn); return () => { this.writeListeners.delete(fn); }; }
+  onLocalWrite(fn: () => void) {
+    this.writeListeners.add(fn);
+    return () => {
+      this.writeListeners.delete(fn);
+    };
+  }
 
-  async settled() { while (this.flushing) await this.flushing; }
-  async wipe() { await this.settled(); await this.disk?.clear(); }
+  async settled() {
+    while (this.flushing) await this.flushing;
+  }
+  async wipe() {
+    await this.settled();
+    await this.disk?.clear();
+  }
 
   // ---- internals ----
-  private tick() { return (this.lastAt = Math.max(this.lastAt + 1, Date.now() + this.offset)); }
+  private tick() {
+    return (this.lastAt = Math.max(this.lastAt + 1, Date.now() + this.offset));
+  }
   private set(r: StoredRow) {
-    const k = key(r.c, r.id), table = this.live[r.c] as unknown as Map<string, Record<string, unknown>>;
+    const k = key(r.c, r.id),
+      table = this.live[r.c] as unknown as Map<string, Record<string, unknown>>;
     if (!table) return;
     const old = table.get(r.id);
     for (const f of INDEXES[r.c]) {
-      const was = old?.[f], is = (r.d as Record<string, unknown> | null)?.[f];
+      const was = old?.[f],
+        is = (r.d as Record<string, unknown> | null)?.[f];
       if (was === is) continue;
       if (was != null) this.index.get(`${r.c}.${f}.${was}`)?.delete(r.id);
-      if (is != null) { const n = `${r.c}.${f}.${is}`; let s = this.index.get(n); if (!s) this.index.set(n, (s = new Set())); s.add(r.id); }
+      if (is != null) {
+        const n = `${r.c}.${f}.${is}`;
+        let s = this.index.get(n);
+        if (!s) this.index.set(n, (s = new Set()));
+        s.add(r.id);
+      }
     }
-    if (r.d) table.set(r.id, { ...r.d, id: r.id }); else table.delete(r.id);
+    if (r.d) table.set(r.id, { ...r.d, id: r.id });
+    else table.delete(r.id);
     this.rows.set(k, r);
-    if (r.dirty) this.dirtyKeys.add(k); else this.dirtyKeys.delete(k);
+    if (r.dirty) this.dirtyKeys.add(k);
+    else this.dirtyKeys.delete(k);
     this.lastAt = Math.max(this.lastAt, r.at);
   }
-  private commit(r: StoredRow) { this.set(r); if (this.disk) this.queue.set(key(r.c, r.id), r); }
+  private keepMeta(m: Record<string, string>) {
+    Object.assign(this.meta, m);
+    Object.assign(this.queueMeta, m);
+  }
+  private commit(r: StoredRow) {
+    this.set(r);
+    if (this.disk) this.queue.set(key(r.c, r.id), r);
+  }
   private changed(keys: Iterable<string>, local: boolean) {
-    this.rev++; this.cache.clear(); this.schedule();
+    this.rev++;
+    this.cache.clear();
+    this.schedule();
     for (const k of keys) this.rowListeners.get(k)?.forEach(f => f());
     this.listeners.forEach(f => f());
     if (local) this.writeListeners.forEach(f => f());
@@ -177,17 +290,27 @@ export class Store {
   private schedule() {
     if (!this.disk || this.flushing || (!this.queue.size && !Object.keys(this.queueMeta).length)) return;
     this.saved = false;
-    this.flushing = this.flush().finally(() => { this.flushing = null; this.listeners.forEach(f => f()); if (!this.saveFailed) this.schedule(); });
+    this.flushing = this.flush().finally(() => {
+      this.flushing = null;
+      this.listeners.forEach(f => f());
+      if (!this.saveFailed) this.schedule();
+    });
   }
   private async flush() {
     await Promise.resolve();
-    const rows = this.queue, meta = this.queueMeta;
-    this.queue = new Map(); this.queueMeta = {};
-    try { await this.disk!.save([...rows.values()], meta); this.saveFailed = false; this.saved = !this.queue.size; }
-    catch {
+    const rows = this.queue,
+      meta = this.queueMeta;
+    this.queue = new Map();
+    this.queueMeta = {};
+    try {
+      await this.disk!.save([...rows.values()], meta);
+      this.saveFailed = false;
+      this.saved = !this.queue.size;
+    } catch {
       // Keep the newest version of each row queued; the next change retries.
       for (const [k, r] of rows) if (!this.queue.has(k)) this.queue.set(k, r);
-      this.queueMeta = { ...meta, ...this.queueMeta }; this.saveFailed = true;
+      this.queueMeta = { ...meta, ...this.queueMeta };
+      this.saveFailed = true;
     }
   }
 }

@@ -4,3 +4,4 @@ packages:
 nodeLinker: hoisted
 allowBuilds:
   esbuild: true
+  core-js: false
