@@ -10,9 +10,12 @@
     "dev:mobile": "pnpm --filter @recreo/mobile start",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
+    "format": "prettier --write .",
+    "e2e": "pnpm --filter @recreo/web e2e",
     "build": "pnpm --filter @recreo/web --filter @recreo/server build"
   },
   "devDependencies": {
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

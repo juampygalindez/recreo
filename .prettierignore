@@ -1,0 +1,10 @@
+prototype/
+dist/
+pnpm-lock.yaml
+*.md
+.claude/
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.expo/
+apps/web/public/sw.js
+test-results/

@@ -1,6 +1,10 @@
 /** Read once at start, so a missing value stops the process instead of failing on the first request. */
 export interface Config {
-  databaseUrl: string; port: number; baseUrl: string; secret: string; production: boolean;
+  databaseUrl: string;
+  port: number;
+  baseUrl: string;
+  secret: string;
+  production: boolean;
   /** Set only behind a proxy that appends the real address to X-Forwarded-For. */
   trustProxy: boolean;
   mail: { resendKey: string; from: string } | null;
@@ -9,8 +13,14 @@ export interface Config {
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const production = env.NODE_ENV === 'production', missing: string[] = [];
-  const need = (name: string, dev: string) => { const v = env[name]; if (v) return v; if (production) missing.push(name); return dev; };
+  const production = env.NODE_ENV === 'production',
+    missing: string[] = [];
+  const need = (name: string, dev: string) => {
+    const v = env[name];
+    if (v) return v;
+    if (production) missing.push(name);
+    return dev;
+  };
   const config: Config = {
     production,
     databaseUrl: need('DATABASE_URL', 'postgres://recreo@127.0.0.1:5439/recreo'),

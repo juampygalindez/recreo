@@ -18,25 +18,51 @@ const SyncBody = z.object({ cursor: z.number().int().min(0).max(Number.MAX_SAFE_
 type Env = { Variables: { account: string } };
 
 export function createApp({ pool, auth, config, readPhoto }: { pool: pg.Pool; auth: Auth; config: Config; readPhoto: ReadPhoto | null }) {
-  const app = new Hono<Env>(), allow = createLimiter(120, 60_000);
+  const app = new Hono<Env>(),
+    allow = createLimiter(120, 60_000);
 
   app.use(async (c, next) => {
     const start = performance.now();
     await next();
     // No query strings, addresses or bodies: links carry tokens and rows carry students
-    if (c.req.path.startsWith('/v1') || c.req.path.startsWith('/api')) console.log(JSON.stringify({ level: c.res.status >= 500 ? 'error' : 'info', method: c.req.method, path: c.req.path, status: c.res.status, ms: Math.round(performance.now() - start) }));
+    if (c.req.path.startsWith('/v1') || c.req.path.startsWith('/api'))
+      console.log(
+        JSON.stringify({
+          level: c.res.status >= 500 ? 'error' : 'info',
+          method: c.req.method,
+          path: c.req.path,
+          status: c.res.status,
+          ms: Math.round(performance.now() - start),
+        }),
+      );
   });
-  app.use(secureHeaders({
-    contentSecurityPolicy: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], styleSrc: ["'self'", "'unsafe-inline'"], workerSrc: ["'self'"], connectSrc: ["'self'"], objectSrc: ["'none'"], baseUri: ["'self'"], frameAncestors: ["'none'"], formAction: ["'self'"] },
-    strictTransportSecurity: config.production ? 'max-age=31536000; includeSubDomains' : false,
-    referrerPolicy: 'no-referrer',
-  }));
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        workerSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        frameAncestors: ["'none'"],
+        formAction: ["'self'"],
+      },
+      strictTransportSecurity: config.production ? 'max-age=31536000; includeSubDomains' : false,
+      referrerPolicy: 'no-referrer',
+    }),
+  );
   app.use(compress());
 
-  app.get('/healthz', async c => { await pool.query('select 1'); return c.json({ ok: true }); });
+  app.get('/healthz', async c => {
+    await pool.query('select 1');
+    return c.json({ ok: true });
+  });
 
   app.all('/api/auth/*', bodyLimit({ maxSize: 16 * 1024 }), c => {
-    const headers = new Headers(c.req.raw.headers), hops = config.trustProxy ? c.req.header('x-forwarded-for')?.split(',') : undefined;
+    const headers = new Headers(c.req.raw.headers),
+      hops = config.trustProxy ? c.req.header('x-forwarded-for')?.split(',') : undefined;
     headers.set(IP_HEADER, hops?.at(-1)?.trim() || getConnInfo(c).remote.address || '0.0.0.0');
     return auth.handler(new Request(c.req.raw, { headers }));
   });
@@ -66,18 +92,32 @@ export function createApp({ pool, auth, config, readPhoto }: { pool: pg.Pool; au
     const image = Buffer.from(await c.req.arrayBuffer());
     if (!image.length) return c.json({ error: 'empty' }, 400);
     if (!(await takePhotoTurn(pool, c.get('account')))) return c.json({ error: 'daily_limit' }, 429);
-    try { return c.json({ names: await readPhoto(image, type) }); }
-    catch (e) { console.error(JSON.stringify({ level: 'error', at: 'photo', message: (e as Error).message })); return c.json({ error: 'unreadable' }, 502); }
+    try {
+      return c.json({ names: await readPhoto(image, type) });
+    } catch (e) {
+      console.error(JSON.stringify({ level: 'error', at: 'photo', message: (e as Error).message }));
+      return c.json({ error: 'unreadable' }, 502);
+    }
   });
   app.all('/v1/*', c => c.json({ error: 'not_found' }, 404));
 
   if (config.webDir) {
     const root = config.webDir;
     // Hashed names never change content; everything else is checked on each visit
-    app.use('/assets/*', async (c, next) => { await next(); if (c.res.ok) c.header('cache-control', 'public, max-age=31536000, immutable'); });
+    app.use('/assets/*', async (c, next) => {
+      await next();
+      if (c.res.ok) c.header('cache-control', 'public, max-age=31536000, immutable');
+    });
     app.use(serveStatic({ root }));
     app.get('/assets/*', c => c.notFound());
-    app.get('*', async (c, next) => { await next(); c.header('cache-control', 'no-cache'); }, serveStatic({ root, path: 'index.html' }));
+    app.get(
+      '*',
+      async (c, next) => {
+        await next();
+        c.header('cache-control', 'no-cache');
+      },
+      serveStatic({ root, path: 'index.html' }),
+    );
   }
 
   app.onError((e, c) => {

@@ -2,16 +2,50 @@ import { COLORS, TABLES, type Table } from '@recreo/core';
 import { z } from 'zod';
 
 // Postgres jsonb cannot store U+0000, and one such character would block the whole outbox
-const text = (max: number) => z.string().max(max).refine(s => !s.includes('\u0000'), 'null character');
-const id = z.string().min(1).max(120).regex(/^[\w.:-]+$/);
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/), hour = z.string().regex(/^(\d{2}:\d{2})?$/);
-const int = z.number().int().min(0).max(1_000_000), grade = z.number().min(-1000).max(1000);
+const text = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine(s => !s.includes('\u0000'), 'null character');
+const id = z
+  .string()
+  .min(1)
+  .max(120)
+  .regex(/^[\w.:-]+$/);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  hour = z.string().regex(/^(\d{2}:\d{2})?$/);
+const int = z.number().int().min(0).max(1_000_000),
+  grade = z.number().min(-1000).max(1000);
 
 /** Unknown fields are kept out, so an old or modified client cannot use the account as free storage. */
 const SHAPES: { [T in Table]: z.ZodType } = {
-  school: z.object({ name: text(80), place: text(80), min: grade, max: grade, pass: grade, n: int, terms: z.array(z.object({ name: text(40), from: day, to: day, remind: z.number().int().min(-1).max(60) })).max(6) }),
-  course: z.object({ school: id, group: id, name: text(40), subject: text(80), color: z.enum(COLORS), n: int, slots: z.array(z.object({ day: z.number().int().min(0).max(7), from: hour, to: hour, room: text(40) })).max(30) }),
-  student: z.object({ group: id, last: text(80), first: text(80), absences: int, pending: z.array(text(120)).max(40), history: z.array(z.object({ t: text(60), n: grade })).max(40), left: text(20).optional() }),
+  school: z.object({
+    name: text(80),
+    place: text(80),
+    min: grade,
+    max: grade,
+    pass: grade,
+    n: int,
+    terms: z.array(z.object({ name: text(40), from: day, to: day, remind: z.number().int().min(-1).max(60) })).max(6),
+  }),
+  course: z.object({
+    school: id,
+    group: id,
+    name: text(40),
+    subject: text(80),
+    color: z.enum(COLORS),
+    n: int,
+    slots: z.array(z.object({ day: z.number().int().min(0).max(7), from: hour, to: hour, room: text(40) })).max(30),
+  }),
+  student: z.object({
+    group: id,
+    last: text(80),
+    first: text(80),
+    absences: int,
+    pending: z.array(text(120)).max(40),
+    history: z.array(z.object({ t: text(60), n: grade })).max(40),
+    left: text(20).optional(),
+  }),
   assessment: z.object({ course: id, term: z.number().int().min(0).max(6), name: text(120), date: z.union([day, z.literal('')]), n: int }),
   mark: z.object({ course: id, of: id, student: id, v: text(20) }),
   closure: z.object({ course: id, term: z.number().int().min(0).max(6), on: text(20) }),
@@ -19,13 +53,26 @@ const SHAPES: { [T in Table]: z.ZodType } = {
   roll: z.object({ course: id, date: day }),
   topic: z.object({ course: id, date: day, text: text(400) }),
   note: z.object({ student: id, date: day, text: text(1200) }),
-  reminder: z.object({ date: day, title: text(200), remind: z.number().int().min(-1).max(60), school: id.optional(), course: id.optional(), done: z.boolean().optional() }),
+  reminder: z.object({
+    date: day,
+    title: text(200),
+    remind: z.number().int().min(-1).max(60),
+    school: id.optional(),
+    course: id.optional(),
+    done: z.boolean().optional(),
+  }),
 };
 const envelope = z.object({ c: z.enum(TABLES), id, d: z.unknown(), at: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
 
-export interface CleanRow { c: Table; id: string; d: object | null; at: number }
+export interface CleanRow {
+  c: Table;
+  id: string;
+  d: object | null;
+  at: number;
+}
 export function checkRow(raw: unknown): CleanRow | null {
-  const e = envelope.safeParse(raw); if (!e.success) return null;
+  const e = envelope.safeParse(raw);
+  if (!e.success) return null;
   const { c, id, d, at } = e.data;
   if (d === null) return { c, id, d: null, at };
   const body = SHAPES[c].safeParse(d);
