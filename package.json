@@ -1,0 +1,19 @@
+{
+  "name": "recreo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "scripts": {
+    "db": "node scripts/dev-db.mjs",
+    "dev:server": "pnpm --filter @recreo/server dev",
+    "dev:web": "pnpm --filter @recreo/web dev",
+    "dev:mobile": "pnpm --filter @recreo/mobile start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "build": "pnpm --filter @recreo/web --filter @recreo/server build"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
