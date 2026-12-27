@@ -18,6 +18,8 @@ export interface School {
   max: number;
   pass: number;
   terms: Term[];
+  /** Minutes a class module lasts. */
+  module?: number;
   n: number;
 }
 export interface Course {
@@ -57,15 +59,18 @@ export interface Closure {
   term: number;
   on: string;
 }
+/** `turn` is which class of the day it was, when a course has more than one. The first one goes without it. */
 export interface Attendance {
   course: string;
   date: string;
+  turn?: number;
   student: string;
   v: 'A' | 'T';
 }
 export interface Roll {
   course: string;
   date: string;
+  turn?: number;
 }
 export interface Topic {
   course: string;
@@ -151,7 +156,9 @@ export const THEME = {
 export const closeKey = (course: string, term: number) => `${course}.${term}.F`;
 export const markId = (of: string, student: string) => `${of}:${student}`;
 export const dayId = (course: string, date: string) => `${course}:${date}`;
-export const attendanceId = (course: string, date: string, student: string) => `${course}:${date}:${student}`;
+const nth = (turn: number) => (turn ? `:${turn + 1}` : '');
+export const rollId = (course: string, date: string, turn = 0) => dayId(course, date) + nth(turn);
+export const attendanceId = (course: string, date: string, student: string, turn = 0) => `${course}:${date}:${student}${nth(turn)}`;
 
 let last = 0;
 /** Sortable and unique inside one account, which is the only scope ids live in. */

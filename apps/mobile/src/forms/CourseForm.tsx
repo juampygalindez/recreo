@@ -1,16 +1,26 @@
-import type { E, Slot } from '@recreo/core';
+import type { E } from '@recreo/core';
 import {
   addCourses,
+  addSlot,
+  changeSlot,
   clean,
   COLORS,
   courseName,
   deleteCourse,
+  groupName,
+  moduleOf,
+  modulesOf,
+  onlySubject,
+  removeSlot,
+  THEME,
+  weekdayLong,
   markCount,
   overlap,
   parseCourses,
   plural,
   saveCourse,
-  setSlots,
+  schoolOf,
+  setModule,
   slotError,
   students,
   toggleDay,
@@ -20,7 +30,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Bad, Btn, Confirm, Field, H2, Icon, Input, Row, T, TimeField, Title, tone, Tools } from '../ui/kit.tsx';
+import { Bad, Btn, Confirm, Field, H2, Icon, IconBtn, Input, Link, Row, Segmented, T, TimeField, Title, tone, Tools } from '../ui/kit.tsx';
 
 export function CourseForm({ id }: { id: string }) {
   const db = useDb(),
@@ -87,6 +97,7 @@ export function CourseForm({ id }: { id: string }) {
         })}
       </View>
       <H2>Horario</H2>
+      <ModuleField school={schoolOf(db, c)} />
       <Slots course={id} />
       {!!error && <Bad>{error}</Bad>}
       <Tools>
@@ -102,12 +113,6 @@ export function Slots({ course }: { course: string }) {
   const db = useDb(),
     c = db.get('course', course);
   if (!c) return null;
-  const change = (day: number, d: Partial<Slot>) =>
-    setSlots(
-      db,
-      course,
-      c.slots.map(s => (s.day === day ? { ...s, ...d } : s)),
-    );
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`Días de ${courseName(c)}`}>
@@ -138,56 +143,135 @@ export function Slots({ course }: { course: string }) {
           );
         })}
       </View>
-      {c.slots.map(s => {
+      {c.slots.map((s, i) => {
         const other = overlap(db, course, s),
           bad = slotError(s),
-          day = weekdayShort(s.day);
+          n = modulesOf(db, c, s),
+          day = weekdayLong(s.day),
+          at = `${day} ${s.from}`,
+          lastOfDay = c.slots[i + 1]?.day !== s.day;
         return (
-          <View key={s.day} style={{ gap: 4 }}>
+          // The room is typed in an uncontrolled field, so a slot that changes place needs a new one
+          <View key={`${s.day} ${i} ${s.room}`} style={{ gap: 6 }}>
             <Row style={{ gap: 6 }}>
-              <T w="700" style={{ width: 34 }}>
-                {day}
+              <T w="700" style={{ width: 30 }}>
+                {weekdayShort(s.day)}
               </T>
-              <TimeField label={`${day}, desde`} value={s.from} onChange={from => change(s.day, { from })} />
-              <T>a</T>
-              <TimeField label={`${day}, hasta`} value={s.to} onChange={to => change(s.day, { to })} />
+              <TimeField label={`${day}, entrada`} value={s.from} onChange={from => changeSlot(db, course, i, { from })} />
+              <Stepper
+                text={plural(n, 'módulo', 'módulos')}
+                less={`${at}, un módulo menos`}
+                more={`${at}, un módulo más`}
+                onLess={n > 1 && (() => changeSlot(db, course, i, { modules: n - 1 }))}
+                onMore={n < 12 && (() => changeSlot(db, course, i, { modules: n + 1 }))}
+              />
+            </Row>
+            <Row style={{ gap: 6, paddingLeft: 36 }}>
+              <T style={{ width: 84 }}>a {s.to}</T>
               <Input
                 style={{ flex: 1, minHeight: 44 }}
                 defaultValue={s.room}
                 placeholder="Aula"
                 maxLength={30}
-                accessibilityLabel={`${day}, aula`}
+                accessibilityLabel={`${at}, aula`}
                 onEndEditing={e => {
                   const room = clean(e.nativeEvent.text, 30);
-                  if (room !== s.room) change(s.day, { room });
+                  if (room !== s.room) changeSlot(db, course, i, { room });
                 }}
               />
+              <IconBtn icon="close" label={`Quitar ${at}`} onPress={() => removeSlot(db, course, i)} />
             </Row>
-            {bad ? <Bad>{bad}</Bad> : other && <Bad>Se pisa con {courseName(other)}</Bad>}
+            {bad ? (
+              <Bad>{bad}</Bad>
+            ) : (
+              other && <Bad>Se pisa con {other.id === course ? 'otro horario de este curso' : courseName(other)}</Bad>
+            )}
+            {lastOfDay && (
+              <View style={{ paddingLeft: 36 }}>
+                <Link icon="plus" text={`Otro horario el ${day}`} onPress={() => addSlot(db, course, s.day)} />
+              </View>
+            )}
           </View>
         );
       })}
     </View>
   );
 }
-/** "3B Lengua, 5A Literatura", with a preview of what was understood. */
+const Stepper = ({
+  text,
+  less,
+  more,
+  onLess,
+  onMore,
+}: {
+  text: string;
+  less: string;
+  more: string;
+  onLess: false | (() => void);
+  onMore: false | (() => void);
+}) => (
+  <Row style={{ flex: 1, gap: 0 }}>
+    <IconBtn icon="minus" label={less} disabled={!onLess} color={onLess ? THEME.ink : THEME.line} onPress={onLess || undefined} />
+    <T size={15} w="600" center style={{ flex: 1 }} accessibilityLiveRegion="polite">
+      {text}
+    </T>
+    <IconBtn icon="plus" label={more} disabled={!onMore} color={onMore ? THEME.ink : THEME.line} onPress={onMore || undefined} />
+  </Row>
+);
+/** How long a module lasts in a school: with it, a class is a start time and a number of modules. */
+export function ModuleField({ school }: { school: E }) {
+  const { db } = useApp(),
+    m = moduleOf(school);
+  return (
+    <Row>
+      <T w="600">Cada módulo dura</T>
+      <Stepper
+        text={`${m} min`}
+        less={`Módulos de ${m - 5} minutos`}
+        more={`Módulos de ${m + 5} minutos`}
+        onLess={m > 10 && (() => setModule(db, school.id, m - 5))}
+        onMore={m < 240 && (() => setModule(db, school.id, m + 5))}
+      />
+    </Row>
+  );
+}
+/** `value` is the only subject the teacher teaches, or null when there are several. */
+export function SubjectChoice({ value, onChange }: { value: string | null; onChange(v: string | null): void }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Segmented
+        label="Cuántas materias das"
+        value={value === null ? 'many' : 'one'}
+        options={[
+          ['one', 'Doy una materia'],
+          ['many', 'Doy varias'],
+        ]}
+        onPick={k => onChange(k === 'many' ? null : (value ?? ''))}
+      />
+      {value !== null && <Field label="Materia" value={value} onChangeText={onChange} maxLength={50} placeholder="Matemática" />}
+    </View>
+  );
+}
+/** "3B Lengua, 5A Literatura", or "3B, 5A" with one subject, and a preview of what was understood. */
 export function CourseLine({
   school,
+  subject,
   text,
   onText,
   onAdded,
   focus,
 }: {
   school: E;
+  subject: string | null;
   text: string;
   onText(t: string): void;
   onAdded?(n: number): void;
   focus?: boolean;
 }) {
   const { db } = useApp(),
-    L = parseCourses(text),
+    L = parseCourses(text, subject ?? ''),
     add = () => {
-      const r = addCourses(db, school.id, text);
+      const r = addCourses(db, school.id, text, subject ?? '');
       onText(r.rest);
       if (r.added) onAdded?.(r.added);
     };
@@ -200,7 +284,7 @@ export function CourseLine({
           onChangeText={onText}
           autoFocus={!!focus}
           accessibilityLabel={`Cursos de ${school.name}`}
-          placeholder="3B Lengua, 5A Literatura"
+          placeholder={subject === null ? '3B Lengua, 5A Literatura' : '3B, 3C, 4A'}
           onSubmitEditing={add}
           submitBehavior="submit"
           returnKeyType="done"
@@ -219,10 +303,10 @@ export function CourseLine({
                 w="600"
                 style={{ backgroundColor: '#d3e8a6', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}
               >
-                {c.name} {c.subject}
+                {courseName(c)}
               </T>
             ) : (
-              <Bad key={i}>{c.name}: falta la materia</Bad>
+              <Bad key={i}>{groupName(c)}: falta la materia</Bad>
             ),
           )}
         </View>
@@ -231,14 +315,17 @@ export function CourseLine({
   );
 }
 export function AddCourses({ school }: { school: E }) {
-  const { toast, close } = useApp(),
-    [text, setText] = useState('');
+  const { db, toast, close } = useApp(),
+    [text, setText] = useState(''),
+    [subject, setSubject] = useState(() => onlySubject(db));
   return (
     <>
       <Title>Agregar cursos</Title>
       <T>{school.name}. Escribilos de corrido, separados por coma.</T>
+      <SubjectChoice value={subject} onChange={setSubject} />
       <CourseLine
         school={school}
+        subject={subject}
         text={text}
         onText={setText}
         focus

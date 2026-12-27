@@ -15,7 +15,8 @@ const id = z
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   hour = z.string().regex(/^(\d{2}:\d{2})?$/);
 const int = z.number().int().min(0).max(1_000_000),
-  grade = z.number().min(-1000).max(1000);
+  grade = z.number().min(-1000).max(1000),
+  turn = z.number().int().min(1).max(30).optional();
 
 /** Unknown fields are kept out, so an old or modified client cannot use the account as free storage. */
 const SHAPES: { [T in Table]: z.ZodType } = {
@@ -25,6 +26,7 @@ const SHAPES: { [T in Table]: z.ZodType } = {
     min: grade,
     max: grade,
     pass: grade,
+    module: z.number().int().min(1).max(600).optional(),
     n: int,
     terms: z.array(z.object({ name: text(40), from: day, to: day, remind: z.number().int().min(-1).max(60) })).max(6),
   }),
@@ -49,8 +51,8 @@ const SHAPES: { [T in Table]: z.ZodType } = {
   assessment: z.object({ course: id, term: z.number().int().min(0).max(6), name: text(120), date: z.union([day, z.literal('')]), n: int }),
   mark: z.object({ course: id, of: id, student: id, v: text(20) }),
   closure: z.object({ course: id, term: z.number().int().min(0).max(6), on: text(20) }),
-  attendance: z.object({ course: id, date: day, student: id, v: z.enum(['A', 'T']) }),
-  roll: z.object({ course: id, date: day }),
+  attendance: z.object({ course: id, date: day, turn, student: id, v: z.enum(['A', 'T']) }),
+  roll: z.object({ course: id, date: day, turn }),
   topic: z.object({ course: id, date: day, text: text(400) }),
   note: z.object({ student: id, date: day, text: text(1200) }),
   reminder: z.object({

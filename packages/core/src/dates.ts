@@ -33,6 +33,7 @@ export const addMonths = (ym: string, n: number) => {
 export const shortDate = (iso?: string) => (iso ? `${+iso.slice(8)} ${MONTHS[+iso.slice(5, 7) - 1]}` : 'sin fecha');
 export const longDate = (iso: string) => `${DAYS_LONG[weekday(iso)]} ${+iso.slice(8)} de ${MONTHS_LONG[+iso.slice(5, 7) - 1]}`;
 export const monthName = (ym: string) => `${MONTHS_LONG[+ym.slice(5, 7) - 1]} de ${ym.slice(0, 4)}`;
+export const weekdayLong = (d: number) => DAYS_LONG[d]!;
 export const weekdayShort = (d: number) => ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'][d]!;
 export function relative(iso: string, today: string) {
   const d = daysBetween(today, iso);
@@ -41,6 +42,11 @@ export function relative(iso: string, today: string) {
 export const minutes = (h: string) => {
   const [a, b] = h.split(':').map(Number) as [number, number];
   return a * 60 + b;
+};
+/** Never past midnight: a class ends on the day it starts. */
+export const addMinutes = (h: string, n: number) => {
+  const t = Math.min(1439, minutes(h) + n);
+  return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
 };
 export const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 /** Starting point for a new school. From mid December on, it is about next year. */

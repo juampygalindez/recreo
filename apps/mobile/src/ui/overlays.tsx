@@ -15,14 +15,9 @@ export function Sheet({ onClose, toast, children }: { onClose(): void; toast: Re
   const insets = useSafeAreaInsets();
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <Pressable
-          style={[s.shade, { height: insets.top + 44 }]}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-        />
-        <View style={s.under}>
+      <Pressable style={[StyleSheet.absoluteFill, s.shade]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
+      <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + 44 }}>
+        <View style={s.under} pointerEvents="box-none">
           <SheetClose value={onClose}>
             <Scroller style={s.sheet} contentContainerStyle={[s.body, { paddingBottom: insets.bottom + 22 }]}>
               {children}
@@ -72,7 +67,7 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): voi
   );
 }
 const s = StyleSheet.create({
-  shade: { backgroundColor: 'transparent' },
+  shade: { backgroundColor: THEME.ink, opacity: 0.6 },
   under: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     flexGrow: 0,

@@ -61,6 +61,98 @@ test('two subjects of a course share students, and deleting one keeps them', () 
   db.undo();
   expect(r.students(db, b)).toHaveLength(2);
 });
+test('courses written with a colon keep their division and their own students', () => {
+  const db = new r.Store(),
+    s = r.addSchool(db, 'EES 1', now)!;
+  r.addCourses(db, s, '1A: Matemática, 1B: Matemática');
+  const [a, b] = r.courses(db);
+  r.addStudents(db, a!.group, [{ last: 'Sosa', first: 'Uma' }]);
+  expect(r.students(db, b!)).toHaveLength(0);
+  expect(r.courses(db).map(r.courseName)).toEqual(['1° año A Matemática', '1° año B Matemática']);
+});
+test('a course is stored in one form, however it is written when edited', () => {
+  const { db, a } = small();
+  for (const name of ['4c', '4° año C']) {
+    r.saveCourse(db, a.id, { name, subject: 'Lengua', color: 'rosa' });
+    expect(db.get('course', a.id)!.name).toBe('4° C');
+  }
+  r.saveCourse(db, a.id, { name: 'Taller', subject: 'Lengua', color: 'rosa' });
+  expect(r.groupName(db.get('course', a.id)!)).toBe('Taller');
+});
+test('a day can have several classes, counted in modules', () => {
+  const { db, s, a, b } = small(),
+    slots = () => db.get('course', a.id)!.slots.map(x => `${x.day} ${x.from}-${x.to}`);
+  r.toggleDay(db, a.id, 1);
+  expect(slots()).toEqual(['1 07:40-09:00']);
+  r.addSlot(db, a.id, 1);
+  expect(slots()).toEqual(['1 07:40-09:00', '1 09:00-09:40']);
+  r.changeSlot(db, a.id, 1, { from: '14:00' });
+  r.changeSlot(db, a.id, 1, { modules: 3 });
+  r.changeSlot(db, a.id, 1, { room: 'Lab' });
+  expect(slots()).toEqual(['1 07:40-09:00', '1 14:00-16:00']);
+  const [one, two] = db.get('course', a.id)!.slots;
+  expect(r.modulesOf(db, a, two!)).toBe(3);
+  expect(r.overlap(db, a.id, two!)).toBeUndefined();
+  r.setSlots(db, b.id, [{ ...two!, from: '15:00' }]);
+  expect(r.overlap(db, a.id, two!)?.id).toBe(b.id);
+  r.setSlots(db, b.id, []);
+
+  r.setModule(db, s, 45);
+  expect(slots()).toEqual(['1 07:40-09:10', '1 14:00-16:15']);
+  r.saveSchool(db, s, { name: 'EES 2', place: '', min: 1, max: 10, pass: 7, terms: db.get('school', s)!.terms });
+  expect(r.moduleOf(db.get('school', s)!)).toBe(45);
+
+  r.changeSlot(db, a.id, 0, { from: '14:30' });
+  const same = db.get('course', a.id)!.slots;
+  expect(r.overlap(db, a.id, same[0]!)?.id).toBe(a.id);
+  r.removeSlot(db, a.id, 1);
+  expect(slots()).toEqual(['1 14:00-16:15']);
+  expect(one!.room).toBe('');
+});
+test('each class of the same day has its own roll', () => {
+  const { db, a } = small(),
+    day = '2026-11-16', // a Monday
+    at = (time: string) => ({ today: day, time }),
+    [paz, sosa] = r.students(db, a);
+  r.toggleDay(db, a.id, 1);
+  r.addSlot(db, a.id, 1);
+  r.changeSlot(db, a.id, 1, { from: '14:00' }); // 07:40 to 09:00, and 14:00 to 14:40
+  expect(r.classesOn(db, day).map(k => k.turn)).toEqual([0, 1]);
+  expect(['07:00', '08:00', '09:00', '14:10', '20:00'].map(t => r.turnAt(db, a.id, at(t)))).toEqual([0, 0, 1, 1, 1]);
+  expect(r.turnAt(db, a.id, { today: '2026-11-17', time: '08:00' })).toBe(0);
+
+  r.cycleAttendance(db, a.id, day, paz!.id, 0);
+  r.saveRoll(db, a.id, day, 0);
+  expect([0, 1].map(t => r.rollTaken(db, a.id, day, t))).toEqual([true, false]);
+  expect([0, 1].map(t => r.rollCount(db, a, day, t).absent)).toEqual([1, 0]);
+  const missing = () => r.tasks(db, at('20:00')).filter(x => x.id.startsWith('roll'));
+  expect(missing().map(x => x.action)).toEqual([{ do: 'course', course: a.id, tab: 'lista', turn: 1 }]);
+
+  // Written in the afternoon, it belongs to the afternoon class
+  const quick = r.interpret(db, 'sosa ausente', a.id, at('14:10'));
+  if (quick?.ok) quick.run?.();
+  expect([0, 1].map(t => r.attendance(db, a.id, day, sosa!.id, t))).toEqual([undefined, 'A']);
+  // Missing both classes of a day is one absence
+  r.cycleAttendance(db, a.id, day, paz!.id, 1);
+  expect(r.absences(db, paz!)).toBe(1);
+  r.saveRoll(db, a.id, day, 1);
+  r.reopenRoll(db, a.id, day, 0);
+  expect([0, 1].map(t => r.rollTaken(db, a.id, day, t))).toEqual([false, true]);
+  // What was saved before there were turns is the first class of its day
+  expect(db.get('attendance', `${a.id}:${day}:${paz!.id}`)).not.toHaveProperty('turn');
+});
+test('three classes missed in a row count each class', () => {
+  const { db, a } = small(),
+    [paz, sosa] = r.students(db, a),
+    miss = (date: string, turn: number, ...who: string[]) => {
+      for (const id of who) r.setAttendance(db, a.id, date, id, 'A', turn);
+      r.saveRoll(db, a.id, date, turn);
+    };
+  miss('2026-11-16', 0, paz!.id, sosa!.id);
+  miss('2026-11-16', 1, paz!.id);
+  miss('2026-11-18', 0, paz!.id, sosa!.id);
+  expect(r.streaks(db, a, now).map(s => s.id)).toEqual([paz!.id]);
+});
 test('undo restores a deleted school with everything in it', () => {
   const db = r.demoStore(now),
     count = () => r.TABLES.map(t => db.all(t).length).join();

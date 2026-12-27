@@ -1,5 +1,5 @@
-import type { Assessment, Course, School, Student, Table, With } from './model.ts';
-import { attendanceId, closeKey, dayId, markId } from './model.ts';
+import type { Assessment, Course, School, Slot, Student, Table, With } from './model.ts';
+import { attendanceId, closeKey, dayId, markId, rollId } from './model.ts';
 import { daysBetween, minutes, relative, shortDate, weekday } from './dates.ts';
 import type { Store } from './store.ts';
 import { fmt, fmt1, mean, parseMark, plural } from './text.ts';
@@ -18,7 +18,9 @@ const byN = (a: { n: number }, b: { n: number }) => a.n - b.n;
 const collator = new Intl.Collator('es');
 export const fullName = (s: { last: string; first: string }) => (s.first ? `${s.last}, ${s.first}` : s.last);
 export const casualName = (s: { last: string; first: string }) => `${s.first} ${s.last}`.trim();
-export const courseName = (c: { name: string; subject: string }) => `${c.name} ${c.subject}`;
+/** "1° A" is stored short, and read as "1° año A". */
+export const groupName = (c: { name: string }) => c.name.replace(/^(\d{1,2}°)(?! año)/, '$1 año');
+export const courseName = (c: { name: string; subject: string }) => `${groupName(c)} ${c.subject}`;
 
 export const schools = (db: Store) => db.memo('schools', () => db.all('school').sort(byN));
 export const courses = (db: Store) =>
@@ -31,6 +33,14 @@ export const courses = (db: Store) =>
   });
 export const coursesOf = (db: Store, school: string) => courses(db).filter(c => c.school === school);
 export const schoolOf = (db: Store, c: C) => db.get('school', c.school)!;
+export const moduleOf = (s: E) => s.module ?? 40;
+export const modulesOf = (db: Store, c: C, s: Slot) =>
+  Math.max(1, Math.round((minutes(s.to) - minutes(s.from)) / moduleOf(schoolOf(db, c))) || 1);
+/** What the teacher teaches everywhere: '' before the first course, null when it is more than one subject. */
+export const onlySubject = (db: Store) => {
+  const L = [...new Set(courses(db).map(c => c.subject))];
+  return L.length > 1 ? null : (L[0] ?? '');
+};
 export const everyone = (db: Store, group: string) =>
   db.memo('group/' + group, () => db.by('student', 'group', group).sort((a, b) => collator.compare(fullName(a), fullName(b))));
 export const students = (db: Store, c: C) => db.memo('students/' + c.group, () => everyone(db, c.group).filter(s => !s.left));
@@ -96,8 +106,9 @@ export function legend(db: Store, c: C, of: string | 'avg', now: Now) {
   return rows.filter(([k]) => n[k]).map(([k, text]) => ({ level: k, text, count: n[k] }));
 }
 
-export const attendance = (db: Store, course: string, date: string, student: string) =>
-  db.get('attendance', attendanceId(course, date, student))?.v;
+export const attendance = (db: Store, course: string, date: string, student: string, turn = 0) =>
+  db.get('attendance', attendanceId(course, date, student, turn))?.v;
+/** In days: missing two classes of the same day is one absence. */
 export function absences(db: Store, s: S) {
   const days = new Set(
     db
@@ -107,13 +118,13 @@ export function absences(db: Store, s: S) {
   );
   return s.absences + days.size;
 }
-export const rollTaken = (db: Store, course: string, date: string) => !!db.get('roll', dayId(course, date));
-export function rollCount(db: Store, c: C, date: string) {
+export const rollTaken = (db: Store, course: string, date: string, turn = 0) => !!db.get('roll', rollId(course, date, turn));
+export function rollCount(db: Store, c: C, date: string, turn = 0) {
   const all = students(db, c);
   let absent = 0,
     late = 0;
   for (const s of all) {
-    const v = attendance(db, c.id, date, s.id);
+    const v = attendance(db, c.id, date, s.id, turn);
     if (v === 'A') absent++;
     else if (v === 'T') late++;
   }
@@ -132,7 +143,7 @@ export type Action =
   | { do: 'term'; course: string; term: number }
   | { do: 'roster'; course: string }
   | { do: 'averages'; course: string; term: number }
-  | { do: 'course'; course: string; tab: Tab }
+  | { do: 'course'; course: string; tab: Tab; turn?: number }
   | { do: 'student'; student: string; course: string }
   | { do: 'reminderDone'; id: string }
   | { do: 'editCourse'; course: string }
@@ -275,13 +286,27 @@ export interface Class {
   from: string;
   to: string;
   room: string;
+  /** 0 for the first class of this course on the day. */
+  turn: number;
 }
 export const classesOn = (db: Store, date: string): Class[] =>
   db.memo('classes/' + date, () =>
     courses(db)
-      .flatMap(c => c.slots.filter(s => s.day === weekday(date)).map(s => ({ course: c, from: s.from, to: s.to, room: s.room })))
+      .flatMap(c =>
+        c.slots
+          .filter(s => s.day === weekday(date))
+          .sort((a, b) => a.from.localeCompare(b.from))
+          .map((s, turn) => ({ course: c, from: s.from, to: s.to, room: s.room, turn })),
+      )
       .sort((a, b) => minutes(a.from) - minutes(b.from)),
   );
+export const turnsOn = (db: Store, course: string, date: string) => classesOn(db, date).filter(k => k.course.id === course);
+/** The class of the day a roll taken now belongs to: the current or next one, or the last once they are over. */
+export function turnAt(db: Store, course: string, now: Now): number {
+  const L = turnsOn(db, course, now.today),
+    i = L.findIndex(k => minutes(k.to) > minutes(now.time));
+  return i < 0 ? Math.max(0, L.length - 1) : i;
+}
 export type When = 'now' | 'next' | 'work';
 /** The course the app opens on: the class of the moment, or once classes are over, what closes first. */
 export function focus(db: Store, now: Now): { course: C; when: When; slot?: Class } | null {
@@ -316,15 +341,15 @@ export function tasks(db: Store, now: Now): Task[] {
       action: { do: 'exitDemo' },
     });
   for (const k of classesOn(db, now.today))
-    if (minutes(k.to) < t && !rollTaken(db, k.course.id, now.today) && students(db, k.course).length)
+    if (minutes(k.to) < t && !rollTaken(db, k.course.id, now.today, k.turn) && students(db, k.course).length)
       L.push({
         id: 'roll' + k.course.id + k.from,
         rank: -5,
         course: k.course,
-        title: `Falta la lista de ${k.course.name}`,
+        title: `Falta la lista de ${groupName(k.course)}`,
         detail: `La clase terminó a las ${k.to}`,
         button: 'Tomarla',
-        action: { do: 'course', course: k.course.id, tab: 'lista' },
+        action: { do: 'course', course: k.course.id, tab: 'lista', turn: k.turn },
       });
   if (all.length && !all.some(c => c.slots.length))
     L.push({
@@ -410,7 +435,7 @@ export function tasks(db: Store, now: Now): Task[] {
         rank: 1,
         course: c,
         title: `${casualName(s)} faltó tres clases seguidas`,
-        detail: `${c.name}, conviene avisar a preceptoría`,
+        detail: `${groupName(c)}, conviene avisar a preceptoría`,
         button: 'Ver',
         action: { do: 'student', student: s.id, course: c.id },
       });
@@ -418,13 +443,12 @@ export function tasks(db: Store, now: Now): Task[] {
 }
 /** Absent in each of the last three rolls, the latest one within ten days. */
 export function streaks(db: Store, c: C, now: Now): S[] {
-  const days = db
+  const L = db
     .by('roll', 'course', c.id)
-    .map(r => r.date)
-    .sort()
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.turn ?? 0) - (b.turn ?? 0))
     .slice(-3);
-  if (days.length < 3 || daysBetween(days[2]!, now.today) > 10) return [];
-  return students(db, c).filter(s => days.every(d => attendance(db, c.id, d, s.id) === 'A'));
+  if (L.length < 3 || daysBetween(L[2]!.date, now.today) > 10) return [];
+  return students(db, c).filter(s => L.every(r => attendance(db, c.id, r.date, s.id, r.turn) === 'A'));
 }
 export const topicOf = (db: Store, course: string, date: string) => db.get('topic', dayId(course, date))?.text ?? '';
 export const lastTopic = (db: Store, course: string, date: string) =>
@@ -460,7 +484,7 @@ export const calendar = (db: Store): CalendarItem[] =>
       ...courses(db).flatMap(c =>
         assessments(db, c.id)
           .filter(a => a.date)
-          .map((a): CalendarItem => ({ id: a.id, date: a.date, title: `${a.name}, ${c.name}`, kind: 'assessment', course: c.id })),
+          .map((a): CalendarItem => ({ id: a.id, date: a.date, title: `${a.name}, ${groupName(c)}`, kind: 'assessment', course: c.id })),
       ),
       ...db.all('reminder').map((r): CalendarItem => ({
         id: r.id,
@@ -522,14 +546,11 @@ export const trajectory = (db: Store, c: C, s: S) => [
 export const notesOf = (db: Store, student: string) =>
   db.by('note', 'student', student).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 export const markCount = (db: Store, course: string) => db.by('mark', 'course', course).length;
-export const overlap = (db: Store, course: string, slot: { day: number; from: string; to: string }) =>
+export const overlap = (db: Store, course: string, slot: Slot) =>
   courses(db).find(c =>
     c.slots.some(
       s =>
-        !(c.id === course && s.day === slot.day) &&
-        s.day === slot.day &&
-        minutes(s.from) < minutes(slot.to) &&
-        minutes(slot.from) < minutes(s.to),
+        !(c.id === course && s === slot) && s.day === slot.day && minutes(s.from) < minutes(slot.to) && minutes(slot.from) < minutes(s.to),
     ),
   );
 export type { Table };

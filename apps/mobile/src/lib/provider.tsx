@@ -93,7 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           fillAverages(db, db.get('course', a.course)!, a.term);
           return toast('Cierre completado con los promedios redondeados. Podés cambiar cualquiera.', true);
         case 'course':
-          return open(a.course, a.tab);
+          return open(a.course, a.tab, a.turn == null ? {} : { clase: String(a.turn) });
         case 'student':
           return show(<StudentCard student={a.student} course={a.course} />);
         case 'reminderDone':

@@ -8,6 +8,7 @@ import {
   casualName,
   closed,
   courseName,
+  groupName,
   currentTerm,
   fullName,
   markValue,
@@ -125,7 +126,7 @@ export function draftNotes(db: Store, c: C): string {
     }
   return g.size
     ? `Observaciones de ${courseName(c)}, por tema\n\n${[...g].map(([k, v]) => `${k}\n${v.join('\n')}`).join('\n\n')}`
-    : `Todavía no hay observaciones en ${c.name}. Podés anotarlas desde la ficha de cada estudiante.`;
+    : `Todavía no hay observaciones en ${groupName(c)}. Podés anotarlas desde la ficha de cada estudiante.`;
 }
 export function draftStudent(db: Store, c: C, s: S, now: Now): string {
   const term = currentTerm(db, c, now),

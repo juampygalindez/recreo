@@ -134,15 +134,15 @@ export const title = (s: unknown) =>
     .join(' ');
 
 export type ParsedCourse = { ok: true; name: string; subject: string } | { ok: false; text: string };
-/** "3B Lengua, 5° A Literatura". A subject written once covers the courses next to it. */
-export function parseCourses(text: string): ParsedCourse[] {
+/** "3B Lengua, 5° A: Literatura". A subject written once covers the courses next to it, unless `subject` says which one it is. */
+export function parseCourses(text: string, subject = ''): ParsedCourse[] {
   const out = String(text)
     .split(/[,;\n]+|\s+y\s+(?=\d)|\s+(?=\d{1,2}\s*[°º]?\s*[a-z](?![a-zñáéíóú]))/i)
     .map(t => t.trim())
     .filter(Boolean)
     .map((t): ParsedCourse => {
       const m = t.match(
-        /^(\d{1,2})\s*(?:ero|er|ro|do|to|mo|vo|no|[°ºª])?\s*(?:año\s*)?(?:["“']?(\d{1,2})\s*(?:[ªº°]|(?=\s|$))\s*|["“']?([a-z])["”']?(?=\s|$))?\s*(?:de\s+)?(.*)$/i,
+        /^(\d{1,2})\s*(?:ero|er|ro|do|to|mo|vo|no|[°ºª])?\s*(?:año\s*)?(?:["“']?(\d{1,2})\s*(?:[ªº°]|(?=[\s:–—-]|$))\s*|["“']?([a-z])["”']?(?=[\s:–—-]|$))?[\s:–—-]*(?:de\s+)?(.*)$/i,
       );
       if (!m) return { ok: false, text: t };
       return {
@@ -155,7 +155,7 @@ export function parseCourses(text: string): ParsedCourse[] {
   return out.map((c, i) =>
     !c.ok || c.subject
       ? c
-      : { ...c, subject: subjectOf(out.slice(i).find(subjectOf)) || subjectOf(out.slice(0, i).reverse().find(subjectOf)) },
+      : { ...c, subject: subject || subjectOf(out.slice(i).find(subjectOf)) || subjectOf(out.slice(0, i).reverse().find(subjectOf)) },
   );
 }
 

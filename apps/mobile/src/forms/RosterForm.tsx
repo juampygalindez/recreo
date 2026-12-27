@@ -1,5 +1,6 @@
 import type { C, Name, Plan, Review, RosterFile } from '@recreo/core';
 import {
+  groupName,
   addStudents,
   clean,
   courseName,
@@ -85,7 +86,9 @@ export function RosterForm({ course }: { course: string }) {
     const r = reviewNames(db, c.group, names);
     if (!r.list.length)
       return fail(
-        r.known ? `Todos esos estudiantes ya están en ${c.name}.` : 'No encontramos nombres ahí. Probá con otro archivo, o pegá la lista.',
+        r.known
+          ? `Todos esos estudiantes ya están en ${groupName(c)}.`
+          : 'No encontramos nombres ahí. Probá con otro archivo, o pegá la lista.',
       );
     setError('');
     setStep({ at: 'review', ...r, photo });
@@ -148,7 +151,7 @@ export function RosterForm({ course }: { course: string }) {
     );
   return (
     <>
-      <Title>{`Cargar estudiantes de ${c.name}`}</Title>
+      <Title>{`Estudiantes de ${groupName(c)}`}</Title>
       {!!error && <Warn>{error}</Warn>}
       {photos && (
         <>
@@ -266,7 +269,7 @@ function ReviewList({
         }}
       />
       <Tools>
-        <Btn kind="pri" text={`Guardar en ${c.name}`} disabled={!real.length} onPress={() => onSave(real)} style={{ flexGrow: 1 }} />
+        <Btn kind="pri" text={`Guardar en ${groupName(c)}`} disabled={!real.length} onPress={() => onSave(real)} style={{ flexGrow: 1 }} />
         <Btn text="Volver" onPress={onBack} />
       </Tools>
     </>
@@ -282,7 +285,7 @@ function Welcome({ course }: { course: string }) {
     twins = db.by('course', 'group', c.group).length > 1;
   return (
     <>
-      <Title>{`${c.name} ya tiene a su gente`}</Title>
+      <Title>{`${groupName(c)} ya tiene a su gente`}</Title>
       <T>
         {plural(students(db, c).length, 'estudiante', 'estudiantes')}.{' '}
         {twins ? 'La lista sirve para todas tus materias en este curso.' : 'Desde acá tomás lista y cargás notas.'}
@@ -306,7 +309,7 @@ export function NoStudents({ course: c }: { course: C }) {
   const { act } = useApp();
   return (
     <FirstStep
-      title={`${c.name} todavía no tiene estudiantes`}
+      title={`${groupName(c)} todavía no tiene estudiantes`}
       text="Cargá la lista una sola vez y sirve para la asistencia, las notas y los informes."
     >
       <Btn kind="pri" icon="upload" text="Cargar la lista" onPress={() => act({ do: 'roster', course: c.id })} />
@@ -363,7 +366,7 @@ function PlanReview({ plan }: { plan: Plan[] }) {
           {p.courses.map(c => (
             <Row key={c.name + c.subject} style={{ justifyContent: 'space-between' }}>
               <T>
-                {c.name} {c.subject}
+                {groupName(c)} {c.subject}
               </T>
               <T w="700">{c.students.length}</T>
             </Row>

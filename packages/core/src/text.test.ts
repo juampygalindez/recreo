@@ -50,6 +50,14 @@ test('courses as teachers write them', () => {
   expect(t('3B 3C y 4A Lengua')).toEqual(['3° B|Lengua', '3° C|Lengua', '4° A|Lengua']);
   expect(t('3B Lengua 5° A Literatura')).toEqual(['3° B|Lengua', '5° A|Literatura']);
   expect(t('Taller')).toEqual(['?Taller']);
+  expect(t('1A: Matemática, 1B: Matemática')).toEqual(['1° A|Matemática', '1° B|Matemática']);
+  expect(t('2B : Matemática; 4° C - Historia')).toEqual(['2° B|Matemática', '4° C|Historia']);
+  expect(t('5to: Física, 1° año A')).toEqual(['5°|Física', '1° A|Física']);
+});
+test('a teacher of one subject writes only the courses', () => {
+  const t = (s: string) => parseCourses(s, 'Matemática').map(c => c.ok && `${c.name}|${c.subject}`);
+  expect(t('1A, 1B')).toEqual(['1° A|Matemática', '1° B|Matemática']);
+  expect(t('1A, 5A Física, 1B')).toEqual(['1° A|Matemática', '5° A|Física', '1° B|Matemática']);
 });
 test('rosters', () => {
   expect(splitName('12. BENÍTEZ, ANA SOFÍA')).toEqual({ last: 'Benítez', first: 'Ana Sofía' });

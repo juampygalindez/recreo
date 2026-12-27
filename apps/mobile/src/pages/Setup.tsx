@@ -7,6 +7,7 @@ import {
   coursesOf,
   deleteCourse,
   deleteSchool,
+  onlySubject,
   parseCourses,
   plural,
   schoolOf,
@@ -20,7 +21,7 @@ import { KeyboardAvoidingView, Pressable, View, type ScrollViewInstance } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp, useDb } from '../lib/app.tsx';
 import { SERVER, startDemo } from '../lib/session.ts';
-import { CourseLine, Slots } from '../forms/CourseForm.tsx';
+import { CourseLine, ModuleField, Slots, SubjectChoice } from '../forms/CourseForm.tsx';
 import { FullImport } from '../forms/RosterForm.tsx';
 import { Brand } from '../ui/Frame.tsx';
 import { Btn, H1, H2, Icon, Input, Link, Row, Scroller, Small, Swatch, T } from '../ui/kit.tsx';
@@ -62,7 +63,8 @@ export function Setup() {
     ready = L.filter(c => students(db, c).length).length,
     scroller = useRef<ScrollViewInstance>(null);
   const [name, setName] = useState(''),
-    [lines, setLines] = useState<Record<string, string>>({});
+    [lines, setLines] = useState<Record<string, string>>({}),
+    [subject, setSubject] = useState(() => onlySubject(db));
   useEffect(() => {
     scroller.current?.scrollTo({ y: 0, animated: false });
   }, [step]);
@@ -81,14 +83,14 @@ export function Setup() {
       for (const s of S) {
         const t = lines[s.id] ?? '';
         if (!t.trim()) continue;
-        unclear ||= parseCourses(t).some(c => !c.ok || !c.subject);
-        rest[s.id] = addCourses(db, s.id, t).rest;
+        unclear ||= parseCourses(t, subject ?? '').some(c => !c.ok || !c.subject);
+        rest[s.id] = addCourses(db, s.id, t, subject ?? '').rest;
       }
       setLines(rest);
       if (unclear) return;
     }
     if (step === 0 ? !schools(db).length : step === 1 && !courses(db).length)
-      return toast(step ? 'Agregá al menos un curso, como 3B Lengua.' : 'Escribí el nombre de una escuela para seguir.');
+      return toast(step ? 'Agregá al menos un curso, como 3B.' : 'Escribí el nombre de una escuela para seguir.');
     move(step + 1);
   };
   const later = (step === 2 && ready < L.length) || (step === 3 && !L.some(c => c.slots.length));
@@ -162,11 +164,16 @@ export function Setup() {
           {step === 1 && (
             <>
               <H1>¿Qué cursos tenés?</H1>
-              <T>Escribilos de corrido, como te salga. Si la materia es la misma, ponela una vez al final: «3B, 3C y 4A Matemática».</T>
+              <SubjectChoice value={subject} onChange={setSubject} />
+              <T>
+                {subject === null
+                  ? 'Escribí cada curso con su materia: «3B Lengua, 5A Literatura».'
+                  : 'Escribí solo los cursos, de corrido: «3B, 3C y 4A».'}
+              </T>
               {S.map(s => (
                 <View key={s.id} style={{ gap: 8 }}>
                   <H2>{s.name}</H2>
-                  <CourseLine school={s} text={lines[s.id] ?? ''} onText={t => setLines(o => ({ ...o, [s.id]: t }))} />
+                  <CourseLine school={s} subject={subject} text={lines[s.id] ?? ''} onText={t => setLines(o => ({ ...o, [s.id]: t }))} />
                   <Tokens>
                     {coursesOf(db, s.id).map(c => (
                       <Token
@@ -197,14 +204,20 @@ export function Setup() {
           {step === 3 && (
             <>
               <H1>¿Cuándo los tenés?</H1>
-              <T>Con esto Recreo se abre directo en la clase que estás dando. Tocá los días y ajustá la hora.</T>
-              {L.map(c => (
-                <View key={c.id} style={{ gap: 8 }}>
-                  <Row>
-                    <Swatch color={c.color} />
-                    <H2 style={{ flex: 1 }}>{courseName(c)}</H2>
-                  </Row>
-                  <Slots course={c.id} />
+              <T>Con esto Recreo se abre directo en la clase que estás dando. Tocá los días, la hora de entrada y cuántos módulos das.</T>
+              {S.filter(s => coursesOf(db, s.id).length).map(s => (
+                <View key={s.id} style={{ gap: 14 }}>
+                  <H2>{s.name}</H2>
+                  <ModuleField school={s} />
+                  {coursesOf(db, s.id).map(c => (
+                    <View key={c.id} style={{ gap: 8 }}>
+                      <Row>
+                        <Swatch color={c.color} />
+                        <H2 style={{ flex: 1 }}>{courseName(c)}</H2>
+                      </Row>
+                      <Slots course={c.id} />
+                    </View>
+                  ))}
                 </View>
               ))}
             </>

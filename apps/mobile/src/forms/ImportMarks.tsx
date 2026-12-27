@@ -1,5 +1,5 @@
 import type { S, SheetMatch } from '@recreo/core';
-import { assessments, closeKey, importMarks, norm, parseMark, plural, readSheet, schoolOf, students } from '@recreo/core';
+import { groupName, assessments, closeKey, importMarks, norm, parseMark, plural, readSheet, schoolOf, students } from '@recreo/core';
 import { useState } from 'react';
 import { useApp } from '../lib/app.tsx';
 import { pickSheet } from '../lib/files.ts';
@@ -50,7 +50,7 @@ export function ImportMarks({ course, term }: { course: string; term: number }) 
       <T>{found.file}</T>
       {no.length > 0 && (
         <Warn>
-          No {no.length === 1 ? 'está' : 'están'} en {c.name}:{' '}
+          No {no.length === 1 ? 'está' : 'están'} en {groupName(c)}:{' '}
           {no
             .slice(0, 4)
             .map(r => r.label)

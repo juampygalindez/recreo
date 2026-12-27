@@ -1,5 +1,6 @@
 import type { C, E } from '@recreo/core';
 import {
+  groupName,
   closed,
   courseName,
   courses,
@@ -110,7 +111,7 @@ function CourseRow({ course: c }: { course: C }) {
           })}
         >
           <T size={19} w="700">
-            {c.name}
+            {groupName(c)}
           </T>
           <T style={{ flex: 1 }} numberOfLines={2}>
             {c.subject}

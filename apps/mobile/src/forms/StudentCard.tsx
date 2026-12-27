@@ -1,5 +1,6 @@
 import type { C, S } from '@recreo/core';
 import {
+  groupName,
   absences,
   addNote,
   addStudents,
@@ -114,7 +115,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
     <>
       <Title swatch={c.color}>{casualName(s)}</Title>
       <T>
-        {c.name} {c.subject}, {school.name}
+        {groupName(c)} {c.subject}, {school.name}
       </T>
       <Row style={{ gap: 26, alignItems: 'flex-start' }}>
         <Fact label="Promedio" value={fmt1(average(db, c, currentTerm(db, c, now), s.id)) || '–'} />
@@ -194,7 +195,7 @@ export function StudentForm({ student, course }: { student: string | null; cours
     if (!s) {
       if (!addStudents(db, c.group, [name])) return setError('Ya hay alguien con ese nombre en el curso.');
       setError('');
-      toast(`${casualName(name)} quedó en ${c.name}.`, true);
+      toast(`${casualName(name)} quedó en ${groupName(c)}.`, true);
       if (more) {
         edit({ last: '', first: '' });
         lastRef.current?.focus();
@@ -205,14 +206,14 @@ export function StudentForm({ student, course }: { student: string | null; cours
     close();
     toast(
       f.group !== s.group
-        ? `${s.first || s.last} pasó a ${groups.find(x => x.group === f.group)!.name}. Las notas que tenía quedan en ${c.name}.`
+        ? `${s.first || s.last} pasó a ${groupName(groups.find(x => x.group === f.group)!)}. Las notas que tenía quedan en ${groupName(c)}.`
         : 'Datos guardados.',
       true,
     );
   };
   return (
     <>
-      <Title>{s ? 'Editar estudiante' : `Nuevo estudiante de ${c.name}`}</Title>
+      <Title>{s ? 'Editar estudiante' : `Nuevo estudiante de ${groupName(c)}`}</Title>
       <Field
         ref={lastRef}
         label="Apellido"
@@ -237,7 +238,7 @@ export function StudentForm({ student, course }: { student: string | null; cours
             <Select
               label="Curso"
               value={f.group}
-              options={groups.map(x => [x.group, `${x.name}, ${schoolOf(db, x).name}`] as const)}
+              options={groups.map(x => [x.group, `${groupName(x)}, ${schoolOf(db, x).name}`] as const)}
               onPick={group => edit({ group })}
             />
           </Labeled>

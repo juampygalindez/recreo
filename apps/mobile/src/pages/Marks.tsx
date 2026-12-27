@@ -1,5 +1,6 @@
 import type { C } from '@recreo/core';
 import {
+  groupName,
   assessments,
   average,
   casualName,
@@ -429,7 +430,7 @@ function Closed({ course: c, term }: TermProps) {
     x = stats(db, c, term);
   return (
     <>
-      <Title>{`${c.name} quedó confirmado`}</Title>
+      <Title>{`${groupName(c)} quedó confirmado`}</Title>
       <T>
         {c.subject}, {schoolOf(db, c).terms[term]!.name}. Aprueban {x.passing} de {x.list.length}. La planilla ya está lista.
       </T>

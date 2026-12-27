@@ -31,7 +31,7 @@ import { Screen } from '../ui/Frame.tsx';
 import { Btn, Chips, H2, Head, Icon, Input, Row, Small, T, Tools } from '../ui/kit.tsx';
 import { ClassMap, Legend } from '../ui/Maps.tsx';
 import { Marks } from './Marks.tsx';
-import { RollAction, useRollTap } from './Today.tsx';
+import { RollAction, Turns, useRollTap, useTurn } from './Today.tsx';
 
 const TABS: [Tab, string][] = [
   ['notas', 'Notas'],
@@ -44,6 +44,7 @@ export interface Query {
   periodo?: string;
   nota?: string;
   de?: string;
+  clase?: string;
 }
 export function Course({ course: c, q }: { course: C; q: Query }) {
   const db = useDb(),
@@ -98,7 +99,7 @@ export function Course({ course: c, q }: { course: C; q: Query }) {
       {!n && tab !== 'gente' ? (
         <NoStudents course={c} />
       ) : tab === 'lista' ? (
-        <Roll course={c} />
+        <Roll course={c} clase={q.clase} />
       ) : tab === 'gente' ? (
         <People course={c} />
       ) : (
@@ -110,14 +111,16 @@ export function Course({ course: c, q }: { course: C; q: Query }) {
 const Sea = ({ children }: { children: ReactNode }) => (
   <View style={{ backgroundColor: THEME.sea, marginHorizontal: -16, padding: 16, gap: 12 }}>{children}</View>
 );
-function Roll({ course: c }: { course: C }) {
+function Roll({ course: c, clase }: { course: C; clase: string | undefined }) {
   const { now } = useApp(),
-    tap = useRollTap(c);
+    turn = useTurn(c, clase),
+    tap = useRollTap(c, turn);
   return (
     <Sea>
       <T>{longDate(now.today).replace(/^./, x => x.toUpperCase())}. Tocá solo a quien falta.</T>
-      <ClassMap course={c} date={now.today} onPick={tap} />
-      <RollAction course={c} />
+      <Turns course={c} turn={turn} />
+      <ClassMap course={c} date={now.today} turn={turn} onPick={tap} />
+      <RollAction course={c} turn={turn} />
     </Sea>
   );
 }

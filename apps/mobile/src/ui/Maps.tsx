@@ -1,5 +1,5 @@
 import type { C, E, S } from '@recreo/core';
-import { attendance, badge, courseName, coursesOf, fullName, hash, legend, PALETTE, students, THEME } from '@recreo/core';
+import { attendance, badge, courseName, coursesOf, fullName, groupName, hash, legend, PALETTE, students, THEME } from '@recreo/core';
 import { classroom, countryside, meadow, PERSON, person, school, SCHOOL, seats, type PersonSpec, type SchoolSpec } from '@recreo/drawings';
 import { memo, useEffect, useMemo, useRef, type Ref } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
@@ -113,7 +113,7 @@ export function SchoolMap({ list, height, handle, bubble, onSchool, onCourse }: 
                     style={({ pressed }) => [s.room, { backgroundColor: k.fill, borderWidth: pressed ? 3 : 2 }]}
                   >
                     <T w="700" size={15}>
-                      {c.name}
+                      {groupName(c)}
                       {twin ? ` ${c.subject.slice(0, 3)}.` : ''}
                     </T>
                     {empty && <Icon name="plus" size={15} />}
@@ -139,6 +139,7 @@ const NARROW = 'Asap Condensed';
 export function ClassMap({
   course: c,
   date,
+  turn = 0,
   marks,
   height,
   onPick,
@@ -146,6 +147,8 @@ export function ClassMap({
 }: {
   course: C;
   date: string;
+  /** Which class of the day, when the course has several. */
+  turn?: number;
   marks?: string;
   height?: number;
   onPick(s: S): void;
@@ -159,7 +162,7 @@ export function ClassMap({
   const people = new Map(
     st.map((p, i) => {
       const b = marks ? badge(db, c, p.id, marks, now) : null,
-        state = marks ? '' : (attendance(db, c.id, date, p.id) ?? '');
+        state = marks ? '' : (attendance(db, c.id, date, p.id, turn) ?? '');
       return [
         p.id,
         {

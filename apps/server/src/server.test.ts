@@ -386,3 +386,11 @@ test('production refuses to start half configured', () => {
   expect(() => readConfig({ ...ok, BASE_URL: 'http://a.test' })).toThrow(/https/);
   expect(() => readConfig({ ...ok, AUTH_SECRET: 'short' })).toThrow(/32/);
 });
+test('which class of the day a roll is, and how long a module lasts, reach the other devices', () => {
+  const kept = (c: string, d: object) => checkRow({ c, id: 'x', d, at: 1 })?.d;
+  const absent = { course: 'c', date: '2026-11-16', turn: 1, student: 's', v: 'A' },
+    school = { name: 'EES 1', place: '', min: 1, max: 10, pass: 7, terms: [], module: 45, n: 1 };
+  expect(kept('attendance', absent)).toEqual(absent);
+  expect(kept('roll', { course: 'c', date: '2026-11-16', turn: 1 })).toEqual({ course: 'c', date: '2026-11-16', turn: 1 });
+  expect(kept('school', school)).toEqual(school);
+});

@@ -1,5 +1,6 @@
 import type { C, S } from '@recreo/core';
 import {
+  groupName,
   classesOn,
   closed,
   closesOn,
@@ -25,6 +26,8 @@ import {
   tasks,
   THEME,
   topicOf,
+  turnAt,
+  turnsOn,
 } from '@recreo/core';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -33,11 +36,14 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { Screen } from '../ui/Frame.tsx';
-import { Btn, H2, Head, Icon, Input, Link, Row, Segmented, Small, Swatch, T, tone } from '../ui/kit.tsx';
+import { Btn, Chips, H2, Head, Icon, Input, Link, Row, Segmented, Small, Swatch, T, tone } from '../ui/kit.tsx';
 import { ClassMap, Legend, SchoolMap } from '../ui/Maps.tsx';
 import type { StageHandle } from '../ui/Stage.tsx';
 
-export const toRoom = (id: string, ver?: string) => ({ pathname: '/aula/[id]' as const, params: { id, ...(ver ? { ver } : {}) } });
+export const toRoom = (id: string, ver?: string, clase = '') => ({
+  pathname: '/aula/[id]' as const,
+  params: { id, clase, ...(ver ? { ver } : {}) },
+});
 export function Today() {
   const db = useDb(),
     { now, act } = useApp(),
@@ -46,10 +52,10 @@ export function Today() {
     day = classesOn(db, now.today),
     t = minutes(now.time),
     list = schools(db);
-  const enter = async (c: C) => {
+  const enter = async (c: C, turn?: number) => {
     if (!students(db, c).length) return act({ do: 'roster', course: c.id });
     await stage.current?.enter(c.school);
-    router.navigate(toRoom(c.id));
+    router.navigate(toRoom(c.id, undefined, turn == null ? '' : String(turn)));
   };
   const sub = !list.length
     ? 'Agregá una escuela y sus cursos para empezar.'
@@ -64,7 +70,7 @@ export function Today() {
         {!list.length ? (
           <Btn kind="pri" big text="Ir a mis cursos" onPress={() => router.navigate('/cursos')} />
         ) : (
-          f && <Btn kind="pri" big text={`Entrar a ${f.course.name}`} onPress={() => void enter(f.course)} />
+          f && <Btn kind="pri" big text={`Entrar a ${groupName(f.course)}`} onPress={() => void enter(f.course)} />
         )}
       </Head>
       <SchoolMap
@@ -74,7 +80,7 @@ export function Today() {
         bubble={
           f && {
             school: f.course.school,
-            text: `${f.when === 'now' ? 'Ahora' : f.when === 'next' ? 'Hoy' : 'Lo próximo'}: ${f.course.name}`,
+            text: `${f.when === 'now' ? 'Ahora' : f.when === 'next' ? 'Hoy' : 'Lo próximo'}: ${groupName(f.course)}`,
           }
         }
         onSchool={id => {
@@ -90,17 +96,17 @@ export function Today() {
       {day.length > 0 && (
         <Strip label="Clases de hoy">
           {day.map(k => {
-            const done = rollTaken(db, k.course.id, now.today);
+            const done = rollTaken(db, k.course.id, now.today, k.turn);
             return (
               <Pressable
                 key={k.course.id + k.from}
                 accessibilityRole="button"
                 accessibilityLabel={`${k.from}, ${courseName(k.course)}${done ? ', lista tomada' : ''}`}
-                onPress={() => void enter(k.course)}
+                onPress={() => void enter(k.course, k.turn)}
                 style={[s.door, { backgroundColor: tone(k.course.color).fill, borderColor: tone(k.course.color).edge }]}
               >
                 <T w="700">{k.from}</T>
-                <T>{k.course.name}</T>
+                <T>{groupName(k.course)}</T>
                 {done ? (
                   <Icon name="check" size={18} />
                 ) : (
@@ -158,18 +164,39 @@ function Tasks() {
     </View>
   );
 }
-export function RollAction({ course: c }: { course: C }) {
+/** The class being looked at: the one asked for, or the one of the moment. */
+export function useTurn(c: C, asked?: string) {
+  const db = useDb(),
+    { now } = useApp();
+  return asked && turnsOn(db, c.id, now.today)[+asked] ? +asked : turnAt(db, c.id, now);
+}
+/** Only for a course with several classes today: each one has its own roll. */
+export function Turns({ course: c, turn }: { course: C; turn: number }) {
+  const db = useDb(),
+    { now } = useApp(),
+    L = turnsOn(db, c.id, now.today);
+  if (L.length < 2) return null;
+  return (
+    <Chips
+      label="Qué clase de hoy"
+      value={String(turn)}
+      items={L.map(k => ({ id: String(k.turn), text: `Clase de ${k.from}${rollTaken(db, c.id, now.today, k.turn) ? ' ✓' : ''}` }))}
+      onPick={clase => router.setParams({ clase })}
+    />
+  );
+}
+export function RollAction({ course: c, turn }: { course: C; turn: number }) {
   const db = useDb(),
     { now, toast } = useApp(),
-    n = rollCount(db, c, now.today);
+    n = rollCount(db, c, now.today, turn);
   if (!n.total) return null;
-  return rollTaken(db, c.id, now.today) ? (
+  return rollTaken(db, c.id, now.today, turn) ? (
     <View style={s.done}>
       <Icon name="check" color={THEME.green} />
       <T w="600" style={{ flex: 1 }}>
         Lista tomada: {plural(n.present, 'presente', 'presentes')}
       </T>
-      <Link text="Cambiar" onPress={() => reopenRoll(db, c.id, now.today)} />
+      <Link text="Cambiar" onPress={() => reopenRoll(db, c.id, now.today, turn)} />
     </View>
   ) : (
     <Btn
@@ -177,37 +204,38 @@ export function RollAction({ course: c }: { course: C }) {
       big
       text={rollButton(n)}
       onPress={() => {
-        saveRoll(db, c.id, now.today);
+        saveRoll(db, c.id, now.today, turn);
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        toast(`Lista de ${c.name} guardada.`, true);
+        toast(`Lista de ${groupName(c)} guardada.`, true);
       }}
     />
   );
 }
 /** One touch: absent. Another: late. Touching after saving opens the list again. */
-export function useRollTap(c: C) {
+export function useRollTap(c: C, turn: number) {
   const db = useDb(),
     { now } = useApp();
   return (p: S) => {
     void Haptics.selectionAsync();
-    if (rollTaken(db, c.id, now.today)) reopenRoll(db, c.id, now.today);
-    cycleAttendance(db, c.id, now.today, p.id);
+    if (rollTaken(db, c.id, now.today, turn)) reopenRoll(db, c.id, now.today, turn);
+    cycleAttendance(db, c.id, now.today, p.id, turn);
   };
 }
-export function Room({ course: c, ver }: { course: C; ver: string | undefined }) {
+export function Room({ course: c, ver, clase }: { course: C; ver: string | undefined; clase: string | undefined }) {
   const db = useDb(),
     { now, act } = useApp(),
     id = c.id,
     f = focus(db, now),
     marks = ver ? ver === 'notas' : f?.when === 'work' && f.course.id === id,
-    tap = useRollTap(c);
+    turn = useTurn(c, clase),
+    tap = useRollTap(c, turn);
   const school = schoolOf(db, c),
     n = students(db, c).length,
     term = currentTerm(db, c, now),
     missing = issues(db, c, term, now).find(i => i.kind === 'missing'),
     shown = missing?.of ?? 'avg',
     closes = `${school.name} cierra ${relative(closesOn(db, c, now), now.today)}.`;
-  const slot = classesOn(db, now.today).find(k => k.course.id === id),
+  const slot = turnsOn(db, id, now.today)[turn],
     t = minutes(now.time),
     when = !slot
       ? ''
@@ -231,7 +259,7 @@ export function Room({ course: c, ver }: { course: C; ver: string | undefined })
             onPress={() => act(missing ? missing.action : { do: 'course', course: id, tab: 'notas' })}
           />
         ) : (
-          <RollAction course={c} />
+          <RollAction course={c} turn={turn} />
         )}
       </Head>
       {!n ? (
@@ -249,12 +277,13 @@ export function Room({ course: c, ver }: { course: C; ver: string | undefined })
               onPick={v => router.setParams({ ver: v })}
             />
           </Row>
+          {!marks && <Turns course={c} turn={turn} />}
           <T size={16}>
             {marks
               ? missing
                 ? 'Quien está de blanco no tiene nota. Tocalo para cargarla.'
                 : 'El color de la ropa muestra el promedio.'
-              : rollTaken(db, id, now.today)
+              : rollTaken(db, id, now.today, turn)
                 ? 'La lista quedó guardada.'
                 : 'Tocá solo a quien falta. Otro toque: llegó tarde.'}
           </T>
@@ -276,7 +305,7 @@ export function Room({ course: c, ver }: { course: C; ver: string | undefined })
             </>
           ) : (
             <>
-              <ClassMap course={c} date={now.today} onPick={tap} />
+              <ClassMap course={c} date={now.today} turn={turn} onPick={tap} />
               <Topic key={id + now.today} course={c} />
             </>
           )}
@@ -290,13 +319,13 @@ export function Room({ course: c, ver }: { course: C; ver: string | undefined })
               key={x.id}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
-              onPress={() => router.setParams({ id: x.id, ver: ver ?? '' })}
+              onPress={() => router.setParams({ id: x.id, ver: ver ?? '', clase: '' })}
               style={[
                 s.door,
                 { backgroundColor: tone(x.color).fill, borderColor: on ? THEME.ink : tone(x.color).edge, borderWidth: on ? 3 : 1.5 },
               ]}
             >
-              <T w="700">{x.name}</T>
+              <T w="700">{groupName(x)}</T>
               <T>{x.subject}</T>
             </Pressable>
           );

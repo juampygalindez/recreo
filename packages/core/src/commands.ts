@@ -1,6 +1,6 @@
 import type { Assessment, Color, Course, Reminder, School, Slot, Student } from './model.ts';
-import { attendanceId, closeKey, COLORS, dayId, markId, newId } from './model.ts';
-import { defaultTerms, minutes } from './dates.ts';
+import { attendanceId, closeKey, COLORS, dayId, markId, newId, rollId } from './model.ts';
+import { addMinutes, defaultTerms, minutes } from './dates.ts';
 import type { Now, C } from './queries.ts';
 import {
   assessments,
@@ -13,11 +13,14 @@ import {
   everyone,
   focus,
   fullName,
+  groupName,
+  moduleOf,
   rawMark,
   readMark,
   schoolOf,
   schools,
   students,
+  turnAt,
 } from './queries.ts';
 import type { Store, Writer } from './store.ts';
 import type { FullRow, Name, SheetMatch } from './text.ts';
@@ -48,8 +51,16 @@ export function saveSchool(db: Store, id: string | null, s: Omit<School, 'n'>): 
     return 'Revisá las fechas: cada período empieza después de que cierra el anterior.';
   if (id && courses(db).some(c => c.school === id && assessments(db, c.id).some(a => a.term >= s.terms.length)))
     return 'Ya hay evaluaciones en el tercer trimestre. Borralas antes de pasar a cuatrimestres.';
+  const old = id ? db.get('school', id) : undefined,
+    module = s.module ?? old?.module;
   db.tx(w =>
-    w.put('school', id ?? newId(), { ...s, name, place: clean(s.place, 60), n: (id && db.get('school', id)?.n) || nextN(schools(db)) }),
+    w.put('school', id ?? newId(), {
+      ...s,
+      name,
+      place: clean(s.place, 60),
+      ...(module ? { module } : {}),
+      n: old?.n || nextN(schools(db)),
+    }),
   );
   return null;
 }
@@ -82,8 +93,8 @@ function insertCourse(db: Store, w: Writer, school: string, name: string, subjec
   return id;
 }
 /** Adds what it understands; returns the pieces it could not read. */
-export function addCourses(db: Store, school: string, text: string): { added: number; rest: string } {
-  const L = parseCourses(text),
+export function addCourses(db: Store, school: string, text: string, subject = ''): { added: number; rest: string } {
+  const L = parseCourses(text, subject),
     rest: string[] = [];
   let added = 0;
   db.tx(w => {
@@ -97,7 +108,8 @@ export function addCourses(db: Store, school: string, text: string): { added: nu
 }
 export function saveCourse(db: Store, id: string, d: { name: string; subject: string; color: Color }) {
   const c = db.get('course', id),
-    name = clean(d.name, 20),
+    [p, more] = parseCourses(d.name),
+    name = p?.ok && !p.subject && !more ? p.name : clean(d.name, 20),
     subject = clean(d.subject, 50);
   if (!c || !name || !subject) return false;
   db.tx(w => {
@@ -107,23 +119,68 @@ export function saveCourse(db: Store, id: string, d: { name: string; subject: st
   return true;
 }
 export function setSlots(db: Store, id: string, slots: Slot[]) {
-  db.tx(w => w.patch('course', id, { slots: [...slots].sort((a, b) => a.day - b.day) }));
+  db.tx(w => w.patch('course', id, { slots: [...slots].sort((a, b) => a.day - b.day || a.from.localeCompare(b.from)) }));
 }
 export function toggleDay(db: Store, id: string, day: number) {
   const c = db.get('course', id);
   if (!c) return;
   const last =
-    c.slots.at(-1) ??
-    courses(db)
-      .flatMap(x => x.slots)
-      .at(-1);
+      c.slots.at(-1) ??
+      courses(db)
+        .filter(x => x.school === c.school)
+        .flatMap(x => x.slots)
+        .at(-1),
+    from = last?.from ?? '07:40';
   setSlots(
     db,
     id,
     c.slots.some(s => s.day === day)
       ? c.slots.filter(s => s.day !== day)
-      : [...c.slots, { day, from: last?.from ?? '07:40', to: last?.to ?? '09:00', room: c.slots[0]?.room ?? '' }],
+      : [...c.slots, { day, from, to: last?.to ?? addMinutes(from, 2 * moduleOf(schoolOf(db, c))), room: c.slots[0]?.room ?? '' }],
   );
+}
+/** One more class on a day that already has one, starting where that one ends. */
+export function addSlot(db: Store, id: string, day: number) {
+  const c = db.get('course', id),
+    last = c?.slots.findLast(s => s.day === day);
+  if (c && last) setSlots(db, id, [...c.slots, { ...last, from: last.to, to: addMinutes(last.to, moduleOf(schoolOf(db, c))) }]);
+}
+/** `i` is the place in the course's own slots. A class that starts at another time lasts the same. */
+export function changeSlot(db: Store, id: string, i: number, d: { from?: string; modules?: number; room?: string }) {
+  const c = db.get('course', id),
+    s = c?.slots[i];
+  if (!c || !s) return;
+  const from = d.from ?? s.from,
+    module = moduleOf(schoolOf(db, c)),
+    long = minutes(s.to) - minutes(s.from),
+    to = d.modules ? addMinutes(from, d.modules * module) : d.from ? addMinutes(from, long > 0 ? long : module) : s.to;
+  setSlots(
+    db,
+    id,
+    c.slots.map(x => (x === s ? { ...s, from, to, room: d.room ?? s.room } : x)),
+  );
+}
+export const removeSlot = (db: Store, id: string, i: number) =>
+  setSlots(
+    db,
+    id,
+    (db.get('course', id)?.slots ?? []).filter((_, k) => k !== i),
+  );
+/** Classes made of whole modules keep how many they have; one with its own length is left alone. */
+export function setModule(db: Store, school: string, module: number) {
+  const s = db.get('school', school);
+  if (!s) return;
+  const old = moduleOf(s);
+  db.tx(w => {
+    w.patch('school', school, { module });
+    for (const c of db.by('course', 'school', school))
+      w.patch('course', c.id, {
+        slots: c.slots.map(x => {
+          const n = (minutes(x.to) - minutes(x.from)) / old;
+          return n > 0 && Number.isInteger(n) ? { ...x, to: addMinutes(x.from, n * module) } : x;
+        }),
+      });
+  });
 }
 export const slotError = (s: Slot) =>
   !s.from || !s.to ? 'Falta la hora' : minutes(s.to) <= minutes(s.from) ? 'Termina antes de empezar' : null;
@@ -342,17 +399,18 @@ export function importMarks<S extends { id: string } & Name>(
 }
 
 // ---- daily work ----
-export function setAttendance(db: Store, course: string, date: string, student: string, v: 'A' | 'T' | null) {
-  const id = attendanceId(course, date, student);
-  db.tx(w => (v ? w.put('attendance', id, { course, date, student, v }) : w.del('attendance', id)));
+export function setAttendance(db: Store, course: string, date: string, student: string, v: 'A' | 'T' | null, turn = 0) {
+  const id = attendanceId(course, date, student, turn);
+  db.tx(w => (v ? w.put('attendance', id, { course, date, ...(turn ? { turn } : {}), student, v }) : w.del('attendance', id)));
 }
 /** Present, absent, late, present again. */
-export function cycleAttendance(db: Store, course: string, date: string, student: string) {
-  const now = db.get('attendance', attendanceId(course, date, student))?.v;
-  setAttendance(db, course, date, student, now === 'A' ? 'T' : now === 'T' ? null : 'A');
+export function cycleAttendance(db: Store, course: string, date: string, student: string, turn = 0) {
+  const now = db.get('attendance', attendanceId(course, date, student, turn))?.v;
+  setAttendance(db, course, date, student, now === 'A' ? 'T' : now === 'T' ? null : 'A', turn);
 }
-export const saveRoll = (db: Store, course: string, date: string) => db.tx(w => w.put('roll', dayId(course, date), { course, date }));
-export const reopenRoll = (db: Store, course: string, date: string) => db.tx(w => w.del('roll', dayId(course, date)));
+export const saveRoll = (db: Store, course: string, date: string, turn = 0) =>
+  db.tx(w => w.put('roll', rollId(course, date, turn), { course, date, ...(turn ? { turn } : {}) }));
+export const reopenRoll = (db: Store, course: string, date: string, turn = 0) => db.tx(w => w.del('roll', rollId(course, date, turn)));
 export function setTopic(db: Store, course: string, date: string, text: string) {
   const t = clean(text, 200),
     id = dayId(course, date);
@@ -382,7 +440,7 @@ export function interpret(db: Store, text: string, near: string | null, now: Now
   for (const c of L) {
     const r = parseQuick(text, students(db, c));
     if (!r) continue;
-    const who = `${casualName(r.who)} (${c.name})`,
+    const who = `${casualName(r.who)} (${groupName(c)})`,
       id = r.who.id;
     if (r.kind === 'open') return { ok: true, text: `Abrir la ficha de ${who}`, open: { student: id, course: c.id } };
     if (r.kind === 'A' || r.kind === 'T') {
@@ -391,7 +449,7 @@ export function interpret(db: Store, text: string, near: string | null, now: Now
         ok: true,
         text: `Marcar ${v === 'A' ? 'ausente' : 'tarde'} a ${who}`,
         done: 'Asistencia guardada',
-        run: () => setAttendance(db, c.id, now.today, id, v),
+        run: () => setAttendance(db, c.id, now.today, id, v, turnAt(db, c.id, now)),
       };
     }
     if (r.kind === 'note') {
@@ -402,7 +460,7 @@ export function interpret(db: Store, text: string, near: string | null, now: Now
       evs = assessments(db, c.id, term),
       v = r.value,
       school = schoolOf(db, c);
-    if (closed(db, c.id, term)) return { ok: false, text: `Las notas de ${c.name} ya están confirmadas` };
+    if (closed(db, c.id, term)) return { ok: false, text: `Las notas de ${groupName(c)} ya están confirmadas` };
     if (!evs.length) return { ok: false, text: `Primero agregá una evaluación en ${courseName(c)}` };
     const e = evs.find(x => readMark(db, c, x.id, id).kind === 'empty') ?? evs.at(-1)!,
       m = parseMark(v, school.min, school.max),
