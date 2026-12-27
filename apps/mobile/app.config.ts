@@ -18,6 +18,8 @@ const narrow = (
 ).map(([weight, name]) => ({ path: `${fonts}-condensed/${name}/AsapCondensed_${name}.ttf`, weight }));
 const italic = { path: `${fonts}/800ExtraBold_Italic/Asap_800ExtraBold_Italic.ttf`, weight: 800, style: 'italic' as const };
 
+const microphone = 'Para anotar notas, temas y avisos hablando.';
+
 /** Recreo is light even on a phone in dark mode, and so are the calendar and the clock it opens. */
 const light = (config: ExpoConfig) =>
   withAndroidStyles(config, c => {
@@ -28,7 +30,7 @@ const light = (config: ExpoConfig) =>
       add: true,
       parent: { name: 'AppTheme', parent: app.$.parent },
       name: 'colorAccent',
-      value: '#0d5270',
+      value: '#17614f',
     });
     return c;
   });
@@ -48,15 +50,11 @@ const config = {
   },
   android: {
     package: 'app.recreo.docente',
-    adaptiveIcon: { foregroundImage: './assets/icon-front.png', backgroundColor: '#a6dbea' },
+    adaptiveIcon: { foregroundImage: './assets/icon-front.png', backgroundColor: '#17614f' },
     // Students' names and marks stay out of the phone's cloud copy: the account is the backup
     allowBackup: false,
-    // The gallery and camera are only opened through the system pickers
-    blockedPermissions: [
-      'android.permission.RECORD_AUDIO',
-      'android.permission.READ_EXTERNAL_STORAGE',
-      'android.permission.WRITE_EXTERNAL_STORAGE',
-    ],
+    // The gallery and camera are only opened through the system pickers. The microphone is for dictating notes.
+    blockedPermissions: ['android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'],
   },
   plugins: [
     'expo-router',
@@ -74,9 +72,18 @@ const config = {
         ios: { fonts: [...upright, italic, ...narrow].map(f => f.path) },
       },
     ],
-    ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#a6dbea' }],
-    ['expo-notifications', { icon: './assets/notice.png', color: '#0d5270' }],
-    ['expo-image-picker', { cameraPermission: 'Para sacarle una foto a la lista de estudiantes.', microphonePermission: false }],
+    ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#f1f5f4' }],
+    ['expo-notifications', { icon: './assets/notice.png', color: '#17614f' }],
+    // `microphonePermission: false` here would block the microphone that dictating needs
+    ['expo-image-picker', { cameraPermission: 'Para sacarle una foto a la lista de estudiantes.', microphonePermission: microphone }],
+    [
+      'expo-speech-recognition',
+      {
+        microphonePermission: microphone,
+        speechRecognitionPermission: 'Para pasar a texto lo que dictás. Recreo no guarda el audio.',
+        androidSpeechServicePackages: ['com.google.android.googlequicksearchbox', 'com.google.android.tts', 'com.google.android.as'],
+      },
+    ],
     [
       'expo-build-properties',
       {
