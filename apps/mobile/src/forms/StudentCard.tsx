@@ -4,9 +4,10 @@ import {
   absences,
   addNote,
   addStudents,
-  average,
+  assessments,
   casualName,
   clean,
+  closed,
   courses,
   currentTerm,
   deleteNote,
@@ -15,21 +16,29 @@ import {
   fmt,
   fmt1,
   fullName,
+  kindOf,
   leaveCourse,
+  markValue,
   notesOf,
+  plural,
+  rawMark,
+  readMark,
   rejoin,
   saveStudent,
   schoolOf,
   shortDate,
+  studentState,
   THEME,
   trajectory,
+  usesRoll,
 } from '@recreo/core';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { View, type TextInputInstance } from 'react-native';
+import { Pressable, View, type TextInputInstance } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Bad, Btn, Confirm, Field, H2, IconBtn, Input, Labeled, Link, Row, Select, Small, T, Title, Tools } from '../ui/kit.tsx';
+import { Bad, Btn, Confirm, Field, H2, IconBtn, Input, Labeled, Link, Row, Select, Small, T, Tag, Title, Tools } from '../ui/kit.tsx';
+import { Face } from '../ui/Maps.tsx';
 
 function Trend({ course: c, student: s }: { course: C; student: S }) {
   const db = useDb(),
@@ -45,18 +54,10 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`Evolución: ${pts.map(p => `${p.t} ${fmt(p.n)}`).join(', ')}`}>
       <Svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`}>
-        <Line x1={0} x2={w} y1={Y(school.pass)} y2={Y(school.pass)} stroke={THEME.ink2} strokeWidth={1.5} strokeDasharray="5 5" />
-        <Path d={`M${pts.map((p, i) => `${X(i)} ${Y(p.n)}`).join('L')}`} stroke={THEME.water} strokeWidth={2.5} fill="none" />
+        <Line x1={0} x2={w} y1={Y(school.pass)} y2={Y(school.pass)} stroke={THEME.ink2} strokeWidth={1} strokeDasharray="4 5" />
+        <Path d={`M${pts.map((p, i) => `${X(i)} ${Y(p.n)}`).join('L')}`} stroke={THEME.water} strokeWidth={2} fill="none" />
         {pts.map((p, i) => (
-          <Circle
-            key={`c${i}`}
-            cx={X(i)}
-            cy={Y(p.n)}
-            r={5.5}
-            fill={p.n < school.pass ? THEME.n1 : THEME.n4}
-            stroke={THEME.ink}
-            strokeWidth={1.5}
-          />
+          <Circle key={`c${i}`} cx={X(i)} cy={Y(p.n)} r={5.5} fill={p.n < school.pass ? THEME.red : THEME.water} />
         ))}
         {pts.map((p, i) => (
           <SvgText
@@ -77,7 +78,7 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
             key={`t${i}`}
             x={X(i)}
             y={h - (i % 2 ? 3 : 19)}
-            fontSize={12.5}
+            fontSize={13}
             fontFamily="Asap"
             fill={THEME.ink2}
             textAnchor={i === 0 && pts.length > 1 ? 'start' : i === pts.length - 1 && i ? 'end' : 'middle'}
@@ -89,23 +90,28 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
     </View>
   );
 }
-const Fact = ({ label, value }: { label: string; value: string | number }) => (
-  <View style={{ flexShrink: 1 }}>
-    <Small>{label}</Small>
-    <T size={typeof value === 'string' && value.length > 5 ? 17 : 26} w="700">
-      {value}
-    </T>
-  </View>
-);
+const FLAG = {
+  risk: ['bad', 'En riesgo'],
+  watch: ['warn', 'Para mirar'],
+  ok: ['good', 'Va bien'],
+  new: ['plain', 'Sin notas todavía'],
+} as const;
 export function StudentCard({ student, course }: { student: string; course: string }) {
   const db = useDb(),
-    { now, show, close, toast } = useApp(),
+    { now, act, show, close, toast } = useApp(),
     [text, setText] = useState(''),
     s = db.get('student', student),
     c = db.get('course', course);
   if (!s || !c) return null;
   const notes = notesOf(db, s.id),
     school = schoolOf(db, c),
+    x = studentState(db, c, s, now),
+    term = currentTerm(db, c, now),
+    done = closed(db, c.id, term),
+    [mood, flag] = FLAG[x.flag],
+    due = new Set([...x.missing, ...x.absentAt].map(a => a.id)),
+    works = assessments(db, c.id, term),
+    away = usesRoll(db, c) || s.absences ? absences(db, s) : 0,
     add = () => {
       if (!text.trim()) return;
       addNote(db, s.id, text.trim(), now);
@@ -113,22 +119,82 @@ export function StudentCard({ student, course }: { student: string; course: stri
     };
   return (
     <>
-      <Title swatch={c.color}>{casualName(s)}</Title>
-      <T>
-        {groupName(c)} {c.subject}, {school.name}
-      </T>
-      <Row style={{ gap: 26, alignItems: 'flex-start' }}>
-        <Fact label="Promedio" value={fmt1(average(db, c, currentTerm(db, c, now), s.id)) || '–'} />
-        <Fact label="Faltas" value={absences(db, s)} />
-        <Fact label="Materias pendientes" value={s.pending.join(', ') || 'Ninguna'} />
+      <Title>{casualName(s)}</Title>
+      <Row style={{ gap: 16 }}>
+        <Face id={s.id} size={84} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Small>
+            {groupName(c)}, {c.subject}
+          </Small>
+          <Row>
+            <T size={34} w="700" style={{ fontVariant: ['tabular-nums'] }}>
+              {fmt1(x.average) || '–'}
+            </T>
+            <View>
+              <Tag mood={mood} text={flag} />
+            </View>
+          </Row>
+          {!!x.why && <T>{x.why}.</T>}
+        </View>
       </Row>
+      {(!!s.pending.length || !!away) && (
+        <T color={THEME.ink2}>
+          {[s.pending.length && `Materias pendientes: ${s.pending.join(', ')}`, away && plural(away, 'falta', 'faltas')]
+            .filter(Boolean)
+            .join('. ')}
+          .
+        </T>
+      )}
+      <H2>Pruebas y TP</H2>
+      {!works.length && <T color={THEME.ink2}>Todavía no hay ninguna en este período.</T>}
+      <View>
+        {works.map((a, i) => {
+          const v = rawMark(db, a.id, s.id),
+            n = markValue(db, c, a.id, s.id),
+            wrong = readMark(db, c, a.id, s.id).kind === 'error',
+            low = wrong || (n != null && n < school.pass);
+          return (
+            <Pressable
+              key={a.id}
+              disabled={!!done}
+              accessibilityRole="button"
+              accessibilityLabel={`${a.name}: ${v || 'sin nota'}. Cambiar`}
+              onPress={() => {
+                close();
+                act({ do: 'mark', course: c.id, of: a.id, student: s.id });
+              }}
+              style={({ pressed }) => [
+                { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: i ? 1 : 0, borderColor: THEME.line },
+                pressed && { opacity: 0.6 },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <T w="600">{a.name}</T>
+                <Small>
+                  {kindOf(a) === 'tp' ? 'TP' : 'Prueba'}, {shortDate(a.date)}
+                  {wrong && '. Nota fuera de la escala'}
+                </Small>
+              </View>
+              {v ? (
+                <T size={18} w="700" color={low ? THEME.red : THEME.ink}>
+                  {v}
+                </T>
+              ) : (
+                <View>
+                  <Tag mood={due.has(a.id) ? 'warn' : 'plain'} text={due.has(a.id) ? 'Falta la nota' : 'Sin nota'} />
+                </View>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
       <View>
         <H2>Evolución</H2>
         <Small>La línea punteada marca el {fmt(school.pass)}, con el que aprueba.</Small>
       </View>
       <Trend course={c} student={s} />
       <H2>Observaciones</H2>
-      <Row>
+      <Row style={{ gap: 4 }}>
         <Input
           style={{ flex: 1 }}
           value={text}
@@ -140,7 +206,11 @@ export function StudentCard({ student, course }: { student: string; course: stri
           returnKeyType="done"
           autoCapitalize="sentences"
         />
-        <Btn text="Guardar" onPress={add} />
+        {text.trim() ? (
+          <Btn text="Guardar" onPress={add} />
+        ) : (
+          <IconBtn icon="mic" label="Dictar una observación" color={THEME.water} onPress={() => act({ do: 'voice', course: c.id })} />
+        )}
       </Row>
       {notes.map(n => (
         <Row key={n.id} style={{ borderBottomWidth: 1, borderColor: THEME.line, paddingBottom: 6 }}>
@@ -158,7 +228,6 @@ export function StudentCard({ student, course }: { student: string; course: stri
           />
         </Row>
       ))}
-      {!notes.length && <T color={THEME.ink2}>Todavía no hay observaciones.</T>}
       <Tools>
         <Btn
           kind="pri"

@@ -21,16 +21,37 @@ import {
   saveCourse,
   schoolOf,
   setModule,
+  setRoll,
   slotError,
   students,
   toggleDay,
+  usesRoll,
   weekdayShort,
 } from '@recreo/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Bad, Btn, Confirm, Field, H2, Icon, IconBtn, Input, Link, Row, Segmented, T, TimeField, Title, tone, Tools } from '../ui/kit.tsx';
+import {
+  Bad,
+  Btn,
+  Confirm,
+  Field,
+  H2,
+  Icon,
+  IconBtn,
+  Input,
+  Link,
+  Row,
+  Segmented,
+  Small,
+  T,
+  Tag,
+  TimeField,
+  Title,
+  tone,
+  Tools,
+} from '../ui/kit.tsx';
 
 export function CourseForm({ id }: { id: string }) {
   const db = useDb(),
@@ -69,33 +90,38 @@ export function CourseForm({ id }: { id: string }) {
           <Field label="Materia" value={f.subject} onChangeText={subject => set({ ...f, subject })} maxLength={50} />
         </View>
       </Row>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Color" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Color" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 }}>
         {COLORS.map(k => {
-          const { fill, edge } = tone(k),
-            on = k === f.color;
+          const on = k === f.color;
           return (
-            <Pressable
-              key={k}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              accessibilityLabel={k}
-              onPress={() => set({ ...f, color: k })}
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 10,
-                borderWidth: 6,
-                borderColor: edge,
-                backgroundColor: fill,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {on && <Icon name="check" />}
-            </Pressable>
+            // Four to a row, so no colour is left alone on the second one
+            <View key={k} style={{ width: '25%', alignItems: 'center' }}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={k}
+                onPress={() => set({ ...f, color: k })}
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: tone(k).edge,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {on && <Icon name="check" color="#fff" />}
+              </Pressable>
+            </View>
           );
         })}
       </View>
+      <AttendanceSwitch
+        title="Tomar asistencia en este curso"
+        help="Si lo apagás, no aparece en la clase ni en los informes. Lo que ya cargaste no se borra."
+        value={usesRoll(db, c)}
+        onChange={on => setRoll(db, c.id, on)}
+      />
       <H2>Horario</H2>
       <ModuleField school={schoolOf(db, c)} />
       <Slots course={id} />
@@ -108,6 +134,34 @@ export function CourseForm({ id }: { id: string }) {
     </>
   );
 }
+/** A yes or no about taking the roll: the whole line says what it does. */
+export function AttendanceSwitch({
+  title,
+  help,
+  value,
+  onChange,
+}: {
+  title: string;
+  help: string;
+  value: boolean;
+  onChange(on: boolean): void;
+}) {
+  return (
+    <Row style={{ gap: 14, minHeight: 48 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T w="600">{title}</T>
+        <Small>{help}</Small>
+      </View>
+      <Switch
+        accessibilityLabel={title}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ false: '#b9c8c4', true: THEME.water }}
+        thumbColor="#fff"
+      />
+    </Row>
+  );
+}
 /** Saves as it changes: there is no button to forget. */
 export function Slots({ course }: { course: string }) {
   const db = useDb(),
@@ -115,7 +169,7 @@ export function Slots({ course }: { course: string }) {
   if (!c) return null;
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`Días de ${courseName(c)}`}>
+      <View style={{ flexDirection: 'row', gap: 4, marginHorizontal: -4 }} accessibilityLabel={`Días de ${courseName(c)}`}>
         {[1, 2, 3, 4, 5, 6].map(d => {
           const on = c.slots.some(s => s.day === d);
           return (
@@ -127,16 +181,14 @@ export function Slots({ course }: { course: string }) {
               onPress={() => toggleDay(db, course, d)}
               style={{
                 flex: 1,
-                minHeight: 46,
-                borderRadius: 8,
-                borderWidth: 1.5,
-                borderColor: '#15233b',
+                minHeight: 48,
+                borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: on ? '#15233b' : '#fff',
+                backgroundColor: on ? THEME.water : THEME.sea2,
               }}
             >
-              <T size={15} w="600" color={on ? '#fff' : '#15233b'}>
+              <T size={15} w={on ? '700' : '500'} color={on ? '#fff' : THEME.ink2} maxFontSizeMultiplier={1.2}>
                 {weekdayShort(d)}
               </T>
             </Pressable>
@@ -152,24 +204,18 @@ export function Slots({ course }: { course: string }) {
           lastOfDay = c.slots[i + 1]?.day !== s.day;
         return (
           // The room is typed in an uncontrolled field, so a slot that changes place needs a new one
-          <View key={`${s.day} ${i} ${s.room}`} style={{ gap: 6 }}>
-            <Row style={{ gap: 6 }}>
-              <T w="700" style={{ width: 30 }}>
-                {weekdayShort(s.day)}
+          <View key={`${s.day} ${i} ${s.room}`} style={{ gap: 6, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 6 }}>
+            <Row>
+              <T w="700" style={{ flex: 1, textTransform: 'capitalize' }}>
+                {day}
               </T>
-              <TimeField label={`${day}, entrada`} value={s.from} onChange={from => changeSlot(db, course, i, { from })} />
-              <Stepper
-                text={plural(n, 'módulo', 'módulos')}
-                less={`${at}, un módulo menos`}
-                more={`${at}, un módulo más`}
-                onLess={n > 1 && (() => changeSlot(db, course, i, { modules: n - 1 }))}
-                onMore={n < 12 && (() => changeSlot(db, course, i, { modules: n + 1 }))}
-              />
+              <IconBtn icon="close" label={`Quitar ${at}`} onPress={() => removeSlot(db, course, i)} />
             </Row>
-            <Row style={{ gap: 6, paddingLeft: 36 }}>
-              <T style={{ width: 84 }}>a {s.to}</T>
+            <Row style={{ gap: 8 }}>
+              <TimeField label={`${day}, entrada`} value={s.from} onChange={from => changeSlot(db, course, i, { from })} />
+              <T color={THEME.ink2}>a {s.to}</T>
               <Input
-                style={{ flex: 1, minHeight: 44 }}
+                style={{ flex: 1, minWidth: 0, minHeight: 44 }}
                 defaultValue={s.room}
                 placeholder="Aula"
                 maxLength={30}
@@ -179,18 +225,22 @@ export function Slots({ course }: { course: string }) {
                   if (room !== s.room) changeSlot(db, course, i, { room });
                 }}
               />
-              <IconBtn icon="close" label={`Quitar ${at}`} onPress={() => removeSlot(db, course, i)} />
             </Row>
+            <View style={{ width: '100%', maxWidth: 240, flexDirection: 'row' }}>
+              <Stepper
+                text={plural(n, 'módulo', 'módulos')}
+                less={`${at}, un módulo menos`}
+                more={`${at}, un módulo más`}
+                onLess={n > 1 && (() => changeSlot(db, course, i, { modules: n - 1 }))}
+                onMore={n < 12 && (() => changeSlot(db, course, i, { modules: n + 1 }))}
+              />
+            </View>
             {bad ? (
               <Bad>{bad}</Bad>
             ) : (
               other && <Bad>Se pisa con {other.id === course ? 'otro horario de este curso' : courseName(other)}</Bad>
             )}
-            {lastOfDay && (
-              <View style={{ paddingLeft: 36 }}>
-                <Link icon="plus" text={`Otro horario el ${day}`} onPress={() => addSlot(db, course, s.day)} />
-              </View>
-            )}
+            {lastOfDay && <Link icon="plus" text={`Otro horario el ${day}`} onPress={() => addSlot(db, course, s.day)} />}
           </View>
         );
       })}
@@ -297,14 +347,7 @@ export function CourseLine({
             !c.ok ? (
               <Bad key={i}>«{c.text}»: empezá con el año, como 3B</Bad>
             ) : c.subject ? (
-              <T
-                key={i}
-                size={15}
-                w="600"
-                style={{ backgroundColor: '#d3e8a6', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}
-              >
-                {courseName(c)}
-              </T>
+              <Tag key={i} mood="good" icon="check" text={courseName(c)} />
             ) : (
               <Bad key={i}>{groupName(c)}: falta la materia</Bad>
             ),

@@ -1,7 +1,8 @@
-import { currentTerm, deleteAssessment, saveAssessment, schoolOf, shortDate, THEME } from '@recreo/core';
+import type { AssessmentKind } from '@recreo/core';
+import { currentTerm, deleteAssessment, kindOf, saveAssessment, schoolOf, shortDate, THEME } from '@recreo/core';
 import { useState } from 'react';
 import { useApp } from '../lib/app.tsx';
-import { Bad, Btn, DateField, Field, T, Title, Tools } from '../ui/kit.tsx';
+import { Bad, Btn, DateField, Field, Row, Segmented, Small, Title, Tools } from '../ui/kit.tsx';
 
 export function AssessmentForm({ course, id, term: asked }: { course: string; id: string | null; term?: number }) {
   const { db, now, close, toast } = useApp(),
@@ -9,39 +10,53 @@ export function AssessmentForm({ course, id, term: asked }: { course: string; id
     old = id ? db.get('assessment', id) : undefined;
   const term = old?.term ?? asked ?? currentTerm(db, c, now),
     P = schoolOf(db, c).terms[term]!,
+    [kind, setKind] = useState<AssessmentKind>(old ? kindOf(old) : 'eval'),
     [name, setName] = useState(old?.name ?? ''),
     [date, setDate] = useState(old ? old.date : now.today),
     [error, setError] = useState(''),
     out = !!date && (date < P.from || date > P.to);
   const save = () => {
-    if (!saveAssessment(db, id, { course, term, name, date })) return setError(name.trim() ? 'Elegí la fecha.' : 'Escribí un nombre.');
+    if (!saveAssessment(db, id, { course, term, name, date, kind }))
+      return setError(name.trim() ? 'Elegí la fecha.' : 'Escribí un nombre.');
     close();
     toast('Evaluación guardada.', true);
   };
   return (
     <>
       <Title>{old ? 'Editar evaluación' : 'Nueva evaluación'}</Title>
+      <Row>
+        <Segmented<AssessmentKind>
+          label="Tipo"
+          value={kind}
+          options={[
+            ['eval', 'Prueba'],
+            ['tp', 'TP'],
+          ]}
+          onPick={setKind}
+        />
+      </Row>
       <Field
         label="Nombre"
         value={name}
         onChangeText={setName}
         maxLength={40}
         autoFocus={!old}
-        placeholder="Por ejemplo, TP Cuento"
+        placeholder={kind === 'tp' ? 'Por ejemplo, TP Cuento' : 'Por ejemplo, Prueba de fracciones'}
         onSubmitEditing={save}
         returnKeyType="done"
       />
       <DateField label="Fecha" value={date} onChange={setDate} />
-      <T size={15.5} color={out ? THEME.red : THEME.ink2}>
+      <Small color={out ? THEME.red : THEME.ink2}>
         {out
           ? `Ojo: esa fecha queda fuera del ${P.name} (${shortDate(P.from)} al ${shortDate(P.to)}).`
           : `El ${P.name} va del ${shortDate(P.from)} al ${shortDate(P.to)}.`}
-      </T>
+      </Small>
       {!!error && <Bad>{error}</Bad>}
       <Tools>
         <Btn kind="pri" text="Guardar" onPress={save} style={{ flexGrow: 1 }} />
         {old && (
           <Btn
+            kind="danger-line"
             text="Borrar evaluación"
             onPress={() => {
               deleteAssessment(db, old.id);

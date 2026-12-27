@@ -57,7 +57,7 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): voi
               run?.();
             }}
           >
-            <T color="#fff" w="700" size={16} style={{ textDecorationLine: 'underline' }}>
+            <T color="#fff" w="700" size={16} style={{ color: '#a9dcc9' }}>
               {notice.label}
             </T>
           </Pressable>
@@ -67,16 +67,16 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): voi
   );
 }
 const s = StyleSheet.create({
-  shade: { backgroundColor: THEME.ink, opacity: 0.6 },
+  shade: { backgroundColor: THEME.ink, opacity: 0.45 },
   under: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     flexGrow: 0,
     flexShrink: 1,
     backgroundColor: '#fff',
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     elevation: 24,
-    shadowColor: '#15233b',
+    shadowColor: THEME.ink,
     shadowOpacity: 0.3,
     shadowRadius: 20,
   },
@@ -87,7 +87,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
     backgroundColor: THEME.ink,
-    borderRadius: 10,
+    borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 12,
     minHeight: 48,

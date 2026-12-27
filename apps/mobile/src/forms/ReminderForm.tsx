@@ -88,6 +88,7 @@ export function ReminderForm({ id, date }: { id: string | null; date: string }) 
         <Btn kind="pri" text="Guardar recordatorio" onPress={save} style={{ flexGrow: 1 }} />
         {r && (
           <Btn
+            kind="danger-line"
             text="Borrar"
             onPress={() => {
               deleteReminder(db, r.id);

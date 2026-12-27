@@ -1,4 +1,4 @@
-import { coursesOf, defaultTerms, deleteSchool, markCount, plural, saveSchool } from '@recreo/core';
+import { coursesOf, defaultTerms, deleteSchool, markCount, plural, saveSchool, THEME } from '@recreo/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useApp } from '../lib/app.tsx';
@@ -55,6 +55,9 @@ export function SchoolForm({ id }: { id: string | null }) {
         maxLength={60}
         autoCapitalize="words"
       />
+      <H2 size={17} style={{ marginTop: 6 }}>
+        Escala de notas
+      </H2>
       <Row style={{ alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}>
           <Field
@@ -92,11 +95,16 @@ export function SchoolForm({ id }: { id: string | null }) {
         />
       </Labeled>
       {f.terms.map((t, i) => (
-        <View key={i} style={{ gap: 6 }}>
+        <View key={i} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 12 }}>
           <H2 size={17}>{t.name}</H2>
-          <Row>
-            <DateField label="Empieza" value={t.from} onChange={from => term(i, { from })} />
-            <DateField label="Cierre de notas" value={t.to} onChange={to => term(i, { to })} />
+          {/* Side by side only while a whole date fits in each */}
+          <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <View style={{ flexGrow: 1, flexBasis: 160 }}>
+              <DateField label="Empieza" value={t.from} onChange={from => term(i, { from })} />
+            </View>
+            <View style={{ flexGrow: 1, flexBasis: 160 }}>
+              <DateField label="Cierre de notas" value={t.to} onChange={to => term(i, { to })} />
+            </View>
           </Row>
         </View>
       ))}

@@ -19,7 +19,7 @@ import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
 import { pickPhoto, pickSheet, template } from '../lib/files.ts';
 import { api } from '../lib/session.ts';
-import { Btn, FirstStep, H2, Icon, IconBtn, Input, Labeled, Link, Row, Small, T, Title, Tools, Warn } from '../ui/kit.tsx';
+import { Btn, FirstStep, H2, Icon, IconBtn, Input, Labeled, Link, RADIUS, Row, Small, Tag, T, Title, Tools, Warn } from '../ui/kit.tsx';
 import { ClassMap } from '../ui/Maps.tsx';
 
 const FILE_ERROR = 'No pudimos leer ese archivo. Probá guardarlo como .xlsx o .csv.';
@@ -45,15 +45,16 @@ const Way = ({
       flexDirection: 'row',
       alignItems: 'center',
       gap: 14,
+      minHeight: 64,
       padding: 14,
-      borderRadius: 12,
+      borderRadius: RADIUS,
       backgroundColor: pressed ? THEME.sea2 : THEME.sea,
     })}
   >
-    {busy ? <ActivityIndicator color={THEME.ink} /> : <Icon name={icon} size={28} />}
+    {busy ? <ActivityIndicator color={THEME.water} /> : <Icon name={icon} size={26} color={THEME.water} />}
     <View style={{ flex: 1 }}>
       <T w="700">{title}</T>
-      <T size={15}>{text}</T>
+      <Small>{text}</Small>
     </View>
   </Pressable>
 );
@@ -232,32 +233,35 @@ function ReviewList({
       </Row>
       <View style={{ gap: 6 }}>
         {list.map((r, i) => {
-          const face = { flex: 1, minHeight: 46, paddingHorizontal: 9, ...(odd[i] ? { backgroundColor: THEME.warn } : {}) };
+          const face = { flex: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 9, ...(odd[i] ? { backgroundColor: THEME.warn } : {}) };
           return (
-            <Row key={r.key} style={{ gap: 6 }}>
-              <Input
-                style={face}
-                value={r.last}
-                maxLength={50}
-                autoCapitalize="words"
-                accessibilityLabel={`Apellido ${i + 1}`}
-                onChangeText={last => edit(r.key, { last })}
-              />
-              <Input
-                style={face}
-                value={r.first}
-                maxLength={50}
-                autoCapitalize="words"
-                accessibilityLabel={`Nombre ${i + 1}`}
-                placeholder="Falta"
-                onChangeText={first => edit(r.key, { first })}
-              />
-              <IconBtn
-                icon="close"
-                label={`Quitar a ${r.last || 'este renglón'}`}
-                onPress={() => setList(list.filter(x => x.key !== r.key))}
-              />
-            </Row>
+            <View key={r.key} style={{ gap: 4 }}>
+              <Row style={{ gap: 6 }}>
+                <Input
+                  style={face}
+                  value={r.last}
+                  maxLength={50}
+                  autoCapitalize="words"
+                  accessibilityLabel={`Apellido ${i + 1}`}
+                  onChangeText={last => edit(r.key, { last })}
+                />
+                <Input
+                  style={face}
+                  value={r.first}
+                  maxLength={50}
+                  autoCapitalize="words"
+                  accessibilityLabel={`Nombre ${i + 1}`}
+                  placeholder="Falta"
+                  onChangeText={first => edit(r.key, { first })}
+                />
+                <IconBtn
+                  icon="close"
+                  label={`Quitar a ${r.last || 'este renglón'}`}
+                  onPress={() => setList(list.filter(x => x.key !== r.key))}
+                />
+              </Row>
+              {odd[i] && <Tag mood="warn" icon="alert" text={r.first.trim() && r.last.trim() ? 'Repetido' : 'Falta un dato'} />}
+            </View>
           );
         })}
       </View>
@@ -290,7 +294,7 @@ function Welcome({ course }: { course: string }) {
         {plural(students(db, c).length, 'estudiante', 'estudiantes')}.{' '}
         {twins ? 'La lista sirve para todas tus materias en este curso.' : 'Desde acá tomás lista y cargás notas.'}
       </T>
-      <ClassMap course={c} date={now.today} still height={400} onPick={() => {}} />
+      <ClassMap course={c} date={now.today} show="roll" still height={400} onPick={() => {}} />
       <Tools>
         {next && (
           <Btn
@@ -361,11 +365,14 @@ function PlanReview({ plan }: { plan: Plan[] }) {
     <>
       <Title>{`Encontramos ${plural(plan.length, 'escuela', 'escuelas')}, ${plural(nc, 'curso', 'cursos')} y ${plural(ns, 'estudiante', 'estudiantes')}`}</Title>
       {plan.map(p => (
-        <View key={p.name} style={{ gap: 4 }}>
-          <H2>{p.name}</H2>
+        <View key={p.name}>
+          <H2 style={{ marginBottom: 4 }}>{p.name}</H2>
           {p.courses.map(c => (
-            <Row key={c.name + c.subject} style={{ justifyContent: 'space-between' }}>
-              <T>
+            <Row
+              key={c.name + c.subject}
+              style={{ justifyContent: 'space-between', borderTopWidth: 1, borderColor: THEME.line, paddingVertical: 8 }}
+            >
+              <T style={{ flex: 1 }}>
                 {groupName(c)} {c.subject}
               </T>
               <T w="700">{c.students.length}</T>

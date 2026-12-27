@@ -47,7 +47,7 @@ export function ImportMarks({ course, term }: { course: string; term: number }) 
   return (
     <>
       <Title>{`Reconocimos ${ok.length} de ${plural(found.rows.length, 'estudiante', 'estudiantes')}`}</Title>
-      <T>{found.file}</T>
+      <Small>{found.file}</Small>
       {no.length > 0 && (
         <Warn>
           No {no.length === 1 ? 'está' : 'están'} en {groupName(c)}:{' '}

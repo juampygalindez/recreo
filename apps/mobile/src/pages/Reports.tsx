@@ -5,6 +5,7 @@ import {
   courses,
   currentTerm,
   DOCS,
+  docsFor,
   document as makeDoc,
   draftCourse,
   draftNotes,
@@ -23,7 +24,7 @@ import { useApp, useDb } from '../lib/app.tsx';
 import { docToExcel, docToPdf, textToPdf } from '../lib/files.ts';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { Screen } from '../ui/Frame.tsx';
-import { Btn, Chips, H2, Head, Input, Link, Row, Segmented, Select, Small, T, Title, Tools } from '../ui/kit.tsx';
+import { Btn, Card, Chips, H2, Head, Icon, Input, Link, Row, Segmented, Select, Small, T, Title, Tools } from '../ui/kit.tsx';
 
 const FAILED = 'No se pudo armar el archivo. Probá de nuevo.';
 /** Makes the file and opens the phone's own menu: WhatsApp, mail, Drive or the phone's folders. */
@@ -48,14 +49,14 @@ export function DocButtons({ kind, course, term, main }: { kind: DocKind; course
       {(['xlsx', 'pdf'] as const).map(as => (
         <Btn
           key={as}
-          kind={main ? 'pri' : 'plain'}
+          kind={!main ? 'soft' : as === 'xlsx' ? 'pri' : 'plain'}
           icon={main ? 'download' : undefined}
           busy={busy === as}
           disabled={!!busy}
           text={as === 'pdf' ? 'PDF' : 'Excel'}
           accessibilityLabel={`${title} en ${as === 'pdf' ? 'PDF' : 'Excel'}`}
           onPress={() => void send(as)}
-          style={main ? { flexGrow: 1 } : { paddingHorizontal: 12 }}
+          style={main ? { flexGrow: 1 } : { minHeight: 44 }}
         />
       ))}
     </>
@@ -76,18 +77,21 @@ export function DocView({ kind, course, term }: { kind: DocKind; course: string;
       <Tools>
         <DocButtons kind={kind} course={course} {...(term == null ? {} : { term })} main />
       </Tools>
-      <ScrollView horizontal style={{ borderWidth: 1, borderColor: THEME.line, borderRadius: 8 }}>
+      <ScrollView horizontal>
         <View>
           {[d.head, ...d.rows].map((r, i) => (
-            <View key={i} style={{ flexDirection: 'row', backgroundColor: i ? (i % 2 ? '#fff' : THEME.paper) : THEME.ink }}>
+            <View
+              key={i}
+              style={{
+                flexDirection: 'row',
+                backgroundColor: i ? undefined : THEME.sea2,
+                borderRadius: i ? 0 : 10,
+                borderBottomWidth: i ? 1 : 0,
+                borderColor: THEME.line,
+              }}
+            >
               {r.map((x, k) => (
-                <T
-                  key={k}
-                  size={15}
-                  w={i ? '400' : '600'}
-                  color={i ? THEME.ink : '#fff'}
-                  style={{ width: wide[k]!, paddingHorizontal: 9, paddingVertical: 7 }}
-                >
+                <T key={k} size={15} w={i ? '400' : '700'} style={{ width: wide[k]!, paddingHorizontal: 9, paddingVertical: 8 }}>
                   {text(x)}
                 </T>
               ))}
@@ -150,64 +154,77 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
         <NoStudents course={c} />
       ) : (
         <>
-          <H2>Redactar</H2>
-          <Row>
-            <Segmented
-              label="Tipo de texto"
-              value={about}
-              options={[
-                ['course', 'Curso'],
-                ['student', 'Estudiante'],
-                ['notes', 'Observaciones'],
-              ]}
-              onPick={a => open(c.id, a)}
-            />
-          </Row>
-          {about === 'student' && (
-            <Select
-              label="Estudiante"
-              value={student!.id}
-              options={st.map(s => [s.id, fullName(s)] as const)}
-              onPick={id => open(c.id, 'student', id)}
-            />
-          )}
-          <Input
-            multiline
-            scrollEnabled={false}
-            accessibilityLabel="Borrador del informe"
-            value={text}
-            onChangeText={t => setMine({ of, text: t })}
-            autoCapitalize="sentences"
-            style={{ minHeight: 260, textAlignVertical: 'top', lineHeight: 25, paddingTop: 12 }}
-          />
-          <Tools>
-            <Btn
-              kind="pri"
-              text="Copiar texto"
-              onPress={() => void Clipboard.setStringAsync(text).then(() => toast('Texto copiado.'))}
-              style={{ flexGrow: 1 }}
-            />
-            <Btn icon="download" text="PDF" busy={busy} onPress={() => void pdf()} />
-            {mine?.of === of && <Link text="Volver al borrador original" onPress={() => setMine(null)} />}
-          </Tools>
-          <Small>Es un borrador hecho con tus notas y observaciones. Leelo y ajustalo antes de entregarlo.</Small>
-          <H2 style={{ marginTop: 10 }}>Compartir o guardar</H2>
-          {DOCS.map(d => (
-            <Row key={d.kind} style={{ borderTopWidth: 1, borderColor: THEME.line, paddingTop: 12, gap: 8 }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Ver ${d.title}`}
-                onPress={() => show(<DocView kind={d.kind} course={c.id} />)}
-                style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.6 : 1 })}
-              >
-                <T w="600" style={{ textDecorationLine: 'underline' }}>
-                  {d.title}
-                </T>
-                <Small>{d.detail}</Small>
-              </Pressable>
-              <DocButtons kind={d.kind} course={c.id} />
+          <Card>
+            <H2>Redactar</H2>
+            <Row>
+              <Segmented
+                label="Tipo de texto"
+                value={about}
+                options={[
+                  ['course', 'Curso'],
+                  ['student', 'Estudiante'],
+                  ['notes', 'Observaciones'],
+                ]}
+                onPick={a => open(c.id, a)}
+              />
             </Row>
-          ))}
+            {about === 'student' && (
+              <Select
+                label="Estudiante"
+                value={student!.id}
+                options={st.map(s => [s.id, fullName(s)] as const)}
+                onPick={id => open(c.id, 'student', id)}
+              />
+            )}
+            <Input
+              multiline
+              scrollEnabled={false}
+              accessibilityLabel="Borrador del informe"
+              value={text}
+              onChangeText={t => setMine({ of, text: t })}
+              autoCapitalize="sentences"
+              style={{ minHeight: 260, textAlignVertical: 'top', lineHeight: 25, paddingTop: 12 }}
+            />
+            <Tools>
+              <Btn
+                kind="pri"
+                text="Copiar texto"
+                onPress={() => void Clipboard.setStringAsync(text).then(() => toast('Texto copiado.'))}
+                style={{ flexGrow: 1 }}
+              />
+              <Btn kind="soft" icon="download" text="PDF" busy={busy} onPress={() => void pdf()} />
+              {mine?.of === of && <Link text="Volver al borrador original" onPress={() => setMine(null)} />}
+            </Tools>
+            <Small>Es un borrador hecho con tus notas y observaciones. Leelo y ajustalo antes de entregarlo.</Small>
+          </Card>
+          <H2 style={{ marginTop: 8, marginBottom: -6 }}>Compartir o guardar</H2>
+          <Card style={{ gap: 0, paddingVertical: 4 }}>
+            {docsFor(db, c).map((d, i) => (
+              <View key={d.kind} style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.line, paddingVertical: 12, gap: 10 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver ${d.title}`}
+                  onPress={() => show(<DocView kind={d.kind} course={c.id} />)}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    minHeight: 44,
+                    opacity: pressed ? 0.6 : 1,
+                  })}
+                >
+                  <View style={{ flex: 1 }}>
+                    <T w="700">{d.title}</T>
+                    <Small>{d.detail}</Small>
+                  </View>
+                  <Icon name="right" size={18} color={THEME.ink2} />
+                </Pressable>
+                <Tools>
+                  <DocButtons kind={d.kind} course={c.id} />
+                </Tools>
+              </View>
+            ))}
+          </Card>
         </>
       )}
     </Screen>

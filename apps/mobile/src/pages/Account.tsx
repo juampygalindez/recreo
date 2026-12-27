@@ -1,12 +1,12 @@
 import type { User } from '@recreo/core';
-import { ApiError, plural, THEME } from '@recreo/core';
+import { ApiError, plural } from '@recreo/core';
 import { router } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
 import { api, deleteAccount, enter, flush, leave, leaveDemo, SERVER } from '../lib/session.ts';
 import { Screen } from '../ui/Frame.tsx';
-import { Bad, Btn, Confirm, Field, H2, Head, Link, Small, T, Title, Tools, Warn } from '../ui/kit.tsx';
+import { Bad, Btn, Card, Confirm, Field, H2, Head, Link, Small, T, Title, Tools, Warn } from '../ui/kit.tsx';
 
 /** One submit at a time, with the error in words next to the button. */
 function useSubmit(run: () => Promise<void>) {
@@ -210,24 +210,26 @@ function Mine({ user }: { user: User }) {
   return (
     <Screen back>
       <Head title={user.name || 'Tu cuenta'} sub={user.email} />
-      <T>
-        {syncer?.lastSync
-          ? `Sincronizado a las ${new Date(syncer.lastSync).toTimeString().slice(0, 5)}.`
-          : 'Todavía no pudimos sincronizar.'}
-        {db.pending > 0 && ` ${plural(db.pending, 'cambio espera', 'cambios esperan')} para subir.`}
-      </T>
+      <Card>
+        <T>
+          {syncer?.lastSync
+            ? `Sincronizado a las ${new Date(syncer.lastSync).toTimeString().slice(0, 5)}.`
+            : 'Todavía no pudimos sincronizar.'}
+          {db.pending > 0 && ` ${plural(db.pending, 'cambio espera', 'cambios esperan')} para subir.`}
+        </T>
+      </Card>
       {!!syncer?.rejected.size && (
         <Warn>
           {plural(syncer.rejected.size, 'dato quedó', 'datos quedaron')} solo en este teléfono porque el servidor no{' '}
           {syncer.rejected.size === 1 ? 'lo' : 'los'} aceptó.
         </Warn>
       )}
-      <View style={{ gap: 10, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 16 }}>
+      <Card>
         <H2>Salir de este teléfono</H2>
         <T>Tus datos se borran de este teléfono y siguen en tu cuenta.</T>
         <Btn text={busy ? 'Subiendo lo último…' : 'Salir'} busy={busy} onPress={() => void out()} />
-      </View>
-      <View style={{ gap: 10, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 16 }}>
+      </Card>
+      <Card>
         <H2>Eliminar la cuenta</H2>
         <T>Borra la cuenta y todo lo que guardaste: escuelas, cursos, estudiantes y notas. No se puede deshacer.</T>
         <Btn
@@ -244,7 +246,7 @@ function Mine({ user }: { user: User }) {
             )
           }
         />
-      </View>
+      </Card>
     </Screen>
   );
 }

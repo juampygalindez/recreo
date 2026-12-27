@@ -7,6 +7,8 @@ import { AssessmentForm } from '../forms/AssessmentForm.tsx';
 import { CourseForm } from '../forms/CourseForm.tsx';
 import { RosterForm } from '../forms/RosterForm.tsx';
 import { StudentCard } from '../forms/StudentCard.tsx';
+import { toRoom } from '../pages/Today.tsx';
+import { VoiceSheet } from '../voice/VoiceSheet.tsx';
 import { Sheet, Toast, type Notice } from '../ui/overlays.tsx';
 import { Context, courseUrl, type App } from './app.tsx';
 import { forgetSchedule, schedule } from './notify.ts';
@@ -93,6 +95,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           fillAverages(db, db.get('course', a.course)!, a.term);
           return toast('Cierre completado con los promedios redondeados. Podés cambiar cualquiera.', true);
         case 'course':
+          // The topics and the roll live in the class screen
+          if (a.tab === 'lista') {
+            setSheet(null);
+            return router.navigate(toRoom(a.course, a.turn == null ? '' : 'lista', a.turn == null ? '' : String(a.turn)));
+          }
           return open(a.course, a.tab, a.turn == null ? {} : { clase: String(a.turn) });
         case 'student':
           return show(<StudentCard student={a.student} course={a.course} />);
@@ -101,6 +108,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return toast('Listo, uno menos.', true);
         case 'editCourse':
           return show(<CourseForm id={a.course} />);
+        case 'voice':
+          return show(<VoiceSheet course={a.course ?? null} />);
         case 'exitDemo':
           setSheet(null);
           leaveDemo();

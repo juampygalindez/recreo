@@ -11,6 +11,8 @@ import {
   fmt1,
   fullName,
   issues,
+  kindOf,
+  level,
   markValue,
   parseMark,
   plural,
@@ -27,14 +29,15 @@ import {
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp, useDb } from '../lib/app.tsx';
 import { AssessmentForm } from '../forms/AssessmentForm.tsx';
 import { ImportMarks } from '../forms/ImportMarks.tsx';
 import { Screen } from '../ui/Frame.tsx';
-import { Btn, ChipBtn, Chips, FirstStep, Icon, Input, Link, Row, Segmented, Small, T, Title, Tools } from '../ui/kit.tsx';
+import { Btn, ChipBtn, FirstStep, Icon, Input, Link, RADIUS, Row, Segmented, Small, T, Title, Tools } from '../ui/kit.tsx';
 import { ClassMap } from '../ui/Maps.tsx';
+import { VoiceButton } from '../voice/VoiceButton.tsx';
 import type { Query } from './Course.tsx';
 import { DocButtons, DocView } from './Reports.tsx';
 
@@ -42,11 +45,16 @@ interface TermProps {
   course: C;
   term: number;
 }
-const ROW = 50;
+const ROW = 52,
+  /** Room the assessment picker takes above the list, so that it stays in sight. */
+  PICKER = 100;
+/** Level colours, soft enough to sit behind a number. */
+const TINT: Record<string, string> = { n1: `${THEME.n1}80`, n2: `${THEME.n2}90`, n3: `${THEME.n3}90`, n4: `${THEME.n4}80` };
 /** One column at a time and a keypad that walks to the next student by itself. */
 export function Marks({ course: c, term, head, q }: TermProps & { head: ReactNode; q: Query }) {
   const db = useDb(),
     { now, show, toast } = useApp(),
+    { height: tall } = useWindowDimensions(),
     school = schoolOf(db, c),
     st = students(db, c),
     evs = assessments(db, c.id, term),
@@ -70,7 +78,14 @@ export function Marks({ course: c, term, head, q }: TermProps & { head: ReactNod
   const settled = useRef(false);
   useEffect(() => {
     if (lock) return;
-    const go = () => scroller.current?.scrollTo({ y: Math.max(0, top.current + at * ROW - 110), animated: settled.current });
+    // The picker stays in sight while the row being marked fits above the keypad
+    const go = () => {
+      const fits = top.current + (at + 2) * ROW <= tall - 330;
+      scroller.current?.scrollTo({
+        y: fits ? 0 : Math.max(0, top.current - PICKER + Math.max(0, at - 3) * ROW),
+        animated: settled.current,
+      });
+    };
     if (settled.current) return go();
     if (!at) {
       settled.current = true;
@@ -81,7 +96,7 @@ export function Marks({ course: c, term, head, q }: TermProps & { head: ReactNod
       settled.current = true;
     }, 120);
     return () => clearTimeout(t);
-  }, [at, of, lock]);
+  }, [at, of, lock, tall]);
   const choose = useCallback((id: string) => setPick({ of, who: id }), [of]);
   const terms = (
     <Segmented
@@ -137,6 +152,7 @@ export function Marks({ course: c, term, head, q }: TermProps & { head: ReactNod
       foot={
         !lock && (
           <Keypad
+            course={c.id}
             min={school.min}
             max={school.max}
             who={casualName(who)}
@@ -151,16 +167,28 @@ export function Marks({ course: c, term, head, q }: TermProps & { head: ReactNod
       }
     >
       {head}
-      <Row>
-        {terms}
+      <Tools>
+        <View style={{ flexDirection: 'row', flexGrow: 1, minWidth: 236 }}>{terms}</View>
         <Btn
           kind={L.length ? 'warn' : 'plain'}
           text={lock ? 'Confirmadas' : L.length ? plural(L.length, 'aviso', 'avisos') : 'Confirmar'}
           onPress={() => show(<Review course={c} term={term} />)}
-          style={{ paddingHorizontal: 12 }}
+          style={{ paddingHorizontal: 14 }}
         />
-      </Row>
-      <Chips label="Evaluación" items={cols} value={of} onPick={id => setPick({ of: id, who: '' })}>
+      </Tools>
+      <Picker
+        value={of}
+        onPick={id => setPick({ of: id, who: '' })}
+        items={[
+          ...evs.map(e => ({
+            id: e.id,
+            over: `${kindOf(e) === 'tp' ? 'TP' : 'Prueba'}${e.date ? `, ${shortDate(e.date)}` : ''}`,
+            text: e.name,
+            left: st.filter(s => !rawMark(db, e.id, s.id)).length,
+          })),
+          { id: last, over: 'Del período', text: 'Cierre', left: st.filter(s => !rawMark(db, last, s.id)).length },
+        ]}
+      >
         {!lock && (
           <>
             <ChipBtn icon="plus" label="Agregar evaluación" onPress={add} />
@@ -170,7 +198,7 @@ export function Marks({ course: c, term, head, q }: TermProps & { head: ReactNod
             <ChipBtn icon="upload" label="Importar Excel" onPress={bring} />
           </>
         )}
-      </Chips>
+      </Picker>
       {of === last && !lock && (
         <Btn
           text="Completar con los promedios"
@@ -181,25 +209,88 @@ export function Marks({ course: c, term, head, q }: TermProps & { head: ReactNod
         />
       )}
       <View
+        style={s.list}
         onLayout={e => {
           top.current = e.nativeEvent.layout.y;
         }}
       >
-        {st.map(s => (
-          <PadRow
-            key={s.id}
-            id={s.id}
-            name={fullName(s)}
-            v={rawMark(db, of, s.id)}
-            on={s === who && !lock}
-            min={school.min}
-            max={school.max}
-            pass={school.pass}
-            onPick={choose}
-          />
-        ))}
+        {st.map((x, i) => {
+          const v = rawMark(db, of, x.id),
+            n = markValue(db, c, of, x.id);
+          return (
+            <PadRow
+              key={x.id}
+              id={x.id}
+              name={fullName(x)}
+              v={v}
+              avg={fmt1(average(db, c, term, x.id)) || '–'}
+              tint={n == null ? '' : (TINT[level(db, c, n)] ?? '')}
+              first={!i}
+              on={x === who && !lock}
+              min={school.min}
+              max={school.max}
+              onPick={choose}
+            />
+          );
+        })}
       </View>
     </Screen>
+  );
+}
+interface Pickable {
+  id: string;
+  /** "Prueba, 12 nov" or "TP, 3 oct": what it is, said before its name. */
+  over: string;
+  text: string;
+  /** Marks still missing. */
+  left: number;
+}
+/** The assessments of the term side by side, each one saying what it is and how much of it is missing. */
+function Picker({ items, value, onPick, children }: { items: Pickable[]; value: string; onPick(id: string): void; children?: ReactNode }) {
+  const scroller = useRef<ScrollViewInstance>(null),
+    at = useRef(new Map<string, number>()),
+    reach = () => scroller.current?.scrollTo({ x: Math.max(0, (at.current.get(value) ?? 0) - 48), animated: false });
+  useEffect(() => void reach(), [value]);
+  return (
+    <ScrollView
+      ref={scroller}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityLabel="Evaluación"
+      keyboardShouldPersistTaps="handled"
+      style={{ marginHorizontal: -16, flexGrow: 0 }}
+      contentContainerStyle={{ gap: 8, paddingHorizontal: 16, alignItems: 'center' }}
+    >
+      {items.map(x => {
+        const on = x.id === value,
+          state = x.left ? (x.left === 1 ? 'Falta 1' : `Faltan ${x.left}`) : 'Completa';
+        return (
+          <Pressable
+            key={x.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${x.text}, ${x.over}, ${state}`}
+            accessibilityState={{ selected: on }}
+            onPress={() => onPick(x.id)}
+            onLayout={e => {
+              at.current.set(x.id, e.nativeEvent.layout.x);
+              if (on) reach();
+            }}
+            style={[s.pick, on && { backgroundColor: THEME.waterSoft }]}
+          >
+            <T size={13} color={THEME.ink2} numberOfLines={1}>
+              {x.over}
+            </T>
+            <T size={16} w="700" color={on ? THEME.water : THEME.ink} numberOfLines={1}>
+              {x.text}
+            </T>
+            <T size={13} w="600" color={x.left ? THEME.amber : THEME.green} numberOfLines={1}>
+              {state}
+            </T>
+          </Pressable>
+        );
+      })}
+      {children}
+    </ScrollView>
   );
 }
 const PadRow = memo(
@@ -207,54 +298,61 @@ const PadRow = memo(
     id,
     name,
     v,
+    avg,
+    tint,
+    first,
     on,
     min,
     max,
-    pass,
     onPick,
   }: {
     id: string;
     name: string;
     v: string;
+    avg: string;
+    tint: string;
+    first: boolean;
     on: boolean;
     min: number;
     max: number;
-    pass: number;
     onPick(id: string): void;
   }) => {
-    const m = parseMark(v, min, max),
-      bad = m.kind === 'error',
-      low = m.kind === 'mark' && m.n < pass;
+    const bad = parseMark(v, min, max).kind === 'error';
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
         accessibilityLabel={`${name}, ${v || 'sin nota'}`}
         onPress={() => onPick(id)}
-        style={[s.row, on && { backgroundColor: THEME.sea, borderRadius: 8 }]}
+        style={[s.row, first && { borderTopWidth: 0 }, on && { backgroundColor: THEME.waterSoft }]}
       >
         <T w={on ? '700' : '400'} numberOfLines={1} style={{ flex: 1 }}>
           {name}
+        </T>
+        <T size={13} color={THEME.ink2} maxFontSizeMultiplier={1.2}>
+          prom. {avg}
         </T>
         {v ? (
           <T
             w="700"
             center
+            maxFontSizeMultiplier={1.2}
             color={bad ? THEME.red : THEME.ink}
-            style={[s.mark, { backgroundColor: bad ? THEME.redSoft : low ? '#fde4cc' : 'transparent' }]}
+            style={[s.mark, { backgroundColor: bad ? THEME.redSoft : tint || THEME.sea2 }]}
           >
             {v}
           </T>
         ) : (
-          <View style={s.mark}>
-            <View style={s.blank} />
-          </View>
+          <T size={13} w="700" center maxFontSizeMultiplier={1.2} color={THEME.amber} style={[s.mark, { backgroundColor: THEME.warn }]}>
+            falta
+          </T>
         )}
       </Pressable>
     );
   },
 );
 function Keypad({
+  course,
   min,
   max,
   who,
@@ -265,6 +363,7 @@ function Keypad({
   onHalf,
   onSkip,
 }: {
+  course: string;
   min: number;
   max: number;
   who: string;
@@ -280,41 +379,48 @@ function Keypad({
     keys = max <= 10 && min >= 0,
     [text, setText] = useState(value);
   useEffect(() => setText(value), [id, value]);
-  const key = (label: string, run: () => void, off = false) => (
+  const key = (label: string, run: () => void, off = false) => {
+    const is = label === value;
+    return (
+      <Pressable
+        key={label}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: is, disabled: off }}
+        disabled={off}
+        onPressIn={() => void Haptics.selectionAsync()}
+        onPress={run}
+        style={({ pressed }) => [s.key, { opacity: off ? 0.35 : 1 }, (pressed || is) && { backgroundColor: THEME.waterSoft }]}
+      >
+        <T size={22} w="700" color={is ? THEME.water : THEME.ink} maxFontSizeMultiplier={1.2}>
+          {label}
+        </T>
+      </Pressable>
+    );
+  };
+  const more = (label: string, run: () => void, next = false) => (
     <Pressable
       key={label}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={off}
-      onPressIn={() => void Haptics.selectionAsync()}
       onPress={run}
-      style={({ pressed }) => [s.key, { opacity: off ? 0.35 : 1, backgroundColor: pressed ? '#ffe68a' : '#fff' }]}
+      style={({ pressed }) => [s.more, next && { backgroundColor: THEME.water }, pressed && { opacity: 0.7 }]}
     >
-      <T size={22} w="700" maxFontSizeMultiplier={1.2}>
-        {label}
-      </T>
-    </Pressable>
-  );
-  const more = (label: string, run: () => void) => (
-    <Pressable key={label} accessibilityRole="button" onPress={run} style={({ pressed }) => [s.more, pressed && { opacity: 0.7 }]}>
-      <T size={15} w="700" color="#fff" maxFontSizeMultiplier={1.15}>
+      <T size={15} w="700" color={next ? '#fff' : THEME.ink} center maxFontSizeMultiplier={1.15}>
         {label}
       </T>
     </Pressable>
   );
   return (
     <View style={[s.pad, { paddingBottom: insets.bottom + 10 }]}>
-      <View
-        style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingHorizontal: 4 }}
-        accessibilityLiveRegion="polite"
-      >
-        <T w="700" color="#fff" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {who}
-        </T>
-        <T color="#fff" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {what}
-        </T>
-      </View>
+      <Row style={{ paddingLeft: 4 }}>
+        <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
+          <T w="700" numberOfLines={1}>
+            {who}
+          </T>
+          <Small numberOfLines={1}>{what}</Small>
+        </View>
+        <VoiceButton course={course} label="Dictar" />
+      </Row>
       {keys ? (
         <>
           <View style={s.keys}>{[1, 2, 3, 4, 5].map(n => key(String(n), () => onPut(String(n)), n < min || n > max))}</View>
@@ -339,7 +445,7 @@ function Keypad({
         {keys && more('+ ½', onHalf)}
         {more('Ausente', () => onPut('A'))}
         {more('Borrar', () => onPut(''))}
-        {more('Saltear', onSkip)}
+        {more('Saltear', onSkip, true)}
       </View>
     </View>
   );
@@ -374,33 +480,28 @@ function Review({ course: c, term }: TermProps) {
   return (
     <>
       <Title>{L.length ? 'Antes de confirmar' : 'Todo en orden'}</Title>
-      {L.map((i, k) => (
-        <Row
-          key={k}
-          style={{
-            alignItems: 'flex-start',
-            backgroundColor: i.kind === 'scale' ? THEME.redSoft : THEME.paper,
-            borderRadius: 8,
-            padding: 12,
-            paddingBottom: 2,
-          }}
-        >
-          <Icon
-            name={i.kind === 'scale' ? 'alert' : i.kind === 'term' || i.kind === 'date' ? 'calendar' : 'pencil'}
-            color={i.kind === 'scale' ? THEME.red : THEME.ink}
-          />
-          <View style={{ flex: 1 }}>
-            <T>{i.text}</T>
-            <Link
-              text={i.button}
-              onPress={() => {
-                if (i.action.do === 'mark' || i.action.do === 'averages') close();
-                act(i.action);
-              }}
-            />
-          </View>
-        </Row>
-      ))}
+      {L.length > 0 && (
+        <View>
+          {L.map((i, k) => (
+            <Row key={k} style={[s.issue, !k && { borderTopWidth: 0 }]}>
+              <Icon
+                name={i.kind === 'scale' ? 'alert' : i.kind === 'term' || i.kind === 'date' ? 'calendar' : 'pencil'}
+                color={i.kind === 'scale' ? THEME.red : THEME.ink2}
+              />
+              <View style={{ flex: 1 }}>
+                <T color={i.kind === 'scale' ? THEME.red : THEME.ink}>{i.text}</T>
+                <Link
+                  text={i.button}
+                  onPress={() => {
+                    if (i.action.do === 'mark' || i.action.do === 'averages') close();
+                    act(i.action);
+                  }}
+                />
+              </View>
+            </Row>
+          ))}
+        </View>
+      )}
       {!L.length && <T>No falta ninguna nota y todas están dentro de la escala.</T>}
       <Btn
         kind="pri"
@@ -434,10 +535,11 @@ function Closed({ course: c, term }: TermProps) {
       <T>
         {c.subject}, {schoolOf(db, c).terms[term]!.name}. Aprueban {x.passing} de {x.list.length}. La planilla ya está lista.
       </T>
-      <ClassMap course={c} date={now.today} marks="avg" still height={400} onPick={() => {}} />
+      <ClassMap course={c} date={now.today} show="avg" still height={400} onPick={() => {}} />
       <Tools>
         <DocButtons kind="planilla" course={c.id} term={term} main />
         <Btn
+          kind="soft"
           text="Deshacer"
           onPress={() => {
             undo();
@@ -449,20 +551,21 @@ function Closed({ course: c, term }: TermProps) {
   );
 }
 const s = StyleSheet.create({
+  list: { backgroundColor: '#fff', borderRadius: 18, overflow: 'hidden' },
   row: {
     height: ROW,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingLeft: 12,
-    paddingRight: 8,
-    borderBottomWidth: 1,
+    gap: 8,
+    paddingHorizontal: 12,
+    borderTopWidth: 1,
     borderColor: THEME.line,
   },
-  mark: { minWidth: 48, borderRadius: 6, paddingVertical: 4, overflow: 'hidden', alignItems: 'center' },
-  blank: { width: 26, height: 22, borderBottomWidth: 2, borderColor: '#7d94a8' },
-  pad: { backgroundColor: THEME.ink, paddingHorizontal: 12, paddingTop: 10, gap: 6 },
+  mark: { minWidth: 52, borderRadius: 10, paddingVertical: 6, overflow: 'hidden' },
+  pick: { minWidth: 108, maxWidth: 190, borderRadius: RADIUS, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#fff' },
+  issue: { alignItems: 'flex-start', borderTopWidth: 1, borderColor: THEME.line, paddingTop: 10 },
+  pad: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 12, paddingTop: 10, gap: 6 },
   keys: { flexDirection: 'row', gap: 6 },
-  key: { flex: 1, minHeight: 50, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  more: { flex: 1, minHeight: 46, borderRadius: 8, backgroundColor: '#35496e', alignItems: 'center', justifyContent: 'center' },
+  key: { flex: 1, minHeight: 50, borderRadius: RADIUS, backgroundColor: THEME.sea2, alignItems: 'center', justifyContent: 'center' },
+  more: { flex: 1, minHeight: 48, borderRadius: RADIUS, backgroundColor: THEME.sea2, alignItems: 'center', justifyContent: 'center' },
 });

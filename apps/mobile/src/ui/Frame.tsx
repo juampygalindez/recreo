@@ -1,11 +1,11 @@
 import type { IconName } from '@recreo/core';
-import { interpret, plural, THEME } from '@recreo/core';
+import { plural, THEME } from '@recreo/core';
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
-import { KeyboardAvoidingView, Pressable, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Pressable, StyleSheet, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../lib/app.tsx';
-import { Btn, Icon, IconBtn, Input, Scroller, Small, T, Title } from './kit.tsx';
+import { Icon, IconBtn, Scroller, T } from './kit.tsx';
 import { footer } from './overlays.tsx';
 
 /** Says where the data is right now, in the teacher's words. */
@@ -27,11 +27,11 @@ export function SyncButton() {
     account = () => router.navigate('/cuenta'),
     retry = () => syncer?.kick();
   const [icon, long, short, color, run]: [IconName, string, string, string, () => void] = demo
-    ? ['cloudOff', 'Es un ejemplo: no se guarda', 'Ejemplo', THEME.ink, account]
+    ? ['cloudOff', 'Es un ejemplo: no se guarda', 'Ejemplo', THEME.ink2, account]
     : db.saveFailed || db.meta.storage === 'none'
       ? ['alert', 'Este teléfono no deja guardar', 'Sin guardar', THEME.red, account]
       : !user
-        ? ['cloud', 'Guardado solo en este teléfono', 'En este teléfono', THEME.ink, account]
+        ? ['cloud', 'Guardado solo en este teléfono', 'En este teléfono', THEME.ink2, account]
         : st === 'auth'
           ? ['alert', 'Entrá de nuevo para sincronizar', 'Entrar', THEME.red, account]
           : st === 'offline'
@@ -53,24 +53,37 @@ export function SyncButton() {
                     account,
                   ]
                 : db.pending || !db.saved
-                  ? ['cloud', 'Guardando…', 'Guardando…', THEME.ink, retry]
-                  : ['cloud', 'Todo guardado', 'Todo guardado', THEME.ink, retry];
+                  ? ['cloud', 'Guardando…', 'Guardando…', THEME.ink2, retry]
+                  : ['cloud', 'Todo guardado', 'Todo guardado', THEME.ink2, retry];
+  // When all is well an icon is enough: words are for what needs attention
+  const quiet = icon === 'cloud' && !demo && (short === 'Todo guardado' || !user);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={long}
       onPress={run}
-      style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6, flexShrink: 1 }}
+      style={{
+        minHeight: 44,
+        minWidth: 44,
+        justifyContent: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 6,
+        flexShrink: 1,
+      }}
     >
       <Icon name={icon} size={20} color={color} />
-      <T size={14.5} w="600" color={color} numberOfLines={1} style={{ flexShrink: 1 }}>
-        {short}
-      </T>
+      {!quiet && (
+        <T size={14} w="600" color={color} numberOfLines={1} style={{ flexShrink: 1 }}>
+          {short}
+        </T>
+      )}
     </Pressable>
   );
 }
 export const Brand = () => (
-  <T size={23} w="800" style={{ fontStyle: 'italic' }}>
+  <T size={20} w="700" color={THEME.water}>
     Recreo
   </T>
 );
@@ -108,11 +121,10 @@ interface ScreenProps {
   children: ReactNode;
   back?: boolean;
   /** Stays at the bottom while the page scrolls. */ foot?: ReactNode;
-  sea?: boolean;
   scroller?: Ref<ScrollViewInstance>;
   style?: StyleProp<ViewStyle>;
 }
-export function Screen({ children, back = false, foot, sea = false, scroller, style }: ScreenProps) {
+export function Screen({ children, back = false, foot, scroller, style }: ScreenProps) {
   const insets = useSafeAreaInsets(),
     focused = useIsFocused(),
     [tall, setTall] = useState(0),
@@ -130,12 +142,9 @@ export function Screen({ children, back = false, foot, sea = false, scroller, st
         ref={scroller}
         style={{
           flex: 1,
-          backgroundColor: sea ? THEME.sea : '#fff',
-          borderTopLeftRadius: sea ? 0 : 16,
-          borderTopRightRadius: sea ? 0 : 16,
         }}
         contentContainerStyle={[
-          { padding: 16, paddingTop: sea ? 6 : 16, gap: 14, flexGrow: 1 },
+          { padding: 16, paddingTop: 6, gap: 16, flexGrow: 1 },
           !foot && { paddingBottom: back ? insets.bottom + 24 : 24 },
           style,
         ]}
@@ -147,38 +156,6 @@ export function Screen({ children, back = false, foot, sea = false, scroller, st
     </KeyboardAvoidingView>
   );
 }
-/** "Benítez 8", "Sofía tarde": says what it understood before doing it. */
-export function QuickSheet({ course }: { course: string | null }) {
-  const { db, now, act, close, toast } = useApp(),
-    [text, setText] = useState(''),
-    r = interpret(db, text, course, now);
-  const go = () => {
-    if (!r?.ok) return;
-    if (r.open) return act({ do: 'student', ...r.open });
-    r.run?.();
-    close();
-    toast(`${r.done}: ${r.text.replace(/^(Poner|Marcar|Anotar en) /, '')}.`, true);
-  };
-  return (
-    <>
-      <Title>Anotar</Title>
-      <Input
-        autoFocus
-        value={text}
-        onChangeText={setText}
-        onSubmitEditing={go}
-        submitBehavior="submit"
-        returnKeyType="done"
-        accessibilityLabel="Anotar rápido"
-        placeholder="Nombre y lo que pasó"
-      />
-      {r && (r.ok ? <Btn kind="pri" big text={r.text} onPress={go} /> : <T color={THEME.ink2}>{r.text}</T>)}
-      <Small>
-        Escribí el nombre y seguí: «8» pone nota, «tarde» o «faltó» va a la asistencia, cualquier otra cosa queda como observación.
-      </Small>
-    </>
-  );
-}
 const TABS: [name: string, text: string, icon: IconName][] = [
   ['index', 'Hoy', 'today'],
   ['cursos', 'Cursos', 'book'],
@@ -187,9 +164,10 @@ const TABS: [name: string, text: string, icon: IconName][] = [
 ];
 export function TabBar({ at, onGo }: { at: string; onGo(name: string): void }) {
   const insets = useSafeAreaInsets(),
-    { show } = useApp();
+    { act } = useApp();
   const tab = ([name, text, icon]: (typeof TABS)[number]) => {
-    const on = name === at;
+    const on = name === at,
+      color = on ? THEME.water : THEME.ink2;
     return (
       <Pressable
         key={name}
@@ -197,57 +175,36 @@ export function TabBar({ at, onGo }: { at: string; onGo(name: string): void }) {
         accessibilityState={{ selected: on }}
         accessibilityLabel={text}
         onPress={() => onGo(name)}
-        style={{
-          flex: 1,
-          minHeight: 54,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 8,
-          backgroundColor: on ? THEME.sea : '#fff',
-        }}
+        style={{ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3 }}
       >
-        <Icon name={icon} color={on ? THEME.ink : THEME.ink2} />
-        <T size={13} w="600" color={on ? THEME.ink : THEME.ink2} maxFontSizeMultiplier={1.2}>
+        <View style={[s.pill, on && { backgroundColor: THEME.waterSoft }]}>
+          <Icon name={icon} color={color} />
+        </View>
+        <T size={13} w={on ? '700' : '500'} color={color} maxFontSizeMultiplier={1.2} style={{ lineHeight: 16 }}>
           {text}
         </T>
       </Pressable>
     );
   };
   return (
-    <View
-      accessibilityRole="tablist"
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 2,
-        paddingHorizontal: 6,
-        paddingTop: 4,
-        paddingBottom: insets.bottom + 4,
-        backgroundColor: '#fff',
-        borderTopWidth: 1,
-        borderColor: THEME.line,
-      }}
-    >
+    <View accessibilityRole="tablist" style={[s.bar, { paddingBottom: insets.bottom + 6 }]}>
       {TABS.slice(0, 2).map(tab)}
       <View style={{ flex: 1, alignItems: 'center' }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Anotar rápido"
-          onPress={() => show(<QuickSheet course={null} />)}
-          style={({ pressed }) => ({
-            width: 54,
-            height: 50,
-            borderRadius: 16,
-            backgroundColor: THEME.ink,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.75 : 1,
-          })}
+          accessibilityLabel="Dictar o escribir una nota"
+          onPress={() => act({ do: 'voice' })}
+          style={({ pressed }) => [s.mic, pressed && { backgroundColor: '#104a3c' }]}
         >
-          <Icon name="plus" size={26} color="#fff" />
+          <Icon name="mic" size={26} color="#fff" />
         </Pressable>
       </View>
       {TABS.slice(2).map(tab)}
     </View>
   );
 }
+const s = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 8, backgroundColor: '#fff' },
+  pill: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  mic: { width: 58, height: 58, borderRadius: 29, backgroundColor: THEME.water, alignItems: 'center', justifyContent: 'center' },
+});
