@@ -1,8 +1,8 @@
-import type { IconName, VoiceItem, VoiceKind } from '@recreo/core';
+import type { IconName, Store, VoiceItem, VoiceKind } from '@recreo/core';
 import { assessments, casualName, courses, groupName, parseVoice, plural, saveVoice, students, THEME, voiceHints } from '@recreo/core';
 import * as Haptics from 'expo-haptics';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
 import { Btn, Chips, Icon, IconBtn, Input, Labeled, Link, Select, Small, T, Title } from '../ui/kit.tsx';
@@ -19,6 +19,13 @@ const ICON: Record<VoiceKind, IconName> = {
   reminder: 'calendar',
 };
 const MIC = 84;
+/** What was said and not saved, by the course the sheet was opened on: closing it by mistake loses nothing. */
+const unsaved = new WeakMap<Store, Map<string, { text: string; chosen: string | null }>>();
+const keptIn = (db: Store) => {
+  const m = unsaved.get(db) ?? new Map<string, { text: string; chosen: string | null }>();
+  unsaved.set(db, m);
+  return m;
+};
 /** Position and words, so that taking one away never hides a different one after an edit. */
 const same = (x: VoiceItem) => `${x.key}|${x.kind}|${x.said}`;
 
@@ -53,9 +60,12 @@ function Item({ item, onRemove, onPick }: { item: VoiceItem; onRemove(): void; o
 export function VoiceSheet({ course }: { course: string | null }) {
   const db = useDb(),
     { now, close, toast } = useApp();
+  const [from] = useState(() => parseVoice(db, '', course, now).course?.id ?? ''),
+    [before] = useState(() => keptIn(db).get(from)),
+    saved = useRef(false);
   const [tutorial, setTutorial] = useState(() => !tutorialSeen()),
-    [text, setText] = useState(''),
-    [chosen, setChosen] = useState(course),
+    [text, setText] = useState(before?.text ?? ''),
+    [chosen, setChosen] = useState(before ? before.chosen : course),
     [of, setOf] = useState<string | null>(null),
     [picks, setPicks] = useState<Record<string, string>>({}),
     [removed, setRemoved] = useState<string[]>([]);
@@ -71,6 +81,11 @@ export function VoiceSheet({ course }: { course: string | null }) {
     pending = items.length - ready.length;
   const all = courses(db),
     subjects = new Set(all.map(x => x.subject)).size > 1;
+
+  useEffect(() => {
+    if (shown && !saved.current) keptIn(db).set(from, { text: shown, chosen });
+    else keptIn(db).delete(from);
+  }, [db, from, shown, chosen]);
 
   // Listens by itself once the permission is there; asking for it is left to a touch
   useEffect(() => {
@@ -105,6 +120,8 @@ export function VoiceSheet({ course }: { course: string | null }) {
   }
 
   const save = () => {
+    saved.current = true;
+    keptIn(db).delete(from);
     speech.discard();
     const n = saveVoice(db, ready);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -180,6 +197,20 @@ export function VoiceSheet({ course }: { course: string | null }) {
         style={{ minHeight: 76, textAlignVertical: 'top' }}
       />
 
+      {!!shown && (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Link
+            text="Borrar y empezar de nuevo"
+            icon="close"
+            onPress={() => {
+              speech.discard();
+              setText('');
+              setPicks({});
+              setRemoved([]);
+            }}
+          />
+        </View>
+      )}
       <Small accessibilityLiveRegion="polite">
         {!shown
           ? ''

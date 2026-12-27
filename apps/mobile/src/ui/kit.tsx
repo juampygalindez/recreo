@@ -250,8 +250,20 @@ export function Chips({
   onPick(id: string): void;
   children?: ReactNode;
 }) {
+  const row = useRef<ScrollViewInstance>(null),
+    places = useRef<Record<string, number>>({}),
+    shown = useRef('');
+  /** The chosen one is never out of sight, also when it was chosen by voice. One that was touched is in view already. */
+  const reveal = (id: string) => {
+    const x = places.current[id];
+    if (x == null || shown.current === id) return;
+    shown.current = id;
+    row.current?.scrollTo({ x: Math.max(0, x - 16), animated: false });
+  };
+  useEffect(() => reveal(value), [value]);
   return (
     <ScrollView
+      ref={row}
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={label}
@@ -267,7 +279,14 @@ export function Chips({
             key={x.id}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            onPress={() => onPick(x.id)}
+            onPress={() => {
+              shown.current = x.id;
+              onPick(x.id);
+            }}
+            onLayout={e => {
+              places.current[x.id] = e.nativeEvent.layout.x;
+              if (on) reveal(x.id);
+            }}
             style={[s.chip, on && { backgroundColor: k ? k.fill : THEME.waterSoft }]}
           >
             {k && <View style={{ width: 9, height: 9, borderRadius: 9, backgroundColor: k.edge }} />}

@@ -479,7 +479,7 @@ function Works({ course: c, due, onAdd }: { course: C; due: Watch[]; onAdd(): vo
               <Small>
                 {who.length
                   ? `Falta la nota de ${who.slice(0, 3).join(', ')}${who.length > 3 ? ` y ${who.length - 3} más` : ''}`
-                  : L[0]!.title}
+                  : `${kindOf(a) === 'tp' ? 'TP' : 'Prueba'}, ${shortDate(a.date)}`}
               </Small>
             </View>
             <View>

@@ -177,7 +177,8 @@ export function TabBar({ at, onGo }: { at: string; onGo(name: string): void }) {
         onPress={() => onGo(name)}
         style={{ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3 }}
       >
-        <View style={[s.pill, on && { backgroundColor: THEME.waterSoft }]}>
+        {/* Android keeps square corners on a background that arrives later, so the pill is made again */}
+        <View key={String(on)} style={[s.pill, on && { backgroundColor: THEME.waterSoft }]}>
           <Icon name={icon} color={color} />
         </View>
         <T size={13} w={on ? '700' : '500'} color={color} maxFontSizeMultiplier={1.2} style={{ lineHeight: 16 }}>
