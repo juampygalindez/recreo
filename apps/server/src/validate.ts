@@ -38,6 +38,7 @@ const SHAPES: { [T in Table]: z.ZodType } = {
     color: z.enum(COLORS),
     n: int,
     slots: z.array(z.object({ day: z.number().int().min(0).max(7), from: hour, to: hour, room: text(40) })).max(30),
+    roll: z.boolean().optional(),
   }),
   student: z.object({
     group: id,
@@ -48,7 +49,14 @@ const SHAPES: { [T in Table]: z.ZodType } = {
     history: z.array(z.object({ t: text(60), n: grade })).max(40),
     left: text(20).optional(),
   }),
-  assessment: z.object({ course: id, term: z.number().int().min(0).max(6), name: text(120), date: z.union([day, z.literal('')]), n: int }),
+  assessment: z.object({
+    course: id,
+    term: z.number().int().min(0).max(6),
+    name: text(120),
+    date: z.union([day, z.literal('')]),
+    kind: z.enum(['eval', 'tp']).optional(),
+    n: int,
+  }),
   mark: z.object({ course: id, of: id, student: id, v: text(20) }),
   closure: z.object({ course: id, term: z.number().int().min(0).max(6), on: text(20) }),
   attendance: z.object({ course: id, date: day, turn, student: id, v: z.enum(['A', 'T']) }),

@@ -1,0 +1,281 @@
+import { describe, expect, test } from 'vitest';
+import * as r from './index.ts';
+
+// A Thursday, after class
+const now = { today: '2026-11-19', time: '18:00' };
+
+function setup() {
+  const db = new r.Store();
+  const school = r.addSchool(db, 'EES 1', now)!;
+  r.addCourses(db, school, '3A Lengua, 2B Historia');
+  const [a, b] = r.courses(db) as [r.C, r.C];
+  r.addStudents(db, a.group, [
+    { last: 'Benítez', first: 'Sofía' },
+    { last: 'Gómez', first: 'Bruno' },
+    { last: 'Vázquez', first: 'Ximena' },
+    { last: 'Paz', first: 'Ciro' },
+    { last: 'Fernández', first: 'Juan Pablo' },
+    { last: 'De la Fuente', first: 'Agustín' },
+    { last: 'Ríos', first: 'Uma' },
+    { last: 'Sosa', first: 'Sol' },
+    { last: 'Herrera', first: 'Yamila' },
+  ]);
+  r.addStudents(db, b.group, [{ last: 'Luna', first: 'Tomás' }]);
+  const ev = r.saveAssessment(db, null, { course: a.id, term: 1, name: 'Prueba 2', date: '2026-11-10', kind: 'eval' })!;
+  const tp = r.saveAssessment(db, null, { course: a.id, term: 1, name: 'TP Fábulas', date: '2026-11-12', kind: 'tp' })!;
+  r.setRoll(db, a.id, true);
+  db.forgetUndo();
+  return { db, a, b, ev, tp };
+}
+type World = ReturnType<typeof setup>;
+const parse = (w: World, text: string, of?: string) => r.parseVoice(w.db, text, w.a.id, now, of);
+/** One line per item: kind, who or what, and the detail that matters. */
+const lines = (d: r.VoiceDraft) =>
+  d.items.map(x => `${x.kind} ${x.title}${['mark', 'absent', 'late'].includes(x.kind) ? '' : ` | ${x.detail}`}${x.problem ? ' !' : ''}`);
+
+const B = 'Benítez, Sofía',
+  G = 'Gómez, Bruno',
+  X = 'Vázquez, Ximena',
+  P = 'Paz, Ciro';
+
+const table: [string, string[], string?][] = [
+  ['benítez ocho', [`mark ${B}: 8`]],
+  ['sofía siete y medio', [`mark ${B}: 7,5`]],
+  ['bruno 7 y medio', [`mark ${G}: 7,5`]],
+  ['bruno siete coma cinco', [`mark ${G}: 7,5`]],
+  ['bruno siete con cincuenta', [`mark ${G}: 7,5`]],
+  ['bruno 8,50', [`mark ${G}: 8,5`]],
+  ['bruno diez', [`mark ${G}: 10`]],
+  ['bruno un ocho', [`mark ${G}: 8`]],
+  ['ximena se sacó un nueve', [`mark ${X}: 9`]],
+  ['jimena vasquez tiene seis', [`mark ${X}: 6`]],
+  ['venites ocho', [`mark ${B}: 8`]],
+  ['benites ocho bruno nueve', [`mark ${B}: 8`, `mark ${G}: 9`]],
+  ['gomez bruno seis', [`mark ${G}: 6`]],
+  ['agustín de la fuente siete', ['mark De la Fuente, Agustín: 7']],
+  ['llamila herrera ocho', ['mark Herrera, Yamila: 8']],
+  ['juan pablo nueve', ['mark Fernández, Juan Pablo: 9']],
+  ['paz ocho sol siete', [`mark ${P}: 8`, 'mark Sosa, Sol: 7']],
+  ['bruno ausente', [`absent ${G}: ausente`]],
+  ['bruno no vino', [`absent ${G}: ausente`]],
+  ['hoy faltó bruno', [`absent ${G}: ausente`]],
+  ['faltaron bruno y sofía', [`absent ${G}: ausente`, `absent ${B}: ausente`]],
+  ['bruno y sofía llegaron tarde', [`late ${G}: tarde`, `late ${B}: tarde`]],
+  ['sofía llegó tarde', [`late ${B}: tarde`]],
+  ['bruno no trajo la carpeta', [`note ${G} | No trajo la carpeta`]],
+  ['bruno no trajo la carpeta sofía participó mucho', [`note ${G} | No trajo la carpeta`, `note ${B} | Participó mucho`]],
+  ['bruno molestó a sofía', [`note ${G} | Molestó a sofía`]],
+  ['bruno faltó entregar el tp', [`note ${G} | Faltó entregar el tp`]],
+  ['ponele un siete a bruno', [`mark ${G}: 7`]],
+  ['un ocho para sofía', [`mark ${B}: 8`]],
+  ['anotale a sofía que participó muy bien', [`note ${B} | Participó muy bien`]],
+  ['tema fracciones bruno no trajo la carpeta', ['topic Tema de hoy | Fracciones', `note ${G} | No trajo la carpeta`]],
+  ['ayer vimos porcentajes', ['topic Tema de ayer | Porcentajes']],
+  ['bueno bruno ocho', [`mark ${G}: 8`]],
+  ['en tercero a bruno 8', [`mark ${G}: 8`]],
+  ['bruno no entendió el tema', [`note ${G} | No entendió el tema`]],
+  ['bruno aprobó', [`note ${G} | Aprobó`]],
+  ['bruno tiene 3 materias', [`note ${G} | Tiene 3 materias`]],
+  ['tema ecuaciones de segundo grado', ['topic Tema de hoy | Ecuaciones de segundo grado']],
+  ['el tema de hoy fue la revolución de mayo', ['topic Tema de hoy | La revolución de mayo']],
+  ['hoy vimos fracciones bruno ocho', ['topic Tema de hoy | Fracciones', `mark ${G}: 8`]],
+  ['dimos la célula y sus partes', ['topic Tema de hoy | La célula y sus partes']],
+  ['prueba de fracciones el jueves', ['assessment Prueba de fracciones | Evaluación nueva, 26 nov']],
+  [
+    'evaluación de la célula para el 12 de marzo',
+    ['assessment Evaluación de la célula | Evaluación nueva, 12 mar, fuera del 2° cuatrimestre'],
+  ],
+  ['tp 3 para el lunes', ['assessment TP 3 | Trabajo práctico nuevo, 23 nov']],
+  ['trabajo práctico de mitos la semana que viene', ['assessment TP de mitos | Trabajo práctico nuevo, 26 nov']],
+  ['mañana hay prueba de verbos', ['assessment Prueba de verbos | Evaluación nueva, 20 nov']],
+  ['prueba de verbos', ['assessment Prueba de verbos | Evaluación nueva, sin fecha']],
+  ['recordame llevar las fotocopias pasado mañana', ['reminder Llevar las fotocopias | Aviso para el 21 nov']],
+  ['acordate de hablar con la mamá de bruno el 25', ['reminder Hablar con la mamá de bruno | Aviso para el 25 nov']],
+  ['avisame que tengo reunión', ['reminder Tengo reunión | Aviso para mañana']],
+];
+
+test.each(table)('%s', (text, expected, rest = '') => {
+  const d = parse(setup(), text);
+  expect(lines(d)).toEqual(expected);
+  expect(d.rest).toBe(rest);
+});
+
+test('the corridor note: everything lands in one breath and saves as one change', () => {
+  const w = setup();
+  const d = parse(w, 'benítez ocho sofía siete y medio bruno no trajo la carpeta tema ecuaciones de segundo grado');
+  expect(lines(d)).toEqual([
+    `mark ${B}: 8`,
+    `mark ${B}: 7,5`,
+    `note ${G} | No trajo la carpeta`,
+    'topic Tema de hoy | Ecuaciones de segundo grado',
+  ]);
+  expect(d.items[1]!.detail).toBe('Prueba 2, en lugar de 8');
+  expect(r.saveVoice(w.db, d.items)).toBe(4);
+  const sofia = d.items[0]!.student!;
+  expect(r.rawMark(w.db, w.ev, sofia.id)).toBe('7,5');
+  expect(r.topicOf(w.db, w.a.id, now.today)).toBe('Ecuaciones de segundo grado');
+  expect(w.db.all('note')).toHaveLength(1);
+  expect(w.db.undo()).toBe(true);
+  expect([w.db.all('mark'), w.db.all('note'), w.db.all('topic')]).toEqual([[], [], []]);
+  expect(w.db.canUndo).toBe(false);
+});
+
+test('thirty marks in one breath', () => {
+  const db = new r.Store();
+  const school = r.addSchool(db, 'EES 1', now)!;
+  r.addCourses(db, school, '3A Lengua');
+  const c = r.courses(db)[0]!;
+  const names =
+    'Ana Bruno Carla Dario Elena Fabian Gina Hugo Irene Julian Karen Lucas Marta Nicolas Olga Pedro Quimey Rocio Simon Tamara Ulises Valeria Walter Ximena Yamila Zoe Abril Benjamin Candela Delfina'.split(
+      ' ',
+    );
+  r.addStudents(
+    db,
+    c.group,
+    names.map(first => ({ last: `${first}ez`, first })),
+  );
+  r.saveAssessment(db, null, { course: c.id, term: 1, name: 'Prueba 1', date: now.today });
+  db.forgetUndo();
+  const d = r.parseVoice(db, names.map((n, i) => `${n.toLowerCase()} ${['seis', 'siete', 'ocho'][i % 3]}`).join(' '), c.id, now);
+  expect(d.items.filter(x => x.write)).toHaveLength(30);
+  expect(d.rest).toBe('');
+  expect(r.saveVoice(db, d.items)).toBe(30);
+  expect(db.all('mark')).toHaveLength(30);
+  db.undo();
+  expect(db.all('mark')).toHaveLength(0);
+});
+
+test('two that fit are offered, and the choice writes', () => {
+  const w = setup();
+  r.addStudents(w.db, w.a.group, [{ last: 'Luna', first: 'Sofía' }]);
+  const d = parse(w, 'sofía nueve');
+  expect(d.items[0]!.problem).toContain('¿Quién es?');
+  expect(d.items[0]!.write).toBeUndefined();
+  expect(d.items[0]!.options!.map(r.fullName)).toEqual([B, 'Luna, Sofía']);
+  const luna = d.items[0]!.options![1]!;
+  const picked = r.parseVoice(w.db, 'sofía nueve', w.a.id, now, null, { [d.items[0]!.key]: luna.id });
+  expect(lines(picked)).toEqual(['mark Luna, Sofía: 9']);
+  r.saveVoice(w.db, picked.items);
+  expect(r.rawMark(w.db, w.ev, luna.id)).toBe('9');
+  // The full name is not ambiguous
+  expect(lines(parse(w, 'sofía benítez nueve'))).toEqual([`mark ${B}: 9`]);
+});
+
+test('out of scale, closed term and no assessment keep the item without a write', () => {
+  const w = setup();
+  const out = parse(w, 'bruno 75').items[0]!;
+  expect(out.problem).toBe('75 está fuera de la escala 1 a 10. ¿Era 7,5?');
+  expect(out.write).toBeUndefined();
+  r.confirmTerm(w.db, w.a.id, 1, now);
+  expect(parse(w, 'bruno 8').items[0]!.problem).toContain('confirmadas');
+  const none = r.parseVoice(w.db, 'en segundo b tomás ocho', w.a.id, now);
+  expect(none.course!.id).toBe(w.b.id);
+  expect(none.of).toBeNull();
+  expect(none.items[0]!.problem).toContain('Primero agregá una evaluación');
+});
+
+test('which assessment gets the marks', () => {
+  const w = setup();
+  // The first of the term with that mark empty
+  expect(parse(w, 'bruno 8').of!.id).toBe(w.ev);
+  const bruno = parse(w, 'bruno 8').items[0]!.student!;
+  r.setMark(w.db, w.a.id, w.ev, bruno.id, '6');
+  expect(parse(w, 'bruno 8').items[0]!.detail).toBe('TP Fábulas');
+  expect(parse(w, 'bruno 8', w.ev).items[0]!.detail).toBe('Prueba 2, en lugar de 6');
+  for (const text of ['en la prueba 2 bruno 8', 'bruno 8 en la prueba dos', 'prueba 2 bruno 8', 'en la prueba bruno 8']) {
+    const d = parse(w, text);
+    expect([text, d.of!.id, d.items.length, d.rest]).toEqual([text, w.ev, 1, '']);
+  }
+  for (const text of ['notas del tp fábulas bruno 8', 'en el trabajo práctico de fábulas bruno 8'])
+    expect(parse(w, text).of!.id).toBe(w.tp);
+});
+
+test('a second topic is added to the first', () => {
+  const w = setup();
+  r.setTopic(w.db, w.a.id, now.today, 'Repaso.');
+  const d = parse(w, 'tema fracciones hoy vimos decimales');
+  expect(d.items[0]!.detail).toBe('Fracciones. Se agrega a lo que ya estaba anotado');
+  r.saveVoice(w.db, d.items);
+  expect(r.topicOf(w.db, w.a.id, now.today)).toBe('Repaso. Fracciones. Decimales');
+});
+
+test('rows are the same the screens write', () => {
+  const w = setup();
+  const d = parse(w, 'bruno ausente sofía llegó tarde tp 3 para el lunes recordame corregir');
+  r.saveVoice(w.db, d.items);
+  const id = d.items[0]!.student!.id;
+  expect(r.attendance(w.db, w.a.id, now.today, id, r.turnAt(w.db, w.a.id, now))).toBe('A');
+  expect(w.db.all('roll')).toEqual([]);
+  expect(w.db.all('assessment').find(a => a.name === 'TP 3')).toMatchObject({ kind: 'tp', term: 1, date: '2026-11-23', n: 3 });
+  expect(w.db.all('reminder')[0]).toMatchObject({ title: 'Corregir', date: '2026-11-20' });
+});
+
+describe('nothing to work with', () => {
+  test('empty class', () => {
+    const db = new r.Store();
+    const school = r.addSchool(db, 'EES 1', now)!;
+    r.addCourses(db, school, '3A Lengua');
+    const d = r.parseVoice(db, 'bruno ocho', null, now);
+    expect([d.items, d.rest]).toEqual([[], 'bruno ocho']);
+  });
+  test('no courses', () => {
+    const db = new r.Store();
+    const d = r.parseVoice(db, 'tema fracciones recordame comprar tizas', null, now);
+    expect(d.course).toBeNull();
+    expect(d.items.map(x => [x.kind, !!x.write])).toEqual([
+      ['topic', false],
+      ['reminder', true],
+    ]);
+    expect(r.parseVoice(db, 'bruno ocho', null, now).rest).toBe('bruno ocho');
+    expect(r.parseVoice(db, '', null, now)).toMatchObject({ items: [], rest: '' });
+  });
+  test('text with nothing usable comes back whole', () => {
+    const w = setup();
+    expect(parse(w, 'qué calor hace en el aula').rest).toBe('qué calor hace en el aula');
+    // A name with nothing said about it is not swallowed
+    expect(parse(w, 'bruno').rest).toBe('bruno');
+    expect(parse(w, 'pereyra ocho bruno 9').rest).toBe('pereyra ocho');
+  });
+});
+
+test('no spoken word disappears', () => {
+  const w = setup();
+  const text = 'bueno zarlanga benítez ocho xilofón faltaron bruno y ximena tema verbos recordame murciélagos el viernes';
+  const d = parse(w, text);
+  const seen = r.norm([d.rest, ...d.items.flatMap(x => [x.said, x.title, x.detail])].join(' '));
+  for (const word of r
+    .norm(text)
+    .split(' ')
+    .filter(x => !['bueno', 'y', 'el', 'viernes'].includes(x)))
+    expect(seen).toContain(word);
+  expect(d.rest).toBe('bueno zarlanga · xilofón');
+});
+
+test('hints for the recognizer', () => {
+  const w = setup();
+  const h = r.voiceHints(w.db, w.a);
+  expect(h).toEqual(expect.arrayContaining(['tema', 'ausente', 'TP', 'Benítez', 'Sofía']));
+  expect(h.length).toBeLessThanOrEqual(100);
+});
+
+test('without a roll, who was missing stays as a note', () => {
+  const w = setup();
+  r.setRoll(w.db, w.a.id, false);
+  const d = parse(w, 'faltó bruno, sofía llegó tarde');
+  expect(lines(d)).toEqual([`note ${G} | Faltó a clase`, `note ${B} | Llegó tarde`]);
+  r.saveVoice(w.db, d.items);
+  expect(w.db.all('attendance')).toHaveLength(0);
+  expect(w.db.all('note').map(n => n.text)).toEqual(['Faltó a clase', 'Llegó tarde']);
+});
+
+test('a note keeps the name of the assessment it talks about', () => {
+  const w = setup();
+  expect(lines(parse(w, 'a sofía le falta entregar el trabajo de fábulas'))).toEqual([
+    `note ${B} | Le falta entregar el trabajo de fábulas`,
+  ]);
+  expect(lines(parse(w, 'bruno no trajo la carpeta en la prueba 2 sofía ocho'))).toEqual([
+    `note ${G} | No trajo la carpeta`,
+    `mark ${B}: 8`,
+  ]);
+  expect(lines(parse(w, 'explicamos fracciones'))).toEqual(['topic Tema de hoy | Fracciones']);
+});

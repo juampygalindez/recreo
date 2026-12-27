@@ -22,5 +22,13 @@ export const ICONS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.500 6.500 0 0 0 13 0M12 18v3"/>',
+  stop: '<rect x="6.500" y="6.500" width="11" height="11" rx="2"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
+  clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
+  flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
+  down: '<path d="m5 9 7 7 7-7"/>',
+  more: '<path d="M5.500 12h.01M12 12h.01M18.500 12h.01"/>',
+  help: '<circle cx="12" cy="12" r="8.500"/><path d="M9.700 9.500a2.400 2.400 0 1 1 3.300 2.300c-.7.300-1 .8-1 1.500M12 16.300v.01"/>',
 } as const;
 export type IconName = keyof typeof ICONS;

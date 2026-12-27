@@ -29,6 +29,8 @@ export interface Course {
   subject: string;
   color: Color;
   slots: Slot[];
+  /** Whether attendance is taken here. Without an answer, a course that already has rolls takes it. */
+  roll?: boolean;
   n: number;
 }
 export interface Student {
@@ -45,8 +47,11 @@ export interface Assessment {
   term: number;
   name: string;
   date: string;
+  /** Without it, the name tells: see `kindOf`. */
+  kind?: AssessmentKind;
   n: number;
 }
+export type AssessmentKind = 'eval' | 'tp';
 /** `of` is an assessment id, or `closeKey()` for the final mark of a term. */
 export interface Mark {
   course: string;
@@ -124,33 +129,38 @@ export const COLORS = ['rosa', 'amarillo', 'verde', 'naranja', 'lila', 'coral', 
 export type Color = (typeof COLORS)[number];
 /** Fill and border of each course colour. One source for web, native and the drawings. */
 export const PALETTE: Record<Color, { fill: string; edge: string }> = {
-  rosa: { fill: '#fac3d2', edge: '#df6687' },
-  amarillo: { fill: '#ffe68a', edge: '#dba61c' },
-  verde: { fill: '#c5e6a3', edge: '#6fa83c' },
-  naranja: { fill: '#ffcb99', edge: '#e58936' },
-  lila: { fill: '#d9c9f2', edge: '#9470ca' },
-  coral: { fill: '#ffb8a8', edge: '#dd5f45' },
-  menta: { fill: '#b3e8d6', edge: '#3a9f80' },
-  arena: { fill: '#e9dcc0', edge: '#a98c55' },
+  rosa: { fill: '#f6dde4', edge: '#b0506e' },
+  amarillo: { fill: '#f7eac0', edge: '#8f6b12' },
+  verde: { fill: '#dcebcd', edge: '#557c34' },
+  naranja: { fill: '#f8e0c8', edge: '#a8622a' },
+  lila: { fill: '#e5dff3', edge: '#6f5aa8' },
+  coral: { fill: '#f8dad2', edge: '#b04e38' },
+  menta: { fill: '#d0ebe3', edge: '#2b7a66' },
+  arena: { fill: '#e8e4da', edge: '#756a50' },
 };
 export const THEME = {
-  sea: '#a6dbea',
-  sea2: '#8fcfe2',
-  water: '#0d5270',
-  grid: '#79bfd6',
+  /** The ground of every screen. */
+  sea: '#f1f5f4',
+  sea2: '#e3ebe9',
+  /** Blackboard green: actions, the current selection and nothing else. */
+  water: '#17614f',
+  waterSoft: '#dcece6',
+  grid: '#d3dedb',
   land: '#ffffff',
-  paper: '#f1f9fc',
-  ink: '#15233b',
-  ink2: '#475571',
-  line: '#cfdde6',
-  red: '#c02536',
-  redSoft: '#ffe3e1',
-  green: '#2c6e2f',
-  warn: '#ffe68a',
-  n1: '#ef8468',
-  n2: '#fbc896',
-  n3: '#d3e8a6',
-  n4: '#8cc46c',
+  paper: '#f1f5f4',
+  ink: '#1b2b2f',
+  ink2: '#51646a',
+  line: '#dde6e3',
+  red: '#b3372f',
+  redSoft: '#fbe6e2',
+  green: '#1f6b45',
+  warn: '#fbedc6',
+  /** Text and icons over `warn`. */
+  amber: '#7a5408',
+  n1: '#e8917f',
+  n2: '#f3cf9a',
+  n3: '#cfe3b4',
+  n4: '#93c39a',
 } as const;
 
 export const closeKey = (course: string, term: number) => `${course}.${term}.F`;

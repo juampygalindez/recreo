@@ -125,8 +125,8 @@ test('each class of the same day has its own roll', () => {
   r.saveRoll(db, a.id, day, 0);
   expect([0, 1].map(t => r.rollTaken(db, a.id, day, t))).toEqual([true, false]);
   expect([0, 1].map(t => r.rollCount(db, a, day, t).absent)).toEqual([1, 0]);
-  const missing = () => r.tasks(db, at('20:00')).filter(x => x.id.startsWith('roll'));
-  expect(missing().map(x => x.action)).toEqual([{ do: 'course', course: a.id, tab: 'lista', turn: 1 }]);
+  // A class without a roll is not a debt
+  expect(r.tasks(db, at('20:00')).filter(x => x.id.startsWith('roll'))).toEqual([]);
 
   // Written in the afternoon, it belongs to the afternoon class
   const quick = r.interpret(db, 'sosa ausente', a.id, at('14:10'));
@@ -181,9 +181,8 @@ test('the demo tells its story on any day of the year', () => {
     const db = r.demoStore({ today, time: '08:05' }),
       n = { today, time: '08:05' };
     expect(r.focus(db, n)).toMatchObject({ when: 'now', course: { id: '3b' } });
-    const T = r.tasks(db, n);
-    expect(T.some(t => /tres clases seguidas/.test(t.title))).toBe(true);
-    expect(T.find(t => t.course?.id === '3b')?.title).toMatch(/6 datos por completar/);
+    expect(r.watchList(db, n).some(w => /tres clases seguidas/.test(w.title))).toBe(true);
+    expect(r.tasks(db, n).find(t => t.course?.id === '3b')?.title).toBe('Cierra en 8 días: 3° año B');
     expect(r.issues(db, db.get('course', '3b')!, 1, n)[0]).toMatchObject({ kind: 'scale', button: 'Poner 7,5' });
   }
 });

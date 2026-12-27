@@ -1,8 +1,8 @@
-import type { Assessment, Course, School, Slot, Student, Table, With } from './model.ts';
+import type { Assessment, AssessmentKind, Course, School, Slot, Student, Table, With } from './model.ts';
 import { attendanceId, closeKey, dayId, markId, rollId } from './model.ts';
 import { daysBetween, minutes, relative, shortDate, weekday } from './dates.ts';
 import type { Store } from './store.ts';
-import { fmt, fmt1, mean, parseMark, plural } from './text.ts';
+import { fmt, fmt1, mean, norm, parseMark, plural } from './text.ts';
 
 /** The moment the screen is about. */
 export interface Now {
@@ -51,6 +51,8 @@ export const assessments = (db: Store, course: string, term?: number) =>
       .filter(a => term == null || a.term === term)
       .sort((a, b) => a.term - b.term || (a.date || '9').localeCompare(b.date || '9') || byN(a, b)),
   );
+const TP = /^(t\.? ?p\.?(?![a-z])|trabajo|entrega|carpeta)/;
+export const kindOf = (a: Pick<Assessment, 'name' | 'kind'>): AssessmentKind => a.kind ?? (TP.test(norm(a.name)) ? 'tp' : 'eval');
 export const currentTerm = (db: Store, c: C, now: Now) =>
   Math.max(
     0,
@@ -106,6 +108,24 @@ export function legend(db: Store, c: C, of: string | 'avg', now: Now) {
   return rows.filter(([k]) => n[k]).map(([k, text]) => ({ level: k, text, count: n[k] }));
 }
 
+/** Somebody already has a grade. An "Aus." alone does not mean it was corrected. */
+export const corrected = (db: Store, c: C, a: A) =>
+  db.memo('corrected/' + a.id, () =>
+    students(db, c).some(s => {
+      const k = readMark(db, c, a.id, s.id).kind;
+      return k === 'mark' || k === 'error';
+    }),
+  );
+/** Already taken: by its date, or without one, because it is being corrected. */
+export const due = (db: Store, c: C, a: A, today: string) => (a.date ? a.date <= today : corrected(db, c, a));
+/** Empty cells of assessments already taken. */
+export const unloaded = (db: Store, c: C, term: number, today: string) =>
+  assessments(db, c.id, term)
+    .filter(a => due(db, c, a, today))
+    .reduce((n, a) => n + students(db, c).filter(s => readMark(db, c, a.id, s.id).kind === 'empty').length, 0);
+
+/** Without an answer, a course that already has rolls takes attendance. */
+export const usesRoll = (db: Store, c: C) => c.roll ?? db.by('roll', 'course', c.id).length > 0;
 export const attendance = (db: Store, course: string, date: string, student: string, turn = 0) =>
   db.get('attendance', attendanceId(course, date, student, turn))?.v;
 /** In days: missing two classes of the same day is one absence. */
@@ -147,6 +167,7 @@ export type Action =
   | { do: 'student'; student: string; course: string }
   | { do: 'reminderDone'; id: string }
   | { do: 'editCourse'; course: string }
+  | { do: 'voice'; course?: string }
   | { do: 'exitDemo' };
 export type Tab = 'notas' | 'lista' | 'gente' | 'resumen';
 export interface Issue {
@@ -329,7 +350,6 @@ export interface Task {
 }
 export function tasks(db: Store, now: Now): Task[] {
   const L: Task[] = [],
-    t = minutes(now.time),
     all = courses(db);
   if (db.ephemeral)
     L.push({
@@ -340,17 +360,6 @@ export function tasks(db: Store, now: Now): Task[] {
       button: 'Salir',
       action: { do: 'exitDemo' },
     });
-  for (const k of classesOn(db, now.today))
-    if (minutes(k.to) < t && !rollTaken(db, k.course.id, now.today, k.turn) && students(db, k.course).length)
-      L.push({
-        id: 'roll' + k.course.id + k.from,
-        rank: -5,
-        course: k.course,
-        title: `Falta la lista de ${groupName(k.course)}`,
-        detail: `La clase terminó a las ${k.to}`,
-        button: 'Tomarla',
-        action: { do: 'course', course: k.course.id, tab: 'lista', turn: k.turn },
-      });
   if (all.length && !all.some(c => c.slots.length))
     L.push({
       id: 'slots',
@@ -392,28 +401,26 @@ export function tasks(db: Store, now: Now): Task[] {
       });
       continue;
     }
-    const n = pendingWork(db, c, now);
-    L.push(
-      n
-        ? {
-            id: 'w' + c.id,
-            rank: d,
-            course: c,
-            title: `${courseName(c)}: ${plural(n, 'dato por completar', 'datos por completar')}`,
-            detail: when,
-            button: 'Completar',
-            action: { do: 'course', course: c.id, tab: 'notas' },
-          }
-        : {
-            id: 'ok' + c.id,
-            rank: d + 0.4,
-            course: c,
-            title: `${courseName(c)} está al día`,
-            detail: when,
-            button: 'Revisar',
-            action: { do: 'course', course: c.id, tab: 'notas' },
-          },
-    );
+    if (d > 14) continue;
+    const found = issues(db, c, term, now),
+      empty = unloaded(db, c, term, now.today),
+      wrong = found.filter(i => i.kind === 'scale' || i.kind === 'date' || i.kind === 'term').length,
+      finals = found.find(i => i.kind === 'close' && i.blocks)?.count,
+      left = [
+        empty && plural(empty, 'nota sin cargar', 'notas sin cargar'),
+        wrong && plural(wrong, 'dato por revisar', 'datos por revisar'),
+        finals && plural(finals, 'nota de cierre por poner', 'notas de cierre por poner'),
+      ].filter(Boolean);
+    if (left.length)
+      L.push({
+        id: 'w' + c.id,
+        rank: d,
+        course: c,
+        title: `${d < 0 ? 'Cerró' : 'Cierra'} ${relative(to, now.today)}: ${groupName(c)}`,
+        detail: `${c.subject}: ${left.join(', ')}`,
+        button: 'Completar',
+        action: { do: 'course', course: c.id, tab: 'notas' },
+      });
   }
   for (const r of db.all('reminder')) {
     const d = daysBetween(now.today, r.date);
@@ -428,21 +435,11 @@ export function tasks(db: Store, now: Now): Task[] {
         action: { do: 'reminderDone', id: r.id },
       });
   }
-  for (const c of all)
-    for (const s of streaks(db, c, now))
-      L.push({
-        id: 'r' + c.id + s.id,
-        rank: 1,
-        course: c,
-        title: `${casualName(s)} faltó tres clases seguidas`,
-        detail: `${groupName(c)}, conviene avisar a preceptoría`,
-        button: 'Ver',
-        action: { do: 'student', student: s.id, course: c.id },
-      });
   return L.sort((a, b) => a.rank - b.rank);
 }
 /** Absent in each of the last three rolls, the latest one within ten days. */
 export function streaks(db: Store, c: C, now: Now): S[] {
+  if (!usesRoll(db, c)) return [];
   const L = db
     .by('roll', 'course', c.id)
     .sort((a, b) => a.date.localeCompare(b.date) || (a.turn ?? 0) - (b.turn ?? 0))
@@ -498,19 +495,6 @@ export const calendar = (db: Store): CalendarItem[] =>
       })),
     ].sort((a, b) => a.date.localeCompare(b.date)),
   );
-/** Phone notifications to have scheduled: one morning notice per reminder and per term close. */
-export const notices = (db: Store, now: Now) =>
-  calendar(db)
-    .filter(i => i.kind !== 'assessment' && !i.done)
-    .map(i => ({
-      id: i.id,
-      on: new Date(Date.parse(i.date) - (i.remind ?? 0) * 864e5).toISOString().slice(0, 10),
-      title: i.title,
-      body: [i.school && db.get('school', i.school)?.name, shortDate(i.date)].filter(Boolean).join(', '),
-    }))
-    .filter(n => n.on >= now.today)
-    .sort((a, b) => a.on.localeCompare(b.on));
-
 // ---- statistics ----
 export function stats(db: Store, c: C, term: number) {
   return db.memo(`stats/${c.id}/${term}`, () => {

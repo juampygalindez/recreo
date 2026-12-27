@@ -15,6 +15,8 @@ const FIRST =
   'Abril,Agustín,Ámbar,Ana,Bautista,Benjamín,Bianca,Bruno,Camila,Catalina,Ciro,Delfina,Dante,Elena,Emma,Facundo,Felipe,Francesca,Gael,Guadalupe,Ignacio,Isabella,Jazmín,Joaquín,Juana,Julieta,Lautaro,León,Lola,Lucía,Malena,Mateo,Mía,Milagros,Morena,Nahuel,Olivia,Pedro,Pilar,Renata,Rocío,Santino,Sofía,Thiago,Tobías,Uma,Valentín,Zoe'.split(
     ',',
   );
+/** Second term marks set by hand: one student going down while passing, one clearly at risk. */
+const STORY: Record<string, number[]> = { '3b-7': [9, 9, 6, 5], '3b-17': [5, 4, 4, 3] };
 const shuffle = <T>(a: T[], k: number) =>
   a
     .map((v, i) => [hash(i + 1, k, 3), v] as const)
@@ -36,7 +38,10 @@ const COURSES: {
   group?: string;
   slots: [number, string, string, string][];
   evs: [Ev, Ev];
-  topics: string;
+  /** Whether attendance is taken; unset leaves it to the rolls. */
+  roll?: boolean;
+  /** Last classes, by date. */
+  topics: [string, string][];
 }[] = [
   {
     id: '3b',
@@ -49,7 +54,13 @@ const COURSES: {
       [1, '09:10', '10:30', ''],
       [4, '07:40', '09:00', 'Aula 12'],
     ],
-    topics: 'Crónica periodística: estructura',
+    topics: [
+      ['2026-11-02', 'Texto argumentativo: tesis y argumentos'],
+      ['2026-11-05', 'Conectores y contraargumentos'],
+      ['2026-11-09', 'La noticia y la crónica: diferencias'],
+      ['2026-11-12', 'Crónica periodística: estructura'],
+      ['2026-11-16', 'La voz del cronista: primera persona y testimonios'],
+    ],
     evs: [
       [
         ['Cuento fantástico', '2026-04-16'],
@@ -71,11 +82,17 @@ const COURSES: {
     subject: 'Literatura',
     n: 24,
     color: 'amarillo',
+    roll: false,
     slots: [
       [2, '09:10', '10:30', ''],
       [4, '09:10', '10:30', 'Aula 4'],
     ],
-    topics: 'Realismo mágico: contexto',
+    topics: [
+      ['2026-11-03', 'El Boom latinoamericano: autores y época'],
+      ['2026-11-05', 'Exposiciones orales'],
+      ['2026-11-10', 'Lectura de «Casa tomada»'],
+      ['2026-11-12', 'Realismo mágico: contexto'],
+    ],
     evs: [
       [
         ['Gauchesca', '2026-04-23'],
@@ -95,11 +112,18 @@ const COURSES: {
     subject: 'Prácticas del Lenguaje',
     n: 26,
     color: 'verde',
+    roll: true,
     slots: [
       [2, '11:00', '12:20', ''],
       [4, '11:00', '12:20', 'Aula 7'],
     ],
-    topics: 'El cuento policial: indicios',
+    topics: [
+      ['2026-11-03', 'Sujeto y predicado: repaso'],
+      ['2026-11-05', 'Policial de enigma y policial negro'],
+      ['2026-11-10', 'El cuento policial: indicios'],
+      ['2026-11-12', 'Repaso para la integradora'],
+      ['2026-11-17', 'Integradora escrita'],
+    ],
     evs: [
       [
         ['Narrador', '2026-04-14'],
@@ -123,7 +147,13 @@ const COURSES: {
       [1, '11:00', '12:20', ''],
       [3, '09:10', '10:30', ''],
     ],
-    topics: 'Teatro: texto y puesta',
+    topics: [
+      ['2026-11-04', 'Devolución de la puesta en escena'],
+      ['2026-11-09', 'El grotesco criollo'],
+      ['2026-11-11', 'Lectura de «Stéfano», acto único'],
+      ['2026-11-16', 'Teatro: texto y puesta'],
+      ['2026-11-18', 'Las didascalias y el espacio escénico'],
+    ],
     evs: [
       [
         ['Tragedia', '2026-05-05'],
@@ -144,7 +174,13 @@ const COURSES: {
     color: 'naranja',
     group: '4a',
     slots: [[3, '11:00', '12:20', '']],
-    topics: 'Guion de podcast',
+    topics: [
+      ['2026-10-21', 'Géneros radiales'],
+      ['2026-10-28', 'La entrevista'],
+      ['2026-11-04', 'Guion de podcast'],
+      ['2026-11-11', 'Grabación de los podcasts'],
+      ['2026-11-18', 'Escucha y devolución entre grupos'],
+    ],
     evs: [
       [
         ['Noticia', '2026-05-12'],
@@ -163,11 +199,18 @@ const COURSES: {
     subject: 'Prácticas del Lenguaje',
     n: 30,
     color: 'lila',
+    roll: false,
     slots: [
       [4, '13:30', '14:50', 'Aula 2'],
       [5, '09:10', '10:30', ''],
     ],
-    topics: 'Sustantivos y adjetivos',
+    topics: [
+      ['2026-10-30', 'La descripción de personas'],
+      ['2026-11-05', 'Uso de los signos de puntuación'],
+      ['2026-11-06', 'Sustantivos y adjetivos'],
+      ['2026-11-12', 'Concordancia de género y número'],
+      ['2026-11-13', 'Verbos en pretérito: perfecto e imperfecto'],
+    ],
     evs: [
       [
         ['Ortografía', '2026-04-28'],
@@ -211,9 +254,10 @@ export function demoStore(now: Now): Store {
         subject: c.subject,
         color: c.color,
         n: k,
+        ...(c.roll == null ? {} : { roll: c.roll }),
         slots: c.slots.map(([d, from, to, room]) => ({ day: (d + turn + 14) % 7, from, to, room })),
       });
-      w.put('topic', dayId(c.id, day('2026-11-12')), { course: c.id, date: day('2026-11-12'), text: c.topics });
+      for (const [d, text] of c.topics) w.put('topic', dayId(c.id, day(d)), { course: c.id, date: day(d), text });
       const k0 = COURSES.findIndex(x => x.id === group),
         names = shuffle(FIRST, k0 + 21),
         last = shuffle(LAST, k0 + 5)
@@ -243,16 +287,18 @@ export function demoStore(now: Now): Store {
         const marks: string[][] = last.map(() => []);
         evs.forEach(([name, date], ei) => {
           const of = `${c.id}-${term}-${ei}`;
-          w.put('assessment', of, { course: c.id, term, name, date: day(date), n: ei });
+          w.put('assessment', of, { course: c.id, term, name, date: day(date), ...(name.startsWith('TP') ? { kind: 'tp' } : {}), n: ei });
           last.forEach((_, i) => {
             const h = hash(i, k * 9 + ei, 50 + term * 7),
-              x = Math.max(2, Math.min(10, Math.round((base[i]! + (h - 0.45) * 3.6 - (ei === 1 && term ? 0.7 : 0)) * 2) / 2));
+              fixed = term ? STORY[`${group}-${i}`]?.[ei] : undefined,
+              x =
+                fixed ?? Math.max(2, Math.min(10, Math.round((base[i]! + 0.9 + (h - 0.45) * 3.6 - (ei === 1 && term ? 0.7 : 0)) * 2) / 2));
             const gap =
               (of === '3b-1-3' && [3, 9, 14, 20, 25].includes(i)) ||
               of === '2a-1-2' ||
               (of === '4ac-1-1' && [2, 11, 17].includes(i)) ||
               (of === '1c-1-2' && [5, 8, 22, 23].includes(i));
-            const v = of === '3b-1-3' && i === 6 ? '75' : h > 0.975 ? 'A' : fmt(x);
+            const v = of === '3b-1-3' && i === 6 ? '75' : !fixed && h > 0.975 ? 'A' : fmt(x);
             marks[i]!.push(v);
             if (!gap) w.put('mark', markId(of, `${group}-${i}`), { course: c.id, of, student: `${group}-${i}`, v });
           });
@@ -279,6 +325,8 @@ export function demoStore(now: Now): Store {
         if (!term || c.id === '4a') w.put('closure', of, { course: c.id, term, on: day(term ? '2026-11-17' : '2026-07-15') });
       });
     });
+    // Coming up, so nobody has a mark yet.
+    w.put('assessment', '1c-1-3', { course: '1c', term: 1, name: 'Oral', date: day('2026-11-20'), n: 3 });
     for (const d of ['2026-11-10', '2026-11-12', '2026-11-17'].map(day)) {
       w.put('roll', dayId('2a', d), { course: '2a', date: d });
       w.put('attendance', attendanceId('2a', d, '2a-4'), { course: '2a', date: d, student: '2a-4', v: 'A' });

@@ -9,3 +9,5 @@ export * from './reports.ts';
 export * from './demo.ts';
 export * from './account.ts';
 export * from './icons.ts';
+export * from './watch.ts';
+export * from './voice.ts';

@@ -121,6 +121,7 @@ export function saveCourse(db: Store, id: string, d: { name: string; subject: st
 export function setSlots(db: Store, id: string, slots: Slot[]) {
   db.tx(w => w.patch('course', id, { slots: [...slots].sort((a, b) => a.day - b.day || a.from.localeCompare(b.from)) }));
 }
+export const setRoll = (db: Store, course: string, on: boolean) => db.tx(w => w.patch('course', course, { roll: on }));
 export function toggleDay(db: Store, id: string, day: number) {
   const c = db.get('course', id);
   if (!c) return;
@@ -308,10 +309,12 @@ export function runImport(db: Store, plan: Plan[], now: Now): number {
 }
 
 // ---- marks ----
+/** Only between digits: "Aus." keeps its dot. */
+const DECIMAL = /(?<=\d)\.(?=\d)/;
 const writeMark = (w: Writer, course: string, of: string, student: string, v: string) =>
   v ? w.put('mark', markId(of, student), { course, of, student, v }) : w.del('mark', markId(of, student));
 export function setMark(db: Store, course: string, of: string, student: string, v: string) {
-  db.tx(w => writeMark(w, course, of, student, clean(v, 12).replace('.', ',').toUpperCase()));
+  db.tx(w => writeMark(w, course, of, student, clean(v, 12).replace(DECIMAL, ',').toUpperCase()));
 }
 /** Pastes a block copied from a spreadsheet, starting at one cell. Returns how many cells changed. */
 export function pasteMarks(db: Store, c: C, cols: string[], from: { row: number; col: number }, cells: string[][]): number {
@@ -323,7 +326,7 @@ export function pasteMarks(db: Store, c: C, cols: string[], from: { row: number;
         const s = st[from.row + i],
           of = cols[from.col + j];
         if (s && of) {
-          writeMark(w, c.id, of, s.id, clean(v, 12).replace('.', ','));
+          writeMark(w, c.id, of, s.id, clean(v, 12).replace(DECIMAL, ','));
           n++;
         }
       }),
@@ -348,11 +351,18 @@ export function useAverages(db: Store, c: C, term: number): number {
 export const confirmTerm = (db: Store, course: string, term: number, now: Now) =>
   db.tx(w => w.put('closure', closeKey(course, term), { course, term, on: now.today }));
 export const reopenTerm = (db: Store, course: string, term: number) => db.tx(w => w.del('closure', closeKey(course, term)));
-export function saveAssessment(db: Store, id: string | null, d: Pick<Assessment, 'course' | 'term' | 'name' | 'date'>): string | null {
+export function saveAssessment(
+  db: Store,
+  id: string | null,
+  d: Pick<Assessment, 'course' | 'term' | 'name' | 'date' | 'kind'>,
+): string | null {
   const name = clean(d.name, 40);
   if (!name) return null;
   const key = id ?? newId();
-  db.tx(w => w.put('assessment', key, { ...d, name, n: (id && db.get('assessment', id)?.n) || nextN(assessments(db, d.course)) }));
+  const old = id ? db.get('assessment', id) : undefined,
+    // A screen that does not know about kinds must not erase one.
+    kind = d.kind ?? old?.kind;
+  db.tx(w => w.put('assessment', key, { ...d, ...(kind ? { kind } : {}), name, n: old?.n || nextN(assessments(db, d.course)) }));
   return key;
 }
 export const deleteAssessment = (db: Store, id: string) =>
@@ -389,7 +399,7 @@ export function importMarks<S extends { id: string } & Name>(
       for (const r of m.rows) {
         const v = clean(r.cells[col.c], 12);
         if (r.student && v) {
-          writeMark(w, c.id, of, r.student.id, v.replace('.', ','));
+          writeMark(w, c.id, of, r.student.id, v.replace(DECIMAL, ','));
           n++;
         }
       }

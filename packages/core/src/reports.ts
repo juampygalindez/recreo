@@ -17,6 +17,7 @@ import {
   schoolOf,
   stats,
   students,
+  usesRoll,
 } from './queries.ts';
 import type { Store } from './store.ts';
 import { fmt, fmt1, norm, plural } from './text.ts';
@@ -27,6 +28,9 @@ export const DOCS: { kind: DocKind; title: string; detail: string }[] = [
   { kind: 'listado', title: 'Listado de estudiantes', detail: 'Nombres, faltas y materias pendientes' },
   { kind: 'rendimiento', title: 'Informe de rendimiento', detail: 'Aprobación, promedios y qué evaluación costó más' },
 ];
+/** The same list, saying only what this course keeps track of. */
+export const docsFor = (db: Store, c: C) =>
+  DOCS.map(d => (d.kind === 'listado' && !usesRoll(db, c) ? { ...d, detail: 'Nombres y materias pendientes' } : d));
 export interface Doc {
   title: string;
   subtitle: string;
@@ -64,12 +68,14 @@ export function document(db: Store, kind: DocKind, c: C, term: number): Doc {
       }),
     };
   }
-  if (kind === 'listado')
+  if (kind === 'listado') {
+    const roll = usesRoll(db, c);
     return {
       ...base,
-      head: ['N°', 'Estudiante', 'Faltas', 'Materias pendientes'],
-      rows: st.map((s, i) => [i + 1, fullName(s), absences(db, s), s.pending.join(', ')]),
+      head: ['N°', 'Estudiante', ...(roll ? ['Faltas'] : []), 'Materias pendientes'],
+      rows: st.map((s, i) => [i + 1, fullName(s), ...(roll ? [absences(db, s)] : []), s.pending.join(', ')]),
     };
+  }
   const x = stats(db, c, term);
   return {
     ...base,
@@ -149,7 +155,12 @@ export function draftStudent(db: Store, c: C, s: S, now: Now): string {
     p == null
       ? 'Todavía no tiene notas en este período.'
       : `En el ${P.name} su promedio es ${fmt1(p)}${before != null ? `, frente a un cierre de ${fmt(before)} en el período anterior` : ''}. ${p >= pass ? 'Alcanza' : 'Aún no alcanza'} los objetivos previstos para el período.${best && worst && best.n > worst.n ? ` Su mejor desempeño fue en «${best.e.name}» (${fmt(best.n)}) y el contenido a reforzar es «${worst.e.name}» (${fmt(worst.n)}).` : ''}`,
-    `Asistencia: registra ${plural(absences(db, s), 'inasistencia', 'inasistencias')}.${s.pending.length ? ` Tiene pendiente ${s.pending.join(' y ')}.` : ''}`,
+    [
+      usesRoll(db, c) && `Asistencia: registra ${plural(absences(db, s), 'inasistencia', 'inasistencias')}.`,
+      s.pending.length > 0 && `Tiene pendiente ${s.pending.join(' y ')}.`,
+    ]
+      .filter(Boolean)
+      .join(' '),
     notes.length ? `Observaciones del período: ${notes.map(n => n.text).join(' ')}` : '',
     p != null && p < pass && worst
       ? `Próximo paso: acordar un plan breve de recuperación sobre «${worst.e.name}» y revisar los avances en dos semanas.`
