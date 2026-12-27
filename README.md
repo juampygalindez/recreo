@@ -1,11 +1,11 @@
 # Recreo
 
-A smart panel for secondary-school teachers in Argentina: attendance, marks, reminders and reports for all their schools, with the fewest taps. A web app and a native phone app share one account and keep working without internet.
+A smart panel for secondary-school teachers in Argentina: class topics, marks, tests, assignments, reminders and reports for all their schools, with the fewest taps or by voice. Attendance is optional in each course. A web app and a native phone app share one account and keep working without internet.
 
 | Folder | What it is |
 | --- | --- |
 | `packages/core` | Domain, on-device store, undo and the sync engine. No DOM, no React |
-| `packages/drawings` | The comic-style schools, classrooms and people, as plain SVG paths |
+| `packages/drawings` | The illustrated schools, classrooms and people, as plain SVG paths |
 | `apps/web` | React and Vite. Installable, works offline |
 | `apps/mobile` | Expo and React Native. SQLite on the phone, native notices |
 | `apps/server` | Hono and Postgres. Accounts and one sync endpoint |
@@ -34,6 +34,10 @@ pnpm start
 ```
 
 `node scripts/android.mjs release <serial>` makes the fast version, which needs neither Metro nor the computer. Set `EXPO_PUBLIC_API_URL` to your server first; without it the app works only on that phone. For a server on `http://localhost`, also set `RECREO_LOCAL=1`. Release builds are signed with the debug key until you add your own: the Play Store needs that.
+
+### Voice
+
+The microphone uses the phone's own speech recognizer through `expo-speech-recognition`, so what is said may go through that recognizer's service (Google's on most phones). The app keeps only the text the teacher saves. After changing `app.config.ts`, run `npx expo prebuild --clean -p android` before building.
 
 ## Check it
 
