@@ -25,7 +25,7 @@ const Building = memo(function Building({ kind, people, colors }: { kind: number
 });
 const Pupil = memo(function Pupil({ id, shirt, state }: PersonSpec) {
   const of = useMemo(() => person({ id, shirt, state }), [id, shirt, state]);
-  return <Drawing of={of} w={PERSON.w} h={PERSON.h} className="figure" />;
+  return <Drawing of={of} {...PERSON} className="figure" />;
 });
 
 interface SchoolsProps {

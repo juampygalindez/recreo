@@ -1,5 +1,6 @@
-import type { Ground, Seating } from './layout.ts';
-import { box, screen, flat, INK, inked, line, oval, PAPER, picker, poly, puff, stroke, type Shape } from './pen.ts';
+import type { Anchor, Ground, Seating } from './layout.ts';
+import { box, screen, flat, INK, inked, line, mix, oval, PAPER, picker, poly, puff, stroke, type Shape } from './pen.ts';
+import { tree as shade } from './school.ts';
 
 const GRASS = '#a5d468',
   GRASS2 = '#7dbb52',
@@ -176,57 +177,116 @@ export function countryside({ horizon, at }: Ground, w: number, h: number, label
   return out;
 }
 
-/** Front wall with its board, windows and a wooden floor. */
+/** Front wall with its board, windows and a quiet floor. */
 export function classroom({ wall }: Seating, w: number, h: number, [fill, edge]: [string, string]): Shape[] {
-  const bw = Math.min(w * 0.46, 330),
+  const bw = Math.min(w * 0.5, 340),
     bx = (w - bw) / 2,
-    bh = wall - 20,
-    out: Shape[] = [
-      flat(box(0, 0, w, wall), fill),
-      ...screen(0, 2, w, wall - 4, 8, (_, y) => (y / wall) * 2.6, edge + '77'),
-      flat(box(0, wall, w, h - wall), '#f8dfb0'),
+    bh = wall - 22,
+    ww = Math.min(60, w * 0.14),
+    wh = wall - 30,
+    win = (x: number): Shape[] => [
+      flat(box(x - ww / 2 - 3, 9, ww + 6, wh + 6), '#ffffff'),
+      flat(box(x - ww / 2, 12, ww, wh), '#bcd8df'),
+      flat(poly(x - ww / 2, 12 + wh, x - ww / 2, 12 + wh * 0.5, x + ww * 0.2, 12, x + ww / 2, 12, x - ww * 0.2, 12 + wh), '#d6e8ec'),
+      stroke(`M${x} 12v${wh}`, 2, '#ffffff'),
     ];
-  // Floorboards
-  let boards = '';
-  const step = Math.max(34, (h - wall) / 14);
-  for (let y = wall + step, i = 0; y < h; y += step, i++) {
-    boards += line(0, y, w, y);
-    for (let x = (i % 2 ? 70 : 150) - 40; x < w; x += 190) boards += line(x, y - step, x, y);
-  }
-  out.push(stroke(boards, 1.3, '#dcae6b'));
-  out.push(...screen(0, wall + (h - wall) * 0.45, w, h, 11, (_, y) => ((y - wall) / (h - wall) - 0.45) * 4.4, '#ecbf7c'));
-  out.push(inked(box(-4, wall - 7, w + 8, 8), PAPER, 2.2));
-  const win = (x: number): Shape[] => {
-    const ww = Math.min(64, w * 0.15),
-      wh = wall - 28;
-    return [
-      inked(box(x - ww / 2, 9, ww, wh), '#a9dcef', 2.4),
-      flat(oval(x + ww * 0.12, 9 + wh * 0.72, ww * 0.2, wh * 0.14) + oval(x - ww * 0.08, 9 + wh * 0.78, ww * 0.17, wh * 0.11), PAPER),
-      stroke(`M${x} 9v${wh}M${x - ww / 2} ${9 + wh / 2}h${ww}`, 2),
-      stroke(`M${x - ww / 2 + 6} ${9 + wh * 0.36}l${wh * 0.18} ${-wh * 0.2}`, 2, PAPER),
-      inked(box(x - ww / 2 - 4, 9 + wh, ww + 8, 4), PAPER, 1.8),
-    ];
-  };
-  const side = bx / 2;
-  out.push(...win(side), ...win(w - side));
-  // The board: a sum, an apple and the date line
-  out.push(
-    inked(box(bx - 4, 5, bw + 8, bh + 6), '#cf8f45'),
-    inked(box(bx + 2, 10, bw - 4, bh - 5), '#2f6e5b', 2),
-    ...screen(bx + bw * 0.55, 13, bx + bw - 6, bh, 6, x => ((x - bx) / bw - 0.55) * 4, '#1f4f43'),
-    stroke(line(bx + 12, 19, bx + bw * 0.36, 19) + line(bx + 12, 27, bx + bw * 0.26, 27), 2, '#e6f3e4'),
-  );
-  if (bh > 34) {
-    const ax = bx + bw * 0.78,
-      ay = 10 + (bh - 5) * 0.56;
-    out.push(
-      stroke(`M${ax} ${ay - 6}q-9 -5 -10 4t7 11q3 -1 5 0q8 -1 8 -10t-10 -5q0 -5 4 -8`, 2, '#ffd0c4'),
-      stroke(line(bx + bw * 0.46, ay - 7, bx + bw * 0.46, ay + 7) + line(bx + bw * 0.46 - 7, ay, bx + bw * 0.46 + 7, ay), 2, '#ffe68a'),
-    );
-  }
-  out.push(inked(box(bx + bw * 0.3, bh + 9, bw * 0.4, 4), PAPER, 1.8));
-  return out;
+  return [
+    flat(box(0, 0, w, wall), mix(fill, '#ffffff', 0.45)),
+    flat(box(0, wall, w, h - wall), '#f3eee6'),
+    flat(box(0, wall - 5, w, 5), '#ffffff'),
+    flat(box(0, wall, w, 5), '#1b2b2f12'),
+    ...win(bx / 2),
+    ...win(w - bx / 2),
+    flat(box(bx - 3, 7, bw + 6, bh + 6), '#c9a57b'),
+    flat(box(bx, 10, bw, bh), '#2f6a59'),
+    flat(poly(bx, 10, bx + bw * 0.5, 10, bx + bw * 0.24, 10 + bh, bx, 10 + bh), '#39786a'),
+    stroke(line(bx + 12, 20, bx + bw * 0.34, 20) + line(bx + 12, 28, bx + bw * 0.24, 28), 1.6, '#dcece6'),
+    flat(box(bx + bw * 0.62, 10 + bh - 3, bw * 0.16, 3), '#ffffff'),
+    flat(box(bx + bw * 0.82, 10 + bh - 3, bw * 0.05, 3), edge),
+  ];
 }
+
+export interface District {
+  h: number;
+  /** The building of each school. */
+  at: Anchor[];
+  /** The free ground beside it, for its name and courses. */
+  beside: Anchor[];
+  back: Shape[];
+}
+/**
+ * The neighbourhood seen from above: a street under every front door, side streets that join them, blocks and trees.
+ * One school per row, left and right in turn, so names never sit on a drawing.
+ */
+export function district(n: number, w: number, row: number): District {
+  const top = 14,
+    h = top + Math.max(1, n) * row + 10,
+    bw = Math.min(190, w * 0.43),
+    // Between a school and its name there is room for the side street
+    lane = 34,
+    bh = (bw * 190) / 240,
+    p = picker(`barrio${n}`),
+    left = (i: number) => i % 2 === 0,
+    at = Array.from({ length: n }, (_, i) => ({ x: left(i) ? 10 : w - bw - 10, y: top + (i + 1) * row - bh - 26, w: bw, h: bh })),
+    beside = at.map((a, i) => ({ x: left(i) ? a.x + bw + lane : 12, y: top + i * row, w: w - bw - lane - 22, h: row - 40 })),
+    streetX = at.map((a, i) => (left(i) ? a.x + bw + lane / 2 : a.x - lane / 2)),
+    ASPHALT = '#ffffff',
+    KERB = '#cfdcd6';
+  const road = at.map(a => `M-30 ${a.y + a.h * 0.965 + 9}H${w + 30}`).join('');
+  const cross = at
+    .slice(1)
+    .map((a, i) => `M${streetX[i + 1]} ${at[i]!.y + at[i]!.h * 0.965 + 9}V${a.y + a.h * 0.965 + 9}`)
+    .join('');
+  const homes: Shape[] = [];
+  for (let i = 0; i < n; i++) {
+    const b = beside[i]!,
+      y = at[i]!.y + at[i]!.h * 0.965 - 1;
+    // Trees along the pavement on the side of the name
+    for (let k = 0; k < 3; k++) {
+      const x = b.x + b.w * (0.16 + k * 0.36) + (p.next() - 0.5) * 12;
+      if (Math.abs(x - (streetX[i + 1] ?? -99)) > 22) homes.push(...shade(x, y + 40 + p.next() * 4, 6.5 + p.next() * 2));
+    }
+  }
+  return {
+    h,
+    at,
+    beside,
+    back: [
+      flat(box(0, 0, w, h), '#e3ede6'),
+      ...at.map((a, i) =>
+        flat(
+          slope(left(i) ? -40 : streetX[i]! + 13, a.y - 6, streetX[i]! * (left(i) ? 1 : -1) + (left(i) ? 27 : w + 27), a.h * 0.965 + 5),
+          '#d5e5d8',
+        ),
+      ),
+      stroke(cross, 20, KERB),
+      stroke(road, 20, KERB),
+      stroke(cross, 16, ASPHALT),
+      stroke(road, 16, ASPHALT),
+      stroke(dashes(cross), 1.3, '#b9c8c2'),
+      ...at.map(a => stroke(dashed(-4, a.y + a.h * 0.965 + 9, w + 4), 1.3, '#b9c8c2')),
+      ...homes,
+    ].filter(x => x.d),
+  };
+}
+/** A rounded lawn. */
+const slope = (x: number, y: number, w: number, h: number) => {
+  const r = 26;
+  return `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}H${x}V${y + r}Q${x} ${y} ${x + r} ${y}z`;
+};
+const dashed = (x0: number, y: number, x1: number) => {
+  let d = '';
+  for (let x = x0; x < x1; x += 15) d += `M${x} ${y}h7`;
+  return d;
+};
+const dashes = (road: string) =>
+  [...road.matchAll(/M([\d.-]+) ([\d.-]+)V([\d.-]+)/g)]
+    .map(m => {
+      let d = '';
+      for (let y = +m[2]! + 14; y < +m[3]! - 14; y += 15) d += `M${m[1]} ${y}v7`;
+      return d;
+    })
+    .join('');
 
 /** The burst behind a shout. */
 export function burst(w: number, h: number, points = 16): string {

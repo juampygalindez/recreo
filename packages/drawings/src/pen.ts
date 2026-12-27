@@ -63,6 +63,19 @@ export const inked = (d: string, fill: string, width = 2.4): Shape => ({ d, fill
 export const flat = (d: string, fill: string): Shape => ({ d, fill, line: 0, ink: 'none' });
 export const stroke = (d: string, width = 2.4, ink: string = INK): Shape => ({ d, fill: 'none', line: width, ink });
 
+/** `b` over `a`, from 0 to 1. Both as #rrggbb. */
+export const mix = (a: string, b: string, t: number) =>
+  '#' +
+  [1, 3, 5]
+    .map(i => {
+      const x = parseInt(a.slice(i, i + 2), 16),
+        y = parseInt(b.slice(i, i + 2), 16);
+      return Math.round(x + (y - x) * t)
+        .toString(16)
+        .padStart(2, '0');
+    })
+    .join('');
+
 export const seed = (id: string) => [...id].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
 /** The same choice every day for the same id. */
 export const picker = (id: string) => {

@@ -4,9 +4,23 @@ import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, 
 const still = matchMedia('(prefers-reduced-motion: reduce)'),
   RING = 480;
 /** Strokes on a sheet of w by h units, as wide as its box. */
-export const Drawing = memo(function Drawing({ of, w, h, className }: { of: Shape[]; w: number; h: number; className?: string }) {
+export const Drawing = memo(function Drawing({
+  of,
+  x = 0,
+  y = 0,
+  w,
+  h,
+  className,
+}: {
+  of: Shape[];
+  x?: number;
+  y?: number;
+  w: number;
+  h: number;
+  className?: string;
+}) {
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className={className} aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
+    <svg viewBox={`${x} ${y} ${w} ${h}`} className={className} aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
       {of.map((s, i) => (
         <path key={i} d={s.d} fill={s.fill} {...(s.line ? { stroke: s.ink, strokeWidth: s.line } : {})} />
       ))}

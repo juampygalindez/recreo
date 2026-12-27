@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { classroom, countryside, meadow, person, school, seats, type Anchor } from './index.ts';
+import { classroom, countryside, district, meadow, person, school, seats, type Anchor } from './index.ts';
 
 const cross = (a: Anchor, b: Anchor, more = 0) =>
   a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h + more - 0.5 && b.y < a.y + a.h + more - 0.5;
@@ -43,6 +43,20 @@ test('schools stay inside the panel and never touch', () => {
       expect(pairs(at).filter(([a, b]) => cross(a, b))).toEqual([]);
     }
 });
+test('every school of the map has its own free ground beside it', () => {
+  for (const w of [320, 360, 412, 700])
+    for (let n = 1; n <= 8; n++) {
+      const { at, beside, h } = district(n, w, 190),
+        all = [...at, ...beside];
+      expect(at).toHaveLength(n);
+      for (const a of all) {
+        expect(a.x).toBeGreaterThanOrEqual(0);
+        expect(a.x + a.w).toBeLessThanOrEqual(w);
+        expect(a.y + a.h).toBeLessThanOrEqual(h);
+      }
+      expect(pairs(all).filter(([a, b]) => cross(a, b))).toEqual([]);
+    }
+});
 test('a person looks the same every day, and changes only with what happened', () => {
   const p = { id: 'abc', shirt: '#ff0000', state: '' } as const;
   expect(person(p)).toEqual(person(p));
@@ -56,6 +70,8 @@ test('every stroke is valid and the panels stay light', () => {
     all = [
       countryside(ground, 1000, 620),
       countryside(meadow(0, 375, 270), 375, 270),
+      district(4, 375, 190).back,
+      district(0, 375, 190).back,
       classroom(room, 1000, 560, ['#c5e6a3', '#6fa83c']),
       ...[0, 1, 2, 3, 4].map(k => school({ colors: [], people: true }, k)),
       ...Array.from({ length: 200 }, (_, i) => person({ id: `p${i}`, shirt: '#ffffff', state: i % 5 ? '' : 'T' })),
