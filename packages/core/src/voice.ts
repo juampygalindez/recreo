@@ -110,6 +110,9 @@ const TO_DO = set(
 const GOES_ON = set(
   'porque pero aunque muy tiene debe puede necesita felicitado felicitada excelente bien mal en falta le no por mucho mucha otra se sin mejoro bajo estuvo hizo participo gran buen buena por sigue viene',
 );
+const LEADS = /^(en|durante|desde|la|el|los|las|muy|hable|llame|cite|felicite|rete|vino|vinieron|menos|solo|despues|antes)$/;
+/** Left alone, these say nothing. */
+const EMPTY = set('pero porque entonces despues tambien aunque si no ya ah mm aja listo dale gracias perdon digo');
 const EVENTS = set('reunion reuniones acto jornada plenaria consejo mesa mesas salida excursion entrega capacitacion paro');
 const ABOUT_THEM = set(
   'mama papa madre padre madres padres familia tutor tutora abuela abuelo bien mal excelente bravo felicitaciones genial flojo ojo atencion',
@@ -232,6 +235,12 @@ function nameAt(T: Tok[], i: number, R: Who[]): Name | null {
 }
 const named_ = new WeakMap<Tok[], Map<number, Name | null>>();
 function findName(T: Tok[], i: number, R: Who[]): Name | null {
+  // "Uma" is almost always written down as "una"
+  if (T[i]?.n === 'una' && (T[i + 1]?.n === 'no' || (quantity(T, i + 1) && !['a', 'para'].includes(T[quantity(T, i + 1)!.end]?.n ?? '')))) {
+    const as = [...T];
+    as[i] = { ...T[i]!, n: 'uma' };
+    return findName(as, i, R);
+  }
   for (let k = Math.min(4, T.length - i); k > 0; k--) {
     const said = T.slice(i, i + k);
     if (said.every(t => PARTICLES.has(t.n))) continue;
@@ -689,7 +698,8 @@ export function parseVoice(
   const numberFirst = (j: number, plain: boolean) => {
     let k = j;
     if (/^(ponele|ponle|pone|poner|puse|pongo)$/.test(T[k]?.n ?? '')) k++;
-    if (/^una?$/.test(T[k]?.n ?? '') && quantity(T, k + 1)) k++;
+    if (T[k]?.n === 'una' && T[k + 1]?.n === 'nota') k += T[k + 2]?.n === 'de' ? 3 : 2;
+    else if (/^una?$/.test(T[k]?.n ?? '') && quantity(T, k + 1)) k++;
     const q = quantity(T, k);
     if (!q) return null;
     const at = q.end + +/^puntos?$/.test(T[q.end]?.n ?? ''),
@@ -788,6 +798,8 @@ export function parseVoice(
     if (within !== 'reminder' && k && !DETERMINERS.has(prev) && prev !== 'para') {
       for (let x = k.end; x < Math.min(T.length, k.end + 6); x++) if (dateAt(T, x, today)) return true;
     }
+    // "...le pegó a otro hay que llamar a la mamá"
+    if (rem?.soft && within === 'note' && T[j + 1]?.n === 'que' && TO_DO.has(T[j + 2]?.n ?? '') && !nameAt(T, j - 1, R)) return true;
     if (within === 'note' && putAt(j)) return true;
     if (within === 'note') {
       // "le falta el trabajo de fábulas" is still the note; "en la prueba 2, Sofía ocho" starts the marks
@@ -1249,6 +1261,8 @@ export function parseVoice(
       while (b < i && FILLERS.has(T[b]!.n) && !/^(en|el|la|los|las)$/.test(T[b]!.n)) b++;
       let e = i;
       while (e > b && /^(a|de|con|para|y)$/.test(T[e - 1]!.n)) e--;
+      // Only what clearly leads to a name: the rest could be about somebody else
+      while (b < e && !LEADS.test(T[b]!.n) && !ABOUT_THEM.has(T[b]!.n)) b++;
       const intro = T.slice(b, e).some(t => !FILLERS.has(t.n)) ? words(b, e) : '';
       const { body, next } = free(j, 'note');
       const after = body > j ? words(j, body) : '',
@@ -1429,7 +1443,7 @@ export function parseVoice(
       key = `r${from} ${text}`,
       pick = picks[key];
     k = end;
-    if (T.slice(from, end).every(t => FILLERS.has(t.n) || !t.n)) continue;
+    if (T.slice(from, end).every(t => FILLERS.has(t.n) || EMPTY.has(t.n) || !t.n)) continue;
     const { date, title } = dated(from, end),
       // Something with a day ahead is something to remember
       ahead = date > today && title.length > 3 && !T.slice(from, end).some((_, x) => kindAt(T, from + x));

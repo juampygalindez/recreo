@@ -282,6 +282,21 @@ test('a note keeps the name of the assessment it talks about', () => {
 
 // The way it comes out between two classes, without a single comma
 const spoken: [string, string[], string?][] = [
+  // From the phone: what nobody claimed never goes to the next student
+  [
+    'bruno seis y una no rindió en el recreo ciro le pegó a otro hay que llamar a la mamá de bruno el lunes',
+    [
+      `mark ${G}: 6`,
+      'mark Ríos, Uma: ausente',
+      'note Paz, Ciro | En el recreo le pegó a otro',
+      'reminder Llamar a la mamá de bruno | Aviso para el 23 nov',
+    ],
+  ],
+  ['zarlanga no rindió en el recreo ciro le pegó a otro', ['note Paz, Ciro | En el recreo le pegó a otro'], 'zarlanga no rindió'],
+  ['una ocho bruno siete', ['mark Ríos, Uma: 8', `mark ${G}: 7`]],
+  ['ponele una nota ocho a bruno', [`mark ${G}: 8`]],
+  ['a bruno hay que ayudarlo con la lectura', [`note ${G} | Hay que ayudarlo con la lectura`]],
+  ['pero', []],
   ['siete para sofía y ocho para bruno', ['mark Benítez, Sofía: 7', 'mark Gómez, Bruno: 8']],
   ['siete para sofía ocho para bruno nueve para ximena', ['mark Benítez, Sofía: 7', 'mark Gómez, Bruno: 8', 'mark Vázquez, Ximena: 9']],
   ['ocho sofía siete bruno', ['mark Benítez, Sofía: 8', 'mark Gómez, Bruno: 7']],
