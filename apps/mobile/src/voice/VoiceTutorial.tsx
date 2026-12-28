@@ -37,7 +37,8 @@ export function VoiceTutorial({ names, onTry, onSkip }: { names: S[]; onTry(): v
           <T size={19} w="700">
             Podés decir cosas así
           </T>
-          <Say text={`${a} ocho`} becomes="Una nota" />
+          <Say text={`${a} ocho, perdón, nueve`} becomes="Una nota, corregida" />
+          <Say text="Los demás siete" becomes="Nota para quienes no tienen" />
           <Say text="Hoy vimos fracciones" becomes="El tema de la clase" />
           <Say text={`${c} no trajo la carpeta`} becomes="Una observación" />
           <Say text="Recordame corregir el viernes" becomes="Un aviso" />
@@ -46,11 +47,11 @@ export function VoiceTutorial({ names, onTry, onSkip }: { names: S[]; onTry(): v
       {step === 2 && (
         <>
           <T size={19} w="700">
-            Revisás y guardás. Nada se guarda solo.
+            Revisás y guardás. Si algo no se entiende, te pregunta.
           </T>
           <T>
-            El reconocedor de tu teléfono pasa la voz a texto. Recreo no guarda el audio. Según el teléfono, el reconocimiento puede usar
-            internet.
+            Nada se guarda solo. El reconocedor de tu teléfono pasa la voz a texto. Recreo no guarda el audio. Según el teléfono, el
+            reconocimiento puede usar internet.
           </T>
         </>
       )}

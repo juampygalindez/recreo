@@ -36,7 +36,8 @@ async function onDevice(): Promise<string | null> {
   }
 }
 
-export function useSpeech(hints: string[], onHeard: (text: string) => void) {
+/** `onHeard` gets the ways the same words may have sounded, the likeliest first. */
+export function useSpeech(hints: string[], onHeard: (heard: string[]) => void) {
   const [listening, setListening] = useState(false),
     [live, setLive] = useState(''),
     [trouble, setTrouble] = useState<Trouble | null>(null);
@@ -50,6 +51,7 @@ export function useSpeech(hints: string[], onHeard: (text: string) => void) {
     stale: false,
     /** Not yet final. */
     interim: '',
+    others: [] as string[],
     heard: false,
     heardNow: false,
     silent: 0,
@@ -66,9 +68,11 @@ export function useSpeech(hints: string[], onHeard: (text: string) => void) {
   /** Hands over what was heard and is still not final, once. */
   const flush = useCallback(() => {
     const text = s.interim.trim();
+    const heard = [text, ...s.others.map(o => o.trim())].filter(Boolean);
     s.interim = '';
+    s.others = [];
     setLive('');
-    if (text) latest.current.onHeard(text);
+    if (text) latest.current.onHeard(heard);
   }, [s]);
   const rest = useCallback(() => {
     s.wanted = false;
@@ -100,7 +104,7 @@ export function useSpeech(hints: string[], onHeard: (text: string) => void) {
         lang: s.local ?? SPANISH[s.lang]!,
         interimResults: true,
         continuous: true,
-        maxAlternatives: 1,
+        maxAlternatives: 5,
         contextualStrings: latest.current.hints,
         requiresOnDeviceRecognition: !!s.local,
         volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
@@ -149,6 +153,7 @@ export function useSpeech(hints: string[], onHeard: (text: string) => void) {
   /** Drops the session: what is on screen was already taken by the text field. */
   const discard = useCallback(() => {
     s.interim = '';
+    s.others = [];
     setLive('');
     rest();
     abort();
@@ -162,6 +167,7 @@ export function useSpeech(hints: string[], onHeard: (text: string) => void) {
       s.silent = s.retries = 0;
     }
     s.interim = text;
+    s.others = e.results.slice(1).map(r => r.transcript);
     if (e.isFinal) flush();
     else setLive(text.trim());
   });

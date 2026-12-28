@@ -279,3 +279,117 @@ test('a note keeps the name of the assessment it talks about', () => {
   ]);
   expect(lines(parse(w, 'explicamos fracciones'))).toEqual(['topic Tema de hoy | Fracciones']);
 });
+
+// The way it comes out between two classes, without a single comma
+const spoken: [string, string[], string?][] = [
+  ['siete para sofía y ocho para bruno', ['mark Benítez, Sofía: 7', 'mark Gómez, Bruno: 8']],
+  ['siete para sofía ocho para bruno nueve para ximena', ['mark Benítez, Sofía: 7', 'mark Gómez, Bruno: 8', 'mark Vázquez, Ximena: 9']],
+  ['ocho sofía siete bruno', ['mark Benítez, Sofía: 8', 'mark Gómez, Bruno: 7']],
+  ['ocho sofía bruno siete', ['mark Gómez, Bruno: 7'], 'ocho sofía'],
+  ['sofía y bruno los dos ocho', ['mark Benítez, Sofía: 8', 'mark Gómez, Bruno: 8']],
+  ['sofía ocho no perdón nueve', ['mark Benítez, Sofía: 9']],
+  ['cambiá la nota de bruno a seis', ['mark Gómez, Bruno: 6']],
+  ['bruno aprobó con ocho', ['mark Gómez, Bruno: 8']],
+  ['bruno siete cincuenta', ['mark Gómez, Bruno: 7,5']],
+  ['bruno seis y sofía también', ['mark Gómez, Bruno: 6', 'mark Benítez, Sofía: 6']],
+  ['bruno no entregó el tp y sofía tampoco', ['note Gómez, Bruno | No entregó el tp', 'note Benítez, Sofía | No entregó el tp']],
+  ['sofía ocho en el tp y siete en la prueba', ['mark Benítez, Sofía: 8', 'mark Benítez, Sofía: 7']],
+  ['bruno estuvo ausente en la prueba 2', ['mark Gómez, Bruno: ausente']],
+  ['sofi ocho juampi nueve', ['mark Benítez, Sofía: 8', 'mark Fernández, Juan Pablo: 9']],
+  ['la prueba de sofía estuvo muy bien le puse nueve', ['note Benítez, Sofía | La prueba estuvo muy bien', 'mark Benítez, Sofía: 9']],
+  ['bruno se sacó un uno porque se copió', ['mark Gómez, Bruno: 1', 'note Gómez, Bruno | Se copió']],
+  ['bruno faltó mucho este mes', ['note Gómez, Bruno | Faltó mucho este mes']],
+  ['bruno faltó por enfermedad', ['absent Gómez, Bruno: ausente', 'note Gómez, Bruno | Faltó por enfermedad']],
+  ['faltaron tres sofía bruno y uma', ['absent Benítez, Sofía: ausente', 'absent Gómez, Bruno: ausente', 'absent Ríos, Uma: ausente']],
+  ['hoy no vinieron ni sofía ni bruno', ['absent Benítez, Sofía: ausente', 'absent Gómez, Bruno: ausente']],
+  ['ponele ausente a bruno', ['absent Gómez, Bruno: ausente']],
+  ['no faltó nadie', ['present Están todos | Asistencia de hoy']],
+  [
+    'no entregaron el trabajo bruno sofía y ximena',
+    [
+      'note Gómez, Bruno | No entregaron el trabajo',
+      'note Benítez, Sofía | No entregaron el trabajo',
+      'note Vázquez, Ximena | No entregaron el trabajo',
+    ],
+  ],
+  ['en el recreo bruno le pegó a un compañero', ['note Gómez, Bruno | En el recreo le pegó a un compañero']],
+  ['hablé con la mamá de bruno', ['note Gómez, Bruno | Hablé con la mamá']],
+  ['muy bien sofía', ['note Benítez, Sofía | Muy bien']],
+  [
+    'hoy leímos un cuento de borges y después hicimos una actividad',
+    ['topic Tema de hoy | Leímos un cuento de borges', 'topic Tema de hoy | Hicimos una actividad. Se agrega a lo que ya estaba anotado'],
+  ],
+  ['en la clase de hoy vimos el cuento policial', ['topic Tema de hoy | El cuento policial']],
+  ['el lunes vimos oraciones subordinadas', ['topic Tema del 16 nov | Oraciones subordinadas']],
+  ['hoy vimos los números del uno al diez', ['topic Tema de hoy | Los números del uno al diez']],
+  ['hoy no di clase porque hubo paro', ['topic Tema de hoy | No di clase porque hubo paro']],
+  [
+    'hoy vimos la guerra tarea leer la página dos el viernes tomo prueba de verbos',
+    [
+      'topic Tema de hoy | La guerra',
+      'topic Tema de hoy | Tarea: leer la página dos. Se agrega a lo que ya estaba anotado',
+      'assessment Prueba de verbos | Evaluación nueva, 20 nov',
+    ],
+  ],
+  [
+    'terminamos el quijote y la semana que viene empezamos poesía',
+    ['topic Tema de hoy | Terminamos el quijote', 'reminder Empezamos poesía | Aviso para el 26 nov'],
+  ],
+  ['hay que llamar a la mamá de bruno el lunes', ['reminder Llamar a la mamá de bruno | Aviso para el 23 nov']],
+  ['el viernes hay reunión de padres', ['reminder Reunión de padres | Aviso para mañana']],
+  ['el tp de mitos se entrega el 30 de noviembre', ['assessment TP de mitos | Trabajo práctico nuevo, 30 nov']],
+  ['el martes es el recuperatorio', ['assessment Recuperatorio | Evaluación nueva, 24 nov']],
+];
+test.each(spoken)('as spoken: %s', (text, expected, rest = '') => {
+  const d = parse(setup(), text);
+  expect(lines(d)).toEqual(expected);
+  expect(d.rest).toBe(rest);
+});
+
+test('a mark for everyone only reaches who has none', () => {
+  const w = setup();
+  const id = (first: string) => w.db.all('student').find(s => s.first === first)!.id;
+  r.setMark(w.db, w.a.id, w.ev, id('Uma'), '10');
+  const d = parse(w, 'en la prueba 2 sofía nueve todos siete menos bruno que tiene cuatro');
+  expect(r.saveVoice(w.db, d.items)).toBe(3);
+  const mark = (first: string) => r.rawMark(w.db, w.ev, id(first));
+  expect(['Uma', 'Sofía', 'Bruno', 'Ximena', 'Sol'].map(mark)).toEqual(['10', '9', '4', '7', '7']);
+  w.db.undo();
+  expect(['Uma', 'Sofía', 'Ximena'].map(mark)).toEqual(['10', '', '']);
+});
+
+test('a mark can be taken back by voice', () => {
+  const w = setup();
+  const bruno = w.db.all('student').find(s => s.first === 'Bruno')!.id;
+  expect(parse(w, 'borrá la nota de bruno').items[0]!.problem).toBe('No tiene una nota para borrar.');
+  r.setMark(w.db, w.a.id, w.ev, bruno, '6');
+  const d = parse(w, 'borrá la nota de bruno');
+  expect(d.items[0]!.detail).toBe('Prueba 2, tiene 6');
+  r.saveVoice(w.db, d.items);
+  expect(r.rawMark(w.db, w.ev, bruno)).toBe('');
+});
+
+test('what was not understood is settled with one touch', () => {
+  const w = setup();
+  const sofia = w.db.all('student').find(s => s.first === 'Sofía')!.id;
+  const settle = (text: string, what: string) => {
+    const [x] = parse(w, text).loose;
+    const d = r.parseVoice(w.db, text, w.a.id, now, null, { [x!.key]: what });
+    expect([d.rest, d.loose]).toEqual(['', []]);
+    return lines(d);
+  };
+  expect(settle('qué calor hace en el aula', 'topic')).toEqual(['topic Tema de hoy | Qué calor hace en el aula']);
+  expect(settle('qué calor hace en el aula', 'reminder')).toEqual(['reminder Qué calor hace en el aula | Aviso para mañana']);
+  expect(settle('qué calor hace en el aula', sofia)).toEqual([`note ${B} | Qué calor hace en el aula`]);
+  // A name that was heard wrong keeps its mark
+  expect(settle('pereyra ocho bruno 9', sofia)).toEqual([`mark ${B}: 8`, `mark ${G}: 9`]);
+});
+
+test('of what the recognizer heard, the one that makes sense', () => {
+  const w = setup();
+  const best = (heard: string[], before = '') => r.bestHeard(w.db, before, heard, w.a.id, now);
+  expect(best(['uno ocho', 'bruno ocho', 'bueno ocho'])).toBe('bruno ocho');
+  expect(best(['bruno ocho', 'bruno 8'])).toBe('bruno ocho');
+  expect(best(['siente y medio', 'siete y medio'], 'bruno')).toBe('siete y medio');
+  expect(best([])).toBe('');
+});

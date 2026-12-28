@@ -1,5 +1,18 @@
-import type { IconName, Store, VoiceItem, VoiceKind } from '@recreo/core';
-import { assessments, casualName, courses, groupName, parseVoice, plural, saveVoice, students, THEME, voiceHints } from '@recreo/core';
+import type { IconName, S, Store, VoiceItem, VoiceKind } from '@recreo/core';
+import {
+  assessments,
+  bestHeard,
+  casualName,
+  courses,
+  fullName,
+  groupName,
+  parseVoice,
+  plural,
+  saveVoice,
+  students,
+  THEME,
+  voiceHints,
+} from '@recreo/core';
 import * as Haptics from 'expo-haptics';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -15,6 +28,7 @@ const ICON: Record<VoiceKind, IconName> = {
   note: 'pencil',
   absent: 'user',
   late: 'clock',
+  present: 'check',
   assessment: 'flag',
   reminder: 'calendar',
 };
@@ -57,6 +71,55 @@ function Item({ item, onRemove, onPick }: { item: VoiceItem; onRemove(): void; o
   );
 }
 
+/** What was not understood: one touch says what it is, and nothing has to be said again. */
+function Loose({
+  text,
+  list,
+  topic,
+  onPick,
+  onDrop,
+}: {
+  text: string;
+  list: S[];
+  topic: boolean;
+  onPick(what: string): void;
+  onDrop(): void;
+}) {
+  return (
+    <View style={s.rest}>
+      <View style={s.line}>
+        <View style={{ flex: 1 }}>
+          <Small color={THEME.amber}>¿Qué es esto?</Small>
+          <T w="600">{text}</T>
+        </View>
+        <IconBtn icon="close" label={`Descartar ${text}`} onPress={onDrop} />
+      </View>
+      <View style={s.options}>
+        {topic && (
+          <Pressable accessibilityRole="button" onPress={() => onPick('topic')} style={s.option}>
+            <T w="600" size={16}>
+              Tema de hoy
+            </T>
+          </Pressable>
+        )}
+        <Pressable accessibilityRole="button" onPress={() => onPick('reminder')} style={s.option}>
+          <T w="600" size={16}>
+            Recordatorio
+          </T>
+        </Pressable>
+      </View>
+      {list.length > 0 && (
+        <Select
+          label="De un estudiante"
+          value=""
+          options={[['', 'De un estudiante…'] as const, ...list.map(x => [x.id, fullName(x)] as const)]}
+          onPick={v => v && onPick(String(v))}
+        />
+      )}
+    </View>
+  );
+}
+
 export function VoiceSheet({ course }: { course: string | null }) {
   const db = useDb(),
     { now, close, toast } = useApp();
@@ -71,7 +134,12 @@ export function VoiceSheet({ course }: { course: string | null }) {
     [removed, setRemoved] = useState<string[]>([]);
 
   const view = parseVoice(db, '', chosen, now).course;
-  const speech = useSpeech(voiceHints(db, view), heard => setText(t => (t ? `${t} ${heard}` : heard)));
+  const speech = useSpeech(voiceHints(db, view), heard =>
+    setText(t => {
+      const said = bestHeard(db, t, heard, chosen, now);
+      return t ? `${t} ${said}` : said;
+    }),
+  );
   const shown = [text, speech.live].filter(Boolean).join(' ');
   const rev = db.rev;
   const draft = useMemo(() => parseVoice(db, shown, chosen, now, of, picks), [db, rev, shown, chosen, now, of, picks]);
@@ -216,7 +284,9 @@ export function VoiceSheet({ course }: { course: string | null }) {
           ? ''
           : items.length
             ? `Entendí ${plural(items.length, 'cosa', 'cosas')}${pending ? `, ${pending} sin resolver` : ''}.`
-            : 'Todavía no entendí nada para guardar.'}
+            : draft.loose.length
+              ? 'Decime qué es y lo guardo.'
+              : 'Todavía no entendí nada para guardar.'}
       </Small>
       {items.map(x => (
         <Item
@@ -226,13 +296,18 @@ export function VoiceSheet({ course }: { course: string | null }) {
           onPick={student => setPicks(p => ({ ...p, [x.key]: student }))}
         />
       ))}
-      {!!draft.rest && (
-        <View style={s.rest}>
-          <Small w="600">No entendí</Small>
-          <T size={16}>{draft.rest}</T>
-          <Small>Corregilo arriba. Empezá con el nombre o con «tema», «prueba», «recordame».</Small>
-        </View>
-      )}
+      {draft.loose
+        .filter(x => !removed.includes(x.key))
+        .map(x => (
+          <Loose
+            key={x.key}
+            text={x.text}
+            list={c ? students(db, c) : []}
+            topic={!!c}
+            onPick={what => setPicks(p => ({ ...p, [x.key]: what }))}
+            onDrop={() => setRemoved(r => [...r, x.key])}
+          />
+        ))}
 
       <Btn kind="pri" big text={ready.length > 1 ? `Guardar ${ready.length} cosas` : 'Guardar'} disabled={!ready.length} onPress={save} />
       <View style={{ alignItems: 'center' }}>
@@ -259,5 +334,5 @@ const s = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 14, backgroundColor: '#fff' },
-  rest: { backgroundColor: THEME.redSoft, borderRadius: 14, padding: 14, gap: 4 },
+  rest: { backgroundColor: THEME.warn, borderRadius: 14, padding: 14, gap: 10 },
 });

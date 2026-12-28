@@ -29,7 +29,8 @@ Assumptions: attendance is off for a new course and on for one that already has 
 - [x] T4 drawings: people, schools, map, classroom (S5), inline
 - [x] T5 screens: Hoy, class, student (S2, S3, S7, S8), inline after T1
 - [x] T6 screens: marks, courses and map, calendar, reports, account, forms, setup (S1, S4), delegated after T1
-- [ ] T7 check on the phone, review, DESIGN.md (all)
+- [x] T7 check on the phone, review, DESIGN.md (all)
+- [ ] T8 dictation that understands the way a teacher talks (S6), inline
 
 ## Log
 - L1 (2026-12-27) User: "quiero que rediseñes la app, me gusta la idea de que los colegios y alumnos se vean como dibujos pero siento que la app esta muy improlija. Diseño de botones feos, y no esta teniendo en cuenta lo importante que son los temas de la ultima clase, como va cada alumno, evaluaciones, tps. El tema de la asistencia no siempre se usa para cada clase asi que deberia ser algo opcional. Quiero que la app se sienta moderna y comoda a la vista, que no maree. Tambien mejora el diseño del mapa de los colegios y mejora los dibujos de los alumnos porque son feos, que no sean tan caricaturezcos, algo mas realista. Tambien agrega opciones de cargar datos por audio con un mini tutorial para que no sea tan tedioso, la carga rapida es lo que mas llama la atencion para que se use la app. Esta app debe ser una mezcla entre organizacion delicada y carga rapida, tambien debe tener recordatorios sobre que a algun alumno le falta una nota, o esta muy mal, cosas asi que ayuden a los profesores. Quiero que te metas en el papel de un profesor de secundaria en la argentina y lo pienses como una app que te salva el dia, dejar de tener anotado todo en un papel o en un bloc de notas. Trabaja con un equipo especializado de subagentes para que te ayuden"
@@ -39,3 +40,5 @@ Assumptions: attendance is off for a new course and on for one that already has 
 - (2026-12-27) New app icon, splash and accent, in line with the drawings.
 - (2026-12-27) User: "usa mi celular para probar"
 - Engram mirror pending: the tool call was refused in auto mode.
+- (2026-12-27) User: "anduvo pero como al no ser una IA es dificil que entienda, mejora para que se entienda todo lo relacionado al dictado"
+- (2026-12-27) T8: about 180 invented phrases tried as the recognizer gives them, without commas; 37 of them stay as tests. Worst defect found: "siete para Sofía y ocho para Bruno" gave Sofía the 8. New: marks said before the name, corrections, a mark for everyone who has none (never replaces one), "también", absent from an assessment, nicknames, homework, past days, things to do. The best of five hypotheses of the recognizer is kept. What is not understood is settled with one touch. Still rules, no AI.
