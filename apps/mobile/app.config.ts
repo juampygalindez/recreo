@@ -43,8 +43,10 @@ const config = {
   },
   plugins: [
     'expo-router',
-    'expo-sqlite',
+    // What is kept on the phone is encrypted: see `src/lib/disk.ts`
+    ['expo-sqlite', { useSQLCipher: true }],
     'expo-secure-store',
+    ['expo-local-authentication', { faceIDPermission: 'Para que solo vos veas los PPI de tus estudiantes.' }],
     [
       'expo-font',
       {
