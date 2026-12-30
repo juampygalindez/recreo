@@ -3,7 +3,8 @@ import { closeKey } from './model.ts';
 import { REACHED_WORDS } from './contents.ts';
 import { EVENTS } from './events.ts';
 import type { C, S } from './queries.ts';
-import { assessments, courses, markValue, notesOf, rawMark, schoolOf, typeName } from './queries.ts';
+import { shortDate } from './dates.ts';
+import { assessments, courses, markValue, rawMark, schoolOf, typeName } from './queries.ts';
 import type { Store } from './store.ts';
 import { category } from './work.ts';
 
@@ -27,41 +28,66 @@ export interface Entry {
   note?: NoteKind;
   state?: Reached;
   away?: AttendanceMark;
+  /** What to say instead of the title, when the title alone misses the point. */
+  headline?: string;
+  /** How many classes a line of `story` stands for, and the day of the first one. */
+  times?: number;
+  from?: string;
 }
 export const AWAY: Record<AttendanceMark, string> = { A: 'Ausente', T: 'Llegó tarde', J: 'Ausente con justificación' };
 export const coursesFor = (db: Store, s: S) => courses(db).filter(c => c.group === s.group);
 
-/** Everything recorded about a student, the newest first. Nothing of a PPI is here: it is read apart, behind the lock. */
-export const timeline = (db: Store, s: S): Entry[] =>
-  db.memo('timeline/' + s.id, () => {
-    const mine = new Map(coursesFor(db, s).map(c => [c.id, c])),
-      L: Entry[] = [];
+export const ENTRY_KINDS: readonly EntryKind[] = ['work', 'attendance', 'mark', 'note', 'content'];
+/** The newest first, and without a date last. */
+export const newest = (a: Entry, b: Entry) => (a.date === b.date ? (a.id < b.id ? 1 : -1) : a.date < b.date ? 1 : -1);
+
+/**
+ * What one table says about a student, in no order. Only between the dates asked for, so that a search does not build
+ * what it is going to drop. Nothing of a PPI is here: it is read apart, behind the lock.
+ */
+export function entriesOf(db: Store, s: S, kind: EntryKind, from = '', to = ''): Entry[] {
+  const mine = db.memo('coursesFor/' + s.group, () => new Map(coursesFor(db, s).map(c => [c.id, c]))),
+    out = (date: string) => date < from || (!!to && (!date || date > to)),
+    L: Entry[] = [];
+  if (kind === 'work')
     for (const x of db.by('work', 'student', s.id)) {
+      if (out(x.date)) continue;
       const c = mine.get(x.course),
-        k = category(db, x.v);
-      if (c && k) L.push({ id: x.id, kind: 'work', date: x.date, student: s, course: c, title: k.name, detail: '', sign: k.sign });
+        k = c && category(db, x.v);
+      if (c && k) L.push({ id: x.id, kind, date: x.date, student: s, course: c, title: k.name, detail: '', sign: k.sign });
     }
+  else if (kind === 'attendance')
     for (const x of db.by('attendance', 'student', s.id)) {
-      const c = mine.get(x.course);
-      if (c) L.push({ id: x.id, kind: 'attendance', date: x.date, student: s, course: c, title: AWAY[x.v], detail: '', away: x.v });
+      const c = !out(x.date) && mine.get(x.course);
+      if (c) L.push({ id: x.id, kind, date: x.date, student: s, course: c, title: AWAY[x.v], detail: '', away: x.v });
     }
-    for (const x of notesOf(db, s.id))
+  else if (kind === 'note')
+    for (const x of db.by('note', 'student', s.id)) {
+      if (out(x.date)) continue;
       L.push({
         id: x.id,
-        kind: 'note',
+        kind,
         date: x.date,
         student: s,
         title: x.kind ? EVENTS[x.kind].name : 'Observación',
         detail: x.text,
         ...(x.kind ? { note: x.kind } : {}),
       });
-    for (const x of db.by('progress', 'student', s.id)) {
+    }
+  else if (kind === 'content') {
+    // The day each content started to be pending, walking from the oldest
+    const open = new Map<string, string>();
+    for (const x of db.by('progress', 'student', s.id).sort((a, b) => (a.date < b.date ? -1 : 1))) {
+      const since = open.get(x.content);
+      if (x.state === 'done') open.delete(x.content);
+      else if (!since) open.set(x.content, x.date);
+      if (out(x.date)) continue;
       const c = mine.get(x.course),
-        content = db.get('content', x.content);
+        content = c && db.get('content', x.content);
       if (c && content)
         L.push({
           id: x.id,
-          kind: 'content',
+          kind,
           date: x.date,
           student: s,
           course: c,
@@ -69,31 +95,82 @@ export const timeline = (db: Store, s: S): Entry[] =>
           detail: x.text ?? '',
           of: content.id,
           state: x.state,
+          ...(x.state === 'done' && since ? { headline: `Logró ${content.name}, que estaba pendiente desde el ${shortDate(since)}` } : {}),
         });
     }
+  } else
     for (const c of mine.values()) {
       const mark = (of: string, date: string, name: string, detail: string) => {
-        const v = rawMark(db, of, s.id),
-          n = markValue(db, c, of, s.id);
-        if (v)
-          L.push({
-            id: `${of}:${s.id}`,
-            kind: 'mark',
-            date,
-            student: s,
-            course: c,
-            title: `${name}: ${v}`,
-            detail,
-            of,
-            ...(n == null ? {} : { n }),
-          });
+        if (out(date)) return;
+        const v = rawMark(db, of, s.id);
+        if (!v) return;
+        const n = markValue(db, c, of, s.id);
+        L.push({
+          id: `${of}:${s.id}`,
+          kind,
+          date,
+          student: s,
+          course: c,
+          title: `${name}: ${v}`,
+          detail,
+          of,
+          ...(n == null ? {} : { n }),
+        });
       };
       for (const a of assessments(db, c.id)) mark(a.id, a.date, a.name, typeName(a));
       schoolOf(db, c).terms.forEach((t, i) => mark(closeKey(c.id, i), t.to, `Cierre del ${t.name}`, ''));
     }
-    // Without a date they go last
-    return L.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-  });
+  return L;
+}
+/** Everything recorded about a student, the newest first. */
+export const timeline = (db: Store, s: S): Entry[] =>
+  db.memo('timeline/' + s.id, () => ENTRY_KINDS.flatMap(k => entriesOf(db, s, k)).sort(newest));
+
+/**
+ * The history as it is read: classes in a row that only say the same sign of work are one line, so that the ordinary
+ * ones do not bury what matters. Anything else that day in that course, or an observation, ends the run.
+ */
+export function story(entries: Entry[]): Entry[] {
+  const days = new Map<string, Entry[]>();
+  for (const e of entries) {
+    const day = days.get(e.date);
+    if (day) day.push(e);
+    else days.set(e.date, [e]);
+  }
+  const out: Entry[] = [],
+    runs = new Map<string, { at: number; title: string; to: string; times: number }>();
+  for (const day of days.values()) {
+    const noted = day.some(e => !e.course);
+    if (noted) runs.clear();
+    for (const e of day) {
+      const course = e.course?.id;
+      if (!course) {
+        out.push(e);
+        continue;
+      }
+      if (e.kind !== 'work' || noted || day.filter(x => x.course?.id === course).length > 1) {
+        runs.delete(course);
+        out.push(e);
+        continue;
+      }
+      const run = runs.get(course);
+      if (run?.title !== e.title) {
+        runs.set(course, { at: out.length, title: e.title, to: e.date, times: 1 });
+        out.push(e);
+        continue;
+      }
+      const times = ++run.times,
+        first = e.date.slice(0, 7) === run.to.slice(0, 7) ? String(+e.date.slice(8)) : shortDate(e.date);
+      out[run.at] = {
+        ...out[run.at]!,
+        times,
+        from: e.date,
+        headline: `${e.title} en ${times} clases, del ${first} al ${shortDate(run.to)}`,
+      };
+    }
+  }
+  return out;
+}
 
 export interface ChangeLine {
   id: string;

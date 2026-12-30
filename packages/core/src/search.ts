@@ -1,5 +1,9 @@
+import type { NoteKind, Reached } from './model.ts';
+import { reached } from './contents.ts';
 import type { C, S } from './queries.ts';
 import { casualName, courseName, courses, fullName, students } from './queries.ts';
+import type { Entry, EntryKind } from './records.ts';
+import { ENTRY_KINDS, entriesOf, newest } from './records.ts';
 import type { Store } from './store.ts';
 import { norm } from './text.ts';
 
@@ -36,4 +40,81 @@ export function searchAll(db: Store, query: string): Hit[] {
       student,
     })),
   ].slice(0, MOST);
+}
+
+/** Every condition given has to hold. */
+export interface EntryFilter {
+  /** Words of the student, the title or the detail. */
+  text?: string;
+  course?: string;
+  from?: string;
+  to?: string;
+  kind?: EntryKind;
+  /** Where the student is today with a content. `open` is not reached yet: in process or pending. */
+  state?: Reached | 'open';
+  content?: string;
+  assessment?: string;
+  /** The word of `typeName`. */
+  type?: string;
+  min?: number;
+  max?: number;
+  /** `plain` is an observation without a kind. */
+  note?: NoteKind | 'plain';
+}
+export interface Found {
+  /** The newest first. */
+  entries: Entry[];
+  /** Whose they are, each one once, by last name. */
+  students: S[];
+}
+/** The one kind of entry a condition can be true of. */
+const kindAsked = (f: EntryFilter): EntryKind | undefined =>
+  f.state || f.content ? 'content' : f.assessment || f.type || f.min != null || f.max != null ? 'mark' : f.note ? 'note' : undefined;
+
+/** Searches the history of every student of the courses chosen. Like the history, it holds nothing of a PPI. */
+export function findEntries(db: Store, f: EntryFilter): Found {
+  return db.memo('find/' + JSON.stringify(f), () => {
+    const only = kindAsked(f),
+      kinds = ENTRY_KINDS.filter(k => (!f.kind || k === f.kind) && (!only || k === only)),
+      chosen = courses(db).filter(c => !f.course || c.id === f.course),
+      // Courses of the same group share their students
+      everybody = new Map(chosen.flatMap(c => students(db, c)).map(s => [s.id, s])),
+      q = words(f.text ?? ''),
+      // Titles repeat a lot: each text is folded once
+      folded = new Map<string, string>(),
+      fold = (t: string) => {
+        let out = folded.get(t);
+        if (out === undefined) folded.set(t, (out = norm(t)));
+        return out;
+      },
+      type = f.type && norm(f.type),
+      entries: Entry[] = [],
+      found: S[] = [];
+    for (const s of everybody.values()) {
+      const name = q.length ? fold(casualName(s)) : '',
+        left = q.filter(w => !name.includes(w)),
+        before = entries.length;
+      for (const kind of kinds)
+        for (const e of entriesOf(db, s, kind, f.from, f.to)) {
+          if (f.course && e.course && e.course.id !== f.course) continue;
+          if (f.content && e.of !== f.content) continue;
+          if (f.assessment && e.of !== f.assessment) continue;
+          if (type && fold(e.detail) !== type) continue;
+          if ((f.min != null || f.max != null) && (e.n == null || e.n < (f.min ?? -Infinity) || e.n > (f.max ?? Infinity))) continue;
+          if (f.note && (e.note ?? 'plain') !== f.note) continue;
+          if (f.state) {
+            const now = reached(db, e.of!, s.id);
+            if (now?.id !== e.id || (f.state === 'open' ? now.state === 'done' : now.state !== f.state)) continue;
+          }
+          if (
+            left.length &&
+            !left.every(w => fold(e.title).includes(w) || fold(e.detail).includes(w) || fold(e.headline ?? '').includes(w))
+          )
+            continue;
+          entries.push(e);
+        }
+      if (entries.length > before) found.push(s);
+    }
+    return { entries: entries.sort(newest), students: found.sort((a, b) => collator.compare(fullName(a), fullName(b))) };
+  });
 }

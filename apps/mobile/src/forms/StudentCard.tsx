@@ -6,6 +6,7 @@ import {
   addStudents,
   assessments,
   casualName,
+  category,
   clean,
   closed,
   courses,
@@ -18,7 +19,7 @@ import {
   fmt,
   fmt1,
   fullName,
-  kindOf,
+  justified,
   leaveCourse,
   logEvent,
   markValue,
@@ -34,7 +35,8 @@ import {
   studentState,
   tally,
   trajectory,
-  usesRoll,
+  typeName,
+  workTally,
 } from '@recreo/core';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -42,14 +44,37 @@ import { useRef, useState } from 'react';
 import { Pressable, View, type TextInputInstance } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Bad, Btn, Confirm, Field, FONT, H2, IconBtn, Input, Labeled, Link, Row, Select, Small, T, Tag, Title, Tools } from '../ui/kit.tsx';
+import { PlanSection } from './PlanSection.tsx';
+import { StudentContents } from './StudentContents.tsx';
+import { Timeline } from './Timeline.tsx';
+import {
+  Bad,
+  Btn,
+  Confirm,
+  Field,
+  FONT,
+  H2,
+  IconBtn,
+  Input,
+  Labeled,
+  Link,
+  Row,
+  Segmented,
+  Select,
+  Small,
+  T,
+  Tag,
+  Title,
+  Tools,
+} from '../ui/kit.tsx';
 import { KIND, KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
 import { Press } from '../ui/motion.tsx';
 import { Tally } from '../ui/recess.tsx';
 import { THEME } from '../ui/theme.ts';
 
-function Trend({ course: c, student: s }: { course: C; student: S }) {
+/** `own` is assessed by their own goals: no pass mark, no line, no red. */
+function Trend({ course: c, student: s, own }: { course: C; student: S; own: boolean }) {
   const db = useDb(),
     school = schoolOf(db, c),
     all = trajectory(db, c, s);
@@ -58,7 +83,7 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
     w = 340,
     h = 150,
     // Only the part of the scale that is used, with the passing line always in it
-    low = Math.max(school.min, Math.floor(Math.min(school.pass, ...pts.map(p => p.n))) - 1),
+    low = Math.max(school.min, Math.floor(Math.min(own ? school.max : school.pass, ...pts.map(p => p.n))) - 1),
     span = school.max - low || 1,
     // Each mark over its name, which is written below
     X = (i: number) => ((i + 0.5) * w) / pts.length,
@@ -66,10 +91,10 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`Evolución: ${pts.map(p => `${p.t} ${fmt(p.n)}`).join(', ')}`}>
       <Svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`}>
-        <Line x1={0} x2={w} y1={Y(school.pass)} y2={Y(school.pass)} stroke={THEME.ink2} strokeWidth={1} strokeDasharray="4 5" />
+        {!own && <Line x1={0} x2={w} y1={Y(school.pass)} y2={Y(school.pass)} stroke={THEME.ink2} strokeWidth={1} strokeDasharray="4 5" />}
         <Path d={`M${pts.map((p, i) => `${X(i)} ${Y(p.n)}`).join('L')}`} stroke={ink} strokeWidth={2} fill="none" />
         {pts.map((p, i) => (
-          <Circle key={`c${i}`} cx={X(i)} cy={Y(p.n)} r={5.5} fill={p.n < school.pass ? THEME.red : ink} />
+          <Circle key={`c${i}`} cx={X(i)} cy={Y(p.n)} r={5.5} fill={!own && p.n < school.pass ? THEME.red : ink} />
         ))}
         {pts.map((p, i) => (
           <SvgText
@@ -119,6 +144,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
     [text, setText] = useState(''),
     [edit, setEdit] = useState<{ id: string; text: string } | null>(null),
     [all, setAll] = useState(false),
+    [part, setPart] = useState<'resumen' | 'contenidos' | 'historia'>('resumen'),
     s = db.get('student', student),
     c = db.get('course', course);
   if (!s || !c) return null;
@@ -131,8 +157,19 @@ export function StudentCard({ student, course }: { student: string; course: stri
     [mood, flag] = FLAG[x.flag],
     due = new Set([...x.missing, ...x.absentAt].map(a => a.id)),
     works = assessments(db, c.id, term),
-    away = usesRoll(db, c) || s.absences ? absences(db, s) : 0,
-    extra = [s.pending.length && `Materias pendientes: ${s.pending.join(', ')}`, away && plural(away, 'falta', 'faltas')].filter(Boolean),
+    away = absences(db, s),
+    excused = justified(db, s),
+    extra = [
+      s.pending.length && `Materias pendientes: ${s.pending.join(', ')}`,
+      away && `${plural(away, 'falta', 'faltas')}${excused ? `, ${plural(excused, 'justificada', 'justificadas')}` : ''}`,
+    ].filter(Boolean),
+    daily = workTally(db, c.id, s.id, school.terms[term]!.from),
+    signs = Object.entries(daily.by)
+      .flatMap(([id, n]) => {
+        const k = category(db, id);
+        return k ? [{ ...k, times: n }] : [];
+      })
+      .sort((a, b) => a.n - b.n),
     // The reason, unless it only says the average again
     why = x.why.startsWith('Promedio') || x.average == null ? '' : x.why,
     add = () => {
@@ -162,171 +199,210 @@ export function StudentCard({ student, course }: { student: string; course: stri
           </Small>
         </View>
       </Row>
-      <View style={{ gap: 4 }}>
-        <Row style={{ gap: 16 }}>
-          <T wide size={56} maxFontSizeMultiplier={1.2} accessibilityLabel={`Promedio ${fmt1(x.average) || 'sin notas'}`}>
-            {fmt1(x.average) || '–'}
-          </T>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Small>Promedio</Small>
-            <Tag mood={mood} text={flag} />
-          </View>
-        </Row>
-        {why ? <T>{why}.</T> : !!x.trend && <T>{TREND[x.trend]}.</T>}
-        {!!extra.length && <Small>{extra.join('. ')}.</Small>}
-      </View>
-      <View style={{ gap: 8 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <H2>Anotar</H2>
-          {NOTE_KINDS.some(k => count[k]) && <Small>{school.terms[term]!.name}</Small>}
-        </Row>
-        <View style={{ flexDirection: 'row', marginHorizontal: -6 }}>
-          {NOTE_KINDS.map(k => (
-            <Kind key={k} kind={k} n={count[k]} onPress={() => log(k)} />
-          ))}
-        </View>
-      </View>
-      <H2>Notas del período</H2>
-      {!works.length && <T color={THEME.ink2}>Todavía no hay evaluaciones en este período.</T>}
-      {!!works.length && (
-        <View>
-          {works.map((a, i) => {
-            const v = rawMark(db, a.id, s.id),
-              n = markValue(db, c, a.id, s.id),
-              wrong = readMark(db, c, a.id, s.id).kind === 'error',
-              low = wrong || (n != null && n < school.pass);
-            return (
-              <Pressable
-                key={a.id}
-                disabled={!!done}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !!done }}
-                accessibilityLabel={`${a.name}: ${v || 'sin nota'}. Cambiar`}
-                onPress={() => {
-                  close();
-                  act({ do: 'mark', course: c.id, of: a.id, student: s.id });
-                }}
-                style={({ pressed }) => [
-                  {
-                    minHeight: 52,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                    borderTopWidth: i ? 1 : 0,
-                    borderColor: THEME.rule,
-                  },
-                  pressed && { opacity: 0.6 },
-                ]}
-              >
-                <View style={{ flex: 1 }}>
-                  <T w="600">{a.name}</T>
-                  <Small>
-                    {kindOf(a) === 'tp' ? 'TP' : 'Prueba'}, {shortDate(a.date)}
-                    {wrong && '. Nota fuera de la escala'}
-                  </Small>
-                </View>
-                {v ? (
-                  <T size={20} wide color={low ? THEME.red : THEME.ink}>
-                    {v}
-                  </T>
-                ) : (
-                  <View>
-                    <Tag mood={due.has(a.id) ? 'warn' : 'plain'} text={due.has(a.id) ? 'Falta la nota' : 'Sin nota'} />
-                  </View>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-      {trajectory(db, c, s).length > 1 && (
-        <View style={{ gap: 8 }}>
-          <Trend course={c} student={s} />
-          <Small>Evolución. La línea punteada marca el {fmt(school.pass)}, con el que aprueba.</Small>
-        </View>
-      )}
-      <H2>Observaciones</H2>
-      {!!notes.length && (
-        <View>
-          {(all ? notes : notes.slice(0, 4)).map((n, i) => (
-            <Row key={n.id} style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.rule, paddingVertical: 8, alignItems: 'flex-start' }}>
-              <View style={{ paddingTop: 4 }}>
-                <KindMark kind={n.kind} size={30} />
+      <Segmented
+        label="Partes de la ficha"
+        value={part}
+        options={
+          [
+            ['resumen', 'Resumen'],
+            ['contenidos', 'Contenidos'],
+            ['historia', 'Historia'],
+          ] as const
+        }
+        onPick={v => setPart(v)}
+      />
+      {part === 'contenidos' && <StudentContents course={c} student={s} />}
+      {part === 'historia' && <Timeline student={s} />}
+      {part === 'resumen' && (
+        <>
+          <View style={{ gap: 4 }}>
+            <Row style={{ gap: 16 }}>
+              <T wide size={56} maxFontSizeMultiplier={1.2} accessibilityLabel={`Promedio ${fmt1(x.average) || 'sin notas'}`}>
+                {fmt1(x.average) || '–'}
+              </T>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Small>Promedio</Small>
+                {!x.own && <Tag mood={mood} text={flag} />}
               </View>
-              {edit?.id === n.id ? (
-                <View style={{ flex: 1, gap: 8 }}>
-                  <Input
-                    autoFocus
-                    value={edit.text}
-                    onChangeText={t => setEdit({ id: n.id, text: t })}
-                    onSubmitEditing={save}
-                    maxLength={600}
-                    returnKeyType="done"
-                    autoCapitalize="sentences"
-                    accessibilityLabel={`Observación del ${shortDate(n.date)}`}
-                  />
-                  <Row style={{ gap: 16 }}>
-                    <Link text="Guardar" onPress={save} />
-                    <Link text="Cancelar" onPress={() => setEdit(null)} />
-                  </Row>
-                </View>
-              ) : (
-                <>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${shortDate(n.date)}: ${n.kind ? `${EVENTS[n.kind].name}. ` : ''}${n.text}. Editar`}
-                    onPress={() => setEdit({ id: n.id, text: n.text })}
-                    style={({ pressed }) => [{ flex: 1, minHeight: 44 }, pressed && { opacity: 0.6 }]}
-                  >
-                    <Small>{shortDate(n.date)}</Small>
-                    <T>{n.text}</T>
-                  </Pressable>
-                  <IconBtn
-                    icon="close"
-                    label={`Borrar la observación del ${shortDate(n.date)}`}
-                    color={THEME.ink2}
-                    onPress={() => {
-                      deleteNote(db, n.id);
-                      toast('Observación borrada.', true);
-                    }}
-                  />
-                </>
-              )}
             </Row>
-          ))}
-        </View>
+            {why ? <T>{why}.</T> : !x.own && !!x.trend && <T>{TREND[x.trend]}.</T>}
+            {!!extra.length && <Small>{extra.join('. ')}.</Small>}
+          </View>
+          <View style={{ gap: 8 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <H2>Anotar</H2>
+              {NOTE_KINDS.some(k => count[k]) && <Small>{school.terms[term]!.name}</Small>}
+            </Row>
+            <View style={{ flexDirection: 'row', marginHorizontal: -6 }}>
+              {NOTE_KINDS.map(k => (
+                <Kind key={k} kind={k} n={count[k]} onPress={() => log(k)} />
+              ))}
+            </View>
+          </View>
+          <View style={{ gap: 4 }}>
+            <H2>Trabajo en clase</H2>
+            {signs.length ? (
+              <T
+                size={20}
+                w="700"
+                accessibilityLabel={`Trabajo en clase del ${school.terms[term]!.name}: ${signs.map(k => `${k.times} ${k.name}`).join(', ')}`}
+              >
+                {signs.map(k => `${k.times} ${k.mark}`).join(', ')}
+              </T>
+            ) : (
+              <T color={THEME.ink2}>Sin marcas en este período. Se cargan desde la clase del día.</T>
+            )}
+            {!!daily.points && (
+              <Small>{daily.points === 1 ? 'Suma 1 punto' : `Suman ${fmt(daily.points)} puntos`} por tus equivalencias.</Small>
+            )}
+          </View>
+          <H2>Notas del período</H2>
+          {!works.length && <T color={THEME.ink2}>Todavía no hay evaluaciones en este período.</T>}
+          {!!works.length && (
+            <View>
+              {works.map((a, i) => {
+                const v = rawMark(db, a.id, s.id),
+                  n = markValue(db, c, a.id, s.id),
+                  wrong = readMark(db, c, a.id, s.id).kind === 'error',
+                  low = !x.own && (wrong || (n != null && n < school.pass));
+                return (
+                  <Pressable
+                    key={a.id}
+                    disabled={!!done}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !!done }}
+                    accessibilityLabel={`${a.name}: ${v || 'sin nota'}. Cambiar`}
+                    onPress={() => {
+                      close();
+                      act({ do: 'mark', course: c.id, of: a.id, student: s.id });
+                    }}
+                    style={({ pressed }) => [
+                      {
+                        minHeight: 52,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 12,
+                        borderTopWidth: i ? 1 : 0,
+                        borderColor: THEME.rule,
+                      },
+                      pressed && { opacity: 0.6 },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <T w="600">{a.name}</T>
+                      <Small>
+                        {typeName(a)}, {shortDate(a.date)}
+                        {wrong && '. Nota fuera de la escala'}
+                      </Small>
+                    </View>
+                    {v ? (
+                      <T size={20} wide color={low ? THEME.red : THEME.ink}>
+                        {v}
+                      </T>
+                    ) : (
+                      <View>
+                        <Tag mood={due.has(a.id) ? 'warn' : 'plain'} text={due.has(a.id) ? 'Falta la nota' : 'Sin nota'} />
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+          {trajectory(db, c, s).length > 1 && (
+            <View style={{ gap: 8 }}>
+              <Trend course={c} student={s} own={x.own} />
+              <Small>{x.own ? 'Evolución.' : `Evolución. La línea punteada marca el ${fmt(school.pass)}, con el que aprueba.`}</Small>
+            </View>
+          )}
+          <H2>Observaciones</H2>
+          {!!notes.length && (
+            <View>
+              {(all ? notes : notes.slice(0, 4)).map((n, i) => (
+                <Row
+                  key={n.id}
+                  style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.rule, paddingVertical: 8, alignItems: 'flex-start' }}
+                >
+                  <View style={{ paddingTop: 4 }}>
+                    <KindMark kind={n.kind} size={30} />
+                  </View>
+                  {edit?.id === n.id ? (
+                    <View style={{ flex: 1, gap: 8 }}>
+                      <Input
+                        autoFocus
+                        value={edit.text}
+                        onChangeText={t => setEdit({ id: n.id, text: t })}
+                        onSubmitEditing={save}
+                        maxLength={600}
+                        returnKeyType="done"
+                        autoCapitalize="sentences"
+                        accessibilityLabel={`Observación del ${shortDate(n.date)}`}
+                      />
+                      <Row style={{ gap: 16 }}>
+                        <Link text="Guardar" onPress={save} />
+                        <Link text="Cancelar" onPress={() => setEdit(null)} />
+                      </Row>
+                    </View>
+                  ) : (
+                    <>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${shortDate(n.date)}: ${n.kind ? `${EVENTS[n.kind].name}. ` : ''}${n.text}. Editar`}
+                        onPress={() => setEdit({ id: n.id, text: n.text })}
+                        style={({ pressed }) => [{ flex: 1, minHeight: 44 }, pressed && { opacity: 0.6 }]}
+                      >
+                        <Small>{shortDate(n.date)}</Small>
+                        <T>{n.text}</T>
+                      </Pressable>
+                      <IconBtn
+                        icon="close"
+                        label={`Borrar la observación del ${shortDate(n.date)}`}
+                        color={THEME.ink2}
+                        onPress={() => {
+                          deleteNote(db, n.id);
+                          toast('Observación borrada.', true);
+                        }}
+                      />
+                    </>
+                  )}
+                </Row>
+              ))}
+            </View>
+          )}
+          {notes.length > 4 && (
+            <Link text={all ? 'Ver menos' : 'Ver más'} accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} />
+          )}
+          <Row style={{ gap: 4 }}>
+            <Input
+              style={{ flex: 1 }}
+              value={text}
+              onChangeText={setText}
+              maxLength={600}
+              placeholder={`Anotá algo sobre ${s.first || s.last}`}
+              accessibilityLabel="Nueva observación"
+              onSubmitEditing={add}
+              returnKeyType="done"
+              autoCapitalize="sentences"
+            />
+            {text.trim() ? (
+              <Btn text="Guardar" onPress={add} />
+            ) : (
+              <IconBtn icon="mic" label="Dictar una observación" color={THEME.blue} onPress={() => act({ do: 'voice', course: c.id })} />
+            )}
+          </Row>
+          <PlanSection course={c} student={s} />
+          <Tools style={{ columnGap: 24, borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 8 }}>
+            <Link
+              text="Redactar su informe"
+              onPress={() => {
+                close();
+                router.navigate({ pathname: '/informes', params: { curso: c.id, estudiante: s.id } });
+              }}
+            />
+            <Link text="Editar datos" onPress={() => show(<StudentForm student={s.id} course={c.id} />)} />
+          </Tools>
+        </>
       )}
-      {notes.length > 4 && (
-        <Link text={all ? 'Ver menos' : 'Ver más'} accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} />
-      )}
-      <Row style={{ gap: 4 }}>
-        <Input
-          style={{ flex: 1 }}
-          value={text}
-          onChangeText={setText}
-          maxLength={600}
-          placeholder={`Anotá algo sobre ${s.first || s.last}`}
-          accessibilityLabel="Nueva observación"
-          onSubmitEditing={add}
-          returnKeyType="done"
-          autoCapitalize="sentences"
-        />
-        {text.trim() ? (
-          <Btn text="Guardar" onPress={add} />
-        ) : (
-          <IconBtn icon="mic" label="Dictar una observación" color={THEME.blue} onPress={() => act({ do: 'voice', course: c.id })} />
-        )}
-      </Row>
-      <Tools style={{ columnGap: 24, borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 8 }}>
-        <Link
-          text="Redactar su informe"
-          onPress={() => {
-            close();
-            router.navigate({ pathname: '/informes', params: { curso: c.id, estudiante: s.id } });
-          }}
-        />
-        <Link text="Editar datos" onPress={() => show(<StudentForm student={s.id} course={c.id} />)} />
-      </Tools>
     </>
   );
 }

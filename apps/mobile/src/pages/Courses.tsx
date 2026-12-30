@@ -82,6 +82,11 @@ export function Courses() {
         </>
       }
     >
+      <Link
+        icon="search"
+        text="Buscar en lo registrado"
+        onPress={() => router.navigate({ pathname: '/buscar', params: { q: query.trim() } })}
+      />
       {query.trim() ? (
         <Results query={query} />
       ) : (
