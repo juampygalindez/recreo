@@ -12,7 +12,6 @@ import {
   fullName,
   issues,
   kindOf,
-  level,
   markValue,
   parseMark,
   plural,
@@ -33,20 +32,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp, useDb } from '../lib/app.tsx';
 import { AssessmentForm } from '../forms/AssessmentForm.tsx';
 import { ImportMarks } from '../forms/ImportMarks.tsx';
-import { Screen } from '../ui/Frame.tsx';
+import { Screen, type Leaf } from '../ui/Frame.tsx';
 import {
   Btn,
   ChipBtn,
   Chips,
   FirstStep,
+  GUTTER,
   Icon,
   IconBtn,
   Input,
+  INSET,
   Line,
   Link,
   RADIUS,
   Row,
   Segmented,
+  SIDE,
   Small,
   T,
   Title,
@@ -57,7 +59,7 @@ import { Press } from '../ui/motion.tsx';
 import { VoiceButton } from '../voice/VoiceButton.tsx';
 import type { Query } from './Course.tsx';
 import { DocButtons, DocView } from './Reports.tsx';
-import { THEME, tone, type Tone } from '../ui/theme.ts';
+import { THEME } from '../ui/theme.ts';
 
 interface TermProps {
   course: C;
@@ -66,8 +68,6 @@ interface TermProps {
 const ROW = 56,
   /** Height of the top bar of `Screen`, without the status bar. */
   BAR = 52;
-/** Level colours, soft enough to sit behind a number. */
-const TINT: Record<string, string> = { n1: `${THEME.n1}80`, n2: `${THEME.n2}90`, n3: `${THEME.n3}90`, n4: `${THEME.n4}80` };
 /** One column at a time and a keypad that walks to the next student by itself. */
 export function Marks({
   course: c,
@@ -76,13 +76,13 @@ export function Marks({
   tabs,
   title,
   tools,
+  leaf,
   q,
-}: TermProps & { field: ReactNode; tabs: ReactNode; title: string; tools?: ReactNode; q: Query }) {
+}: TermProps & { field: ReactNode; tabs: ReactNode; title: string; tools?: ReactNode; leaf: Leaf; q: Query }) {
   const db = useDb(),
     { now, show, toast } = useApp(),
     { height: tall } = useWindowDimensions(),
     insets = useSafeAreaInsets(),
-    ink = tone(c.color),
     school = schoolOf(db, c),
     st = students(db, c),
     evs = assessments(db, c.id, term),
@@ -153,14 +153,14 @@ export function Marks({
     bring = () => show(<ImportMarks course={c.id} term={term} />);
   if (!evs.length && !lock)
     return (
-      <Screen back late ink={ink} title={title} tools={tools} field={field} tabs={tabs}>
+      <Screen back late title={title} tools={tools} field={field} tabs={tabs} leaf={leaf}>
         {terms}
         <FirstStep
           title="Agregá la primera evaluación"
           text="Una prueba, un trabajo práctico, un oral. O traé las notas que ya tenés en Excel."
         >
           <Btn kind="pri" icon="plus" text="Evaluación" onPress={add} />
-          <Btn icon="upload" text="Importar Excel" onPress={bring} style={{ marginTop: 6 }} />
+          <Btn icon="upload" text="Importar Excel" onPress={bring} style={{ marginTop: 8 }} />
         </FirstStep>
       </Screen>
     );
@@ -194,18 +194,17 @@ export function Marks({
     <Screen
       back
       late
-      ink={ink}
       title={title}
       tools={tools}
       field={field}
       tabs={tabs}
+      leaf={leaf}
       scroller={scroller}
       foot={
         !lock && (
           <View onLayout={e => setPad(e.nativeEvent.layout.height)}>
             <Keypad
               course={c.id}
-              ink={ink}
               min={school.min}
               max={school.max}
               who={casualName(who)}
@@ -225,7 +224,7 @@ export function Marks({
         <Chips label="Evaluación" value={of} items={cols} onPick={id => setPick({ of: id, who: '' })}>
           {!lock && <ChipBtn icon="plus" label="Agregar evaluación" onPress={add} />}
         </Chips>
-        <Row style={{ justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 4 }}>
+        <Row style={{ justifyContent: 'space-between', minHeight: 44 }}>
           <Small style={{ flexShrink: 1 }}>
             {about}. {lock ? 'Notas confirmadas' : left ? (left === 1 ? 'Falta 1' : `Faltan ${left}`) : 'Completa'}
           </Small>
@@ -249,8 +248,7 @@ export function Marks({
               name={fullName(x)}
               v={v}
               avg={fmt1(average(db, c, term, x.id)) || '–'}
-              tint={n == null ? '' : (TINT[level(db, c, n)] ?? '')}
-              color={c.color}
+              low={n != null && n < school.pass}
               first={!i}
               on={x === who && !lock}
               min={school.min}
@@ -278,7 +276,7 @@ export function Marks({
           onPress={() => show(<Review course={c} term={term} />)}
         >
           <T style={{ flex: 1 }}>{lock ? 'Notas confirmadas' : 'Revisar y confirmar'}</T>
-          {!lock && L.length > 0 && <Small color={THEME.amber}>{plural(L.length, 'aviso', 'avisos')}</Small>}
+          {!lock && L.length > 0 && <Small color={THEME.blue}>{plural(L.length, 'aviso', 'avisos')}</Small>}
         </Line>
         <Line label="Ver planilla" top onPress={() => show(<DocView kind="planilla" course={c.id} term={term} />)}>
           <T style={{ flex: 1 }}>Ver planilla</T>
@@ -298,8 +296,7 @@ const PadRow = memo(
     name,
     v,
     avg,
-    tint,
-    color,
+    low,
     first,
     on,
     min,
@@ -310,37 +307,35 @@ const PadRow = memo(
     name: string;
     v: string;
     avg: string;
-    tint: string;
-    color: C['color'];
+    low: boolean;
     first: boolean;
     on: boolean;
     min: number;
     max: number;
     onPick(id: string): void;
   }) => {
-    const bad = parseMark(v, min, max).kind === 'error',
-      ink = tone(color);
+    const bad = parseMark(v, min, max).kind === 'error';
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
         accessibilityLabel={`${name}, ${v || 'sin nota'}, promedio ${avg === '–' ? 'sin notas' : avg}`}
         onPress={() => onPick(id)}
-        style={[s.row, first && { borderTopWidth: 0 }, on && { backgroundColor: ink.fill }]}
+        style={[s.row, first && { borderTopWidth: 0 }, on && { backgroundColor: THEME.blueSoft }]}
       >
-        <T w={on ? '800' : '400'} numberOfLines={1} style={{ flex: 1 }}>
+        <T w={on ? '600' : '400'} numberOfLines={1} style={{ flex: 1 }}>
           {name}
         </T>
-        <T size={13} color={THEME.ink2} maxFontSizeMultiplier={1.2}>
+        <T size={14} color={THEME.ink2} maxFontSizeMultiplier={1.2}>
           prom. {avg}
         </T>
         <T
-          size={v ? 17 : 13}
+          size={v ? 16 : 14}
           w="700"
           center
           maxFontSizeMultiplier={1.2}
-          color={on ? ink.on : v ? (bad ? THEME.red : THEME.ink) : THEME.amber}
-          style={[s.mark, { backgroundColor: on ? ink.field : v ? (bad ? THEME.redSoft : tint || THEME.ground2) : THEME.warn }]}
+          color={on || bad ? '#fff' : !v ? THEME.blue : low ? THEME.red : THEME.ink}
+          style={[s.mark, { backgroundColor: bad ? THEME.red : on ? THEME.blue : v ? THEME.ground : THEME.blueSoft }]}
         >
           {v || 'falta'}
         </T>
@@ -350,7 +345,6 @@ const PadRow = memo(
 );
 function Keypad({
   course,
-  ink,
   min,
   max,
   who,
@@ -362,7 +356,6 @@ function Keypad({
   onSkip,
 }: {
   course: string;
-  ink: Tone;
   min: number;
   max: number;
   who: string;
@@ -391,10 +384,10 @@ function Keypad({
         onPressIn={tick}
         onPress={() => onPut(label)}
         give={0.92}
-        style={[s.key, { opacity: off ? 0.35 : 1 }, is && { backgroundColor: ink.field }]}
-        down={{ backgroundColor: is ? ink.field : ink.fill }}
+        style={[s.key, { opacity: off ? 0.35 : 1 }, is && { backgroundColor: THEME.blue }]}
+        down={{ backgroundColor: is ? THEME.blue : THEME.blueSoft }}
       >
-        <T size={23} wide color={is ? ink.on : THEME.ink} maxFontSizeMultiplier={1.2}>
+        <T size={20} wide color={is ? THEME.paper : THEME.ink} maxFontSizeMultiplier={1.2}>
           {label}
         </T>
       </Press>
@@ -406,19 +399,19 @@ function Keypad({
       accessibilityLabel={label}
       onPressIn={tick}
       onPress={run}
-      style={[s.key, main && { backgroundColor: ink.field }]}
+      style={[s.key, main && { backgroundColor: THEME.blue }]}
       down={{ opacity: 0.7 }}
     >
-      <T size={15} w="700" color={main ? ink.on : THEME.ink} center maxFontSizeMultiplier={1.15}>
+      <T w="700" color={main ? THEME.paper : THEME.ink} center numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>
         {label}
       </T>
     </Press>
   );
   return (
     <View style={[s.pad, { paddingBottom: insets.bottom + 10 }]}>
-      <Row style={{ paddingLeft: 4 }}>
+      <Row>
         <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
-          <T size={18} w="700" numberOfLines={1}>
+          <T w="700" numberOfLines={1}>
             {who}
           </T>
           <Small numberOfLines={1}>{what}</Small>
@@ -556,19 +549,28 @@ function Closed({ course: c, term }: TermProps) {
   );
 }
 const s = StyleSheet.create({
-  list: { marginLeft: -10, marginRight: -16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: THEME.rule },
+  list: { marginLeft: -INSET, marginRight: -SIDE, borderTopWidth: 1, borderBottomWidth: 1, borderColor: THEME.rule },
   row: {
     height: ROW,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 14,
+    paddingLeft: INSET,
+    paddingRight: SIDE,
     borderTopWidth: 1,
-    borderColor: THEME.line,
+    borderColor: THEME.rule,
   },
-  mark: { minWidth: 52, borderRadius: 10, paddingVertical: 7, overflow: 'hidden' },
-  issue: { alignItems: 'flex-start', borderTopWidth: 1, borderColor: THEME.line, paddingTop: 10 },
-  pad: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 12, paddingTop: 10, gap: 8 },
+  mark: { minWidth: 52, borderRadius: 10, paddingVertical: 8, overflow: 'hidden' },
+  issue: { alignItems: 'flex-start', borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 12 },
+  pad: {
+    backgroundColor: THEME.paper,
+    borderTopWidth: 1,
+    borderColor: THEME.rule,
+    paddingLeft: GUTTER,
+    paddingRight: SIDE,
+    paddingTop: 12,
+    gap: 8,
+  },
   keys: { flexDirection: 'row', gap: 8 },
-  key: { flex: 1, minHeight: 52, borderRadius: RADIUS, backgroundColor: THEME.ground2, alignItems: 'center', justifyContent: 'center' },
+  key: { flex: 1, minHeight: 52, borderRadius: RADIUS, backgroundColor: THEME.ground, alignItems: 'center', justifyContent: 'center' },
 });

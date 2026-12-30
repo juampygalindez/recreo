@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Scroller, SheetClose, T } from './kit.tsx';
+import { Scroller, SheetClose, SIDE, T } from './kit.tsx';
 import { go, isCalm } from './motion.tsx';
 import { THEME } from './theme.ts';
 
@@ -107,7 +107,7 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): voi
   }, [notice, v]);
   if (!shown) return null;
   return (
-    <View pointerEvents={notice ? 'box-none' : 'none'} style={[s.dock, { bottom: Math.max(insets.bottom + 108, footer.height + 12) }]}>
+    <View pointerEvents={notice ? 'box-none' : 'none'} style={[s.dock, { bottom: Math.max(insets.bottom + 88, footer.height + 12) }]}>
       <Animated.View
         style={[
           s.toast,
@@ -128,7 +128,7 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): voi
               run?.();
             }}
           >
-            <T color={THEME.gold} w="700">
+            <T color={THEME.onBlue} w="700">
               {shown.label}
             </T>
           </Pressable>
@@ -141,13 +141,13 @@ const s = StyleSheet.create({
   shade: { backgroundColor: '#121733' },
   under: { flex: 1, justifyContent: 'flex-end' },
   /** A leaf of a block, bound by its top. */
-  sheet: { flexShrink: 1, backgroundColor: THEME.paper, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
+  sheet: { flexShrink: 1, backgroundColor: THEME.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   grab: { height: 38, alignItems: 'center', paddingTop: 7, gap: 9 },
   holes: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
   hole: { width: 9, height: 9, borderRadius: 9, backgroundColor: '#8790b0' },
   grip: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#c3c9dc' },
-  body: { paddingHorizontal: 18, gap: 14 },
-  dock: { position: 'absolute', left: 14, right: 14, alignItems: 'center' },
+  body: { paddingHorizontal: SIDE, gap: 16 },
+  dock: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',

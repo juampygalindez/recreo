@@ -35,11 +35,11 @@ import { LogSheet } from '../forms/LogSheet.tsx';
 import { ReminderForm } from '../forms/ReminderForm.tsx';
 import { courseUrl, toRoom, useApp, useDb } from '../lib/app.tsx';
 import { Dividers, Screen } from '../ui/Frame.tsx';
-import { Block, Btn, CourseTile, H2, Icon, IconBtn, Line, Link, More, s as kit, Small, T } from '../ui/kit.tsx';
+import { Block, Btn, CourseTile, H2, Icon, IconBtn, Line, Link, More, RADIUS, s as kit, Small, T } from '../ui/kit.tsx';
 import { Face } from '../ui/Maps.tsx';
-import { Press, Slide, useGlide } from '../ui/motion.tsx';
+import { Press, useGlide, useWay } from '../ui/motion.tsx';
 import { Chalk, Hop, Stone, Tally } from '../ui/recess.tsx';
-import { TABLE, THEME, tone } from '../ui/theme.ts';
+import { THEME } from '../ui/theme.ts';
 
 const first = (t: string) => t[0]!.toUpperCase() + t.slice(1);
 /** "38 min", "1 h 20". */
@@ -55,10 +55,7 @@ export function Agenda() {
     { dia } = useLocalSearchParams<{ dia?: string }>(),
     day = dia || now.today,
     isToday = day === now.today,
-    // Which side the new day comes from
-    seen = useRef({ day, from: 1 });
-  if (seen.current.day !== day) seen.current = { day, from: day > seen.current.day ? 1 : -1 };
-  const from = seen.current.from,
+    way = useWay(day),
     go = (d: string) => router.setParams({ dia: d === now.today ? '' : d }),
     step = useRef(go);
   step.current = go;
@@ -92,7 +89,7 @@ export function Agenda() {
               style={s.today}
               down={{ backgroundColor: THEME.blueSoft }}
             >
-              <T size={14.5} w="700" color={THEME.blue}>
+              <T size={14} w="700" color={THEME.blue}>
                 Hoy
               </T>
             </Press>
@@ -101,6 +98,7 @@ export function Agenda() {
         </>
       }
       tabs={<Week day={day} now={now} onPick={go} />}
+      leaf={{ on: day, way }}
     >
       {!all.length ? (
         <>
@@ -108,7 +106,7 @@ export function Agenda() {
           <Btn kind="pri" big text="Ir a mis cursos" onPress={() => router.navigate('/cursos')} />
         </>
       ) : (
-        <Slide on={day} from={from} style={{ gap: 24 }}>
+        <>
           <View {...swipe.panHandlers}>
             {slot ? (
               <Moment slot={slot} running={f!.when === 'now'} onEnter={() => enter(slot.course, slot.turn)} />
@@ -125,7 +123,7 @@ export function Agenda() {
             </>
           )}
           {!isToday && <Link icon="plus" text="Recordatorio para este día" onPress={() => show(<ReminderForm id={null} date={day} />)} />}
-        </Slide>
+        </>
       )}
     </Screen>
   );
@@ -140,19 +138,19 @@ function Week({ day, now, onPick }: { day: string; now: Now; onPick(d: string): 
       return { id, n, label: `${longDate(id)}${id === now.today ? ', hoy' : ''}: ${n ? plural(n, 'clase', 'clases') : 'sin clases'}` };
     });
   return (
-    <Dividers label="Semana" ink={TABLE} items={days} value={day} onPick={onPick}>
+    <Dividers label="Semana" items={days} value={day} onPick={onPick}>
       {(x, on) => {
         const n = days.find(d => d.id === x.id)!.n,
-          color = on ? THEME.blue : n || x.id === now.today ? '#fff' : THEME.onBlue;
+          color = on ? THEME.blue : n || x.id === now.today ? THEME.paper : THEME.onBlue;
         return (
           <View style={s.day}>
-            <T size={13} w="600" color={on ? THEME.blue : THEME.onBlue} maxFontSizeMultiplier={1.15}>
+            <T size={14} w="600" color={on ? THEME.blue : THEME.onBlue} maxFontSizeMultiplier={1.15}>
               {x.id === now.today ? 'Hoy' : first(weekdayLong(weekday(x.id)).slice(0, 3))}
             </T>
-            <T size={19} w={n || on ? '700' : '400'} color={color} maxFontSizeMultiplier={1.15} style={{ fontVariant: ['tabular-nums'] }}>
+            <T size={20} w={n || on ? '600' : '400'} color={color} maxFontSizeMultiplier={1.15} style={{ fontVariant: ['tabular-nums'] }}>
               {+x.id.slice(8)}
             </T>
-            <View style={{ flexDirection: 'row', gap: 3, height: 5 }}>
+            <View style={{ flexDirection: 'row', gap: 4, height: 5 }}>
               {Array.from({ length: Math.min(n, 4) }, (_, k) => (
                 <View key={k} style={{ width: 5, height: 5, borderRadius: 5, backgroundColor: color }} />
               ))}
@@ -163,9 +161,7 @@ function Week({ day, now, onPick }: { day: string; now: Now; onPick(d: string): 
     </Dividers>
   );
 }
-/** Course names go from "5° A" to "4° 2ª Turno tarde": the short ones can be as large as the card allows. */
-const nameSize = (n: string) => (n.length < 5 ? 72 : n.length < 7 ? 48 : n.length < 11 ? 34 : 27);
-/** The class of the moment, with what a teacher tries to remember in the corridor. */
+/** The class of the moment, with what a teacher tries to remember in the corridor: one square of the hopscotch, drawn with the pen. */
 function Moment({ slot, running, onEnter }: { slot: Class; running: boolean; onEnter(): void }) {
   const db = useDb(),
     { now } = useApp(),
@@ -184,31 +180,25 @@ function Moment({ slot, running, onEnter }: { slot: Class; running: boolean; onE
         : left[0]
           ? `${casualName(left[0].who)}: ${EVENTS[left[0].kind!].name.toLowerCase()}${left.length > 1 ? ` y ${left.length - 1} más` : ''}`
           : '';
-  const k = tone(c.color),
-    [size, setSize] = useState({ w: 0, h: 0 });
+  const [size, setSize] = useState({ w: 0, h: 0 });
   return (
     <View
-      style={[s.square, { backgroundColor: k.field }]}
+      style={s.square}
       onLayout={e => setSize({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}
     >
-      {size.w > 0 && <Chalk {...size} part={running ? (t - start) / (end - start) : 0} />}
+      {size.w > 0 && <Chalk {...size} color={THEME.blue} part={running ? (t - start) / (end - start) : 0} />}
       <View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8 }}>
-          <T w="600" color={k.on}>
+          <T w="600" color={THEME.blue}>
             {running ? 'Ahora' : `A las ${slot.from}`}
           </T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            {running && <Icon name="bell" size={17} color={k.on} />}
-            <T w="600" size={15} color={k.on}>
-              {running ? `Timbre en ${span(end - t)}` : `En ${span(start - t)}`}
-            </T>
-          </View>
+          <T color={THEME.ink2}>{running ? `Timbre en ${span(end - t)}` : `En ${span(start - t)}`}</T>
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {/* Course names go from "5° A" to "4° 2ª Turno tarde" */}
           <T
             wide
-            size={nameSize(c.name)}
-            color={k.on}
+            size={c.name.length < 6 ? 56 : 30}
             accessibilityRole="header"
             maxFontSizeMultiplier={1.1}
             style={{ flex: 1, marginLeft: -2 }}
@@ -221,50 +211,34 @@ function Moment({ slot, running, onEnter }: { slot: Class; running: boolean; onE
             </Hop>
           )}
         </View>
+        <T>{[c.subject, schoolOf(db, c).name, slot.room].filter(Boolean).join(', ')}</T>
       </View>
-      <View>
-        <T size={20} w="700" color={k.on}>
-          {c.subject}
-        </T>
-        <T color={k.on2}>{[schoolOf(db, c).name, slot.room].filter(Boolean).join(', ')}</T>
-      </View>
-      <View>
-        <T size={15} color={k.on2}>
-          {last ? 'La última vez' : 'Todavía no anotaste ningún tema'}
-        </T>
+      <View style={{ gap: 4 }}>
+        <Small>{last ? 'La última vez' : 'Todavía no anotaste ningún tema'}</Small>
         {last && (
-          <T w="600" color={k.on} numberOfLines={2}>
+          <T w="600" numberOfLines={2}>
             {last.topic}
           </T>
         )}
-        {!!also && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 6 }}>
-            <Icon name="flag" size={16} color={k.on} />
-            <T size={15} color={k.on} numberOfLines={1} style={{ flexShrink: 1 }}>
-              {also}
-            </T>
-          </View>
-        )}
+        {!!also && <T numberOfLines={2}>{also}</T>}
       </View>
-      {well > 0 && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessible accessibilityLabel={`${well} a favor hoy`}>
-          <Tally n={well} color={k.on} size={24} />
-          <T size={15} color={k.on2}>
-            {well} a favor hoy
-          </T>
-        </View>
-      )}
-      <Press accessibilityLabel={`Abrir la clase de ${groupName(c)}`} onPress={onEnter} style={s.open} down={{ backgroundColor: k.fill }}>
-        <T w="700" size={17} color={k.edge}>
-          Abrir la clase
-        </T>
-      </Press>
+      {well > 0 && <Well n={well} text="a favor hoy" />}
+      <Btn kind="pri" big text="Abrir la clase" accessibilityLabel={`Abrir la clase de ${groupName(c)}`} onPress={onEnter} />
     </View>
   );
 }
+/** What went well, counted with the pen. */
+const Well = ({ n, text }: { n: number; text: string }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} accessible accessibilityLabel={`${n} ${text}`}>
+    <Tally n={n} size={24} />
+    <Small>
+      {n} {text}
+    </Small>
+  </View>
+);
 const Plain = ({ title, children }: { title: string; children: ReactNode }) => (
   <View style={{ gap: 4 }}>
-    <T wide size={34} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
+    <T wide size={30} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
       {title}
     </T>
     <T color={THEME.ink2}>{children}</T>
@@ -287,7 +261,7 @@ function Quiet({ day, list }: { day: string; list: Class[] }) {
   }, [db.rev, now.today]);
   const title = isToday ? (list.length ? 'Listo por hoy' : 'Hoy, libre') : first(weekdayLong(weekday(day)));
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       <Plain title={title}>
         {isToday
           ? next || 'No hay clases en las próximas dos semanas.'
@@ -295,12 +269,7 @@ function Quiet({ day, list }: { day: string; list: Class[] }) {
             ? `${plural(list.length, 'clase', 'clases')} con ${plural(n, 'curso', 'cursos')}, de ${list[0]!.from} a ${list.at(-1)!.to}`
             : `Sin clases, ${relative(day, now.today)}`}
       </Plain>
-      {well > 0 && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessible accessibilityLabel={`${well} a favor`}>
-          <Tally n={well} size={24} />
-          <Small>{well} a favor</Small>
-        </View>
-      )}
+      {well > 0 && <Well n={well} text="a favor" />}
     </View>
   );
 }
@@ -311,13 +280,13 @@ function Pad({ course: c, here }: { course: C; here: boolean }) {
     key = (text: string, label: string, mark: ReactNode, onPress: () => void) => (
       <Press key={text} accessibilityLabel={label} onPress={onPress} give={0.94} style={s.key} down={{ backgroundColor: THEME.ground2 }}>
         <View style={{ height: 26, justifyContent: 'center' }}>{mark}</View>
-        <T size={14.5} w="600" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.2}>
+        <T size={14} w="600" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.2}>
           {text}
         </T>
       </Press>
     );
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       <H2>{here ? `Anotar en ${c.name}` : 'Anotar'}</H2>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Press
@@ -325,11 +294,11 @@ function Pad({ course: c, here }: { course: C; here: boolean }) {
           onPress={() => log('good')}
           give={0.95}
           style={s.hand}
-          down={{ backgroundColor: THEME.goldDown }}
+          down={{ backgroundColor: THEME.blueSoftDown }}
         >
-          <Icon name="hand" size={46} />
+          <Icon name="hand" size={40} color={THEME.blue} />
           <View>
-            <T size={19} w="700">
+            <T size={20} w="700" numberOfLines={1} adjustsFontSizeToFit>
               Participó
             </T>
             <T size={14}>o punto extra</T>
@@ -340,7 +309,7 @@ function Pad({ course: c, here }: { course: C; here: boolean }) {
             {key(
               'Nota',
               'Poner una nota',
-              <T wide size={23} color={THEME.blue} maxFontSizeMultiplier={1}>
+              <T wide size={20} color={THEME.blue} maxFontSizeMultiplier={1}>
                 8
               </T>,
               () => router.navigate(courseUrl(c.id, 'notas')),
@@ -418,12 +387,12 @@ function Hours({
                         <View style={[s.cell, { left: 0, width: 31, backgroundColor: THEME.paper }]} />
                         <View style={[s.cell, { right: 0, width: 31, backgroundColor: THEME.paper }]} />
                       </View>
-                      <View style={[s.text, { paddingVertical: 6 }]}>
+                      <View style={[s.text, { paddingVertical: 8 }]}>
                         <Small>{free < 30 ? `Recreo, ${span(free)}` : `Libre ${span(free)}`}</Small>
                       </View>
                     </View>
                   )}
-                  <Square slot={k} day={day} over={over} on={k === current} hop={i > 0 ? 68 + (free >= 5 ? 40 : 0) : 0} onEnter={onEnter} />
+                  <Square slot={k} day={day} over={over} on={k === current} hop={i > 0 ? 72 + (free >= 5 ? 40 : 0) : 0} onEnter={onEnter} />
                 </Fragment>
               );
             })}
@@ -431,7 +400,7 @@ function Hours({
               <View style={[s.cells, { height: 32 }]}>
                 <View style={[s.cell, s.out]} />
               </View>
-              <Small style={{ paddingTop: 6 }}>Salida, {list.at(-1)!.to}</Small>
+              <Small style={{ paddingTop: 8 }}>Salida, {list.at(-1)!.to}</Small>
             </View>
           </View>
         </View>
@@ -458,7 +427,6 @@ function Square({
   const db = useDb(),
     { now } = useApp(),
     c = k.course,
-    ink = tone(c.color),
     topic = topicOf(db, c.id, day),
     running = on && now.time >= k.from;
   return (
@@ -473,14 +441,14 @@ function Square({
         <View
           style={[
             s.cell,
-            { left: 3, right: 3, backgroundColor: over ? ink.fill : ink.field, justifyContent: 'center', paddingHorizontal: 2 },
+            { left: 3, right: 3, justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? THEME.blue : THEME.paper },
           ]}
         >
           <T
             narrow
             center
             size={20}
-            color={over ? ink.edge : ink.on}
+            color={on ? THEME.paper : over ? THEME.ink2 : THEME.blue}
             numberOfLines={2}
             adjustsFontSizeToFit
             minimumFontScale={0.6}
@@ -538,7 +506,7 @@ function Pending() {
       }
     >
       {!L.length && (
-        <View style={{ paddingVertical: 14, paddingLeft: 10, paddingRight: 16 }}>
+        <View style={kit.inside}>
           <T color={THEME.ink2}>No te queda nada pendiente.</T>
         </View>
       )}
@@ -551,7 +519,7 @@ function Pending() {
           </View>
         );
         return action.do === 'reminderDone' ? (
-          <View key={x.id} style={[kit.line, { paddingLeft: 6 }]}>
+          <View key={x.id} style={[kit.line, { paddingLeft: 8 }]}>
             {i > 0 && <View style={kit.hair} />}
             <Tick label={`Hecho: ${x.title}`} onDone={() => setReminderDone(db, action.id, true)} />
             <Pressable
@@ -626,19 +594,26 @@ function Watching({ list }: { list: Watch[] }) {
   );
 }
 const s = StyleSheet.create({
-  today: { minHeight: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: '#fff' },
-  day: { alignItems: 'center', gap: 1, paddingTop: 11, paddingBottom: 8 },
-  square: { padding: 22, gap: 12, borderRadius: 6, marginRight: -4 },
-  open: { minHeight: 52, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  hand: { flex: 1, minHeight: 156, borderRadius: 14, backgroundColor: THEME.gold, padding: 14, justifyContent: 'space-between', gap: 10 },
+  today: { minHeight: 32, paddingHorizontal: 16, borderRadius: 16, justifyContent: 'center', backgroundColor: THEME.paper },
+  day: { alignItems: 'center', gap: 2, paddingTop: 12, paddingBottom: 8 },
+  square: { paddingHorizontal: 24, paddingVertical: 28, gap: 20 },
+  hand: {
+    flex: 1,
+    minHeight: 160,
+    borderRadius: RADIUS,
+    backgroundColor: THEME.blueSoft,
+    padding: 16,
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   keys: { flex: 1, flexDirection: 'row', gap: 8 },
   key: {
     flex: 1,
-    minHeight: 74,
-    borderRadius: 14,
+    minHeight: 76,
+    borderRadius: RADIUS,
     backgroundColor: THEME.ground,
-    paddingHorizontal: 11,
-    paddingVertical: 11,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
     justifyContent: 'space-between',
     gap: 4,
   },
@@ -646,17 +621,17 @@ const s = StyleSheet.create({
   /** Each square shares its line with the next, as when it is drawn on the ground. */
   cell: { position: 'absolute', top: -1, bottom: -1, borderWidth: 2, borderColor: THEME.blue },
   out: { left: 0, right: 0, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, backgroundColor: THEME.blueSoft },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68 },
-  text: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', borderBottomWidth: 1, borderColor: THEME.rule, paddingVertical: 9 },
-  tick: { width: 26, height: 26, borderRadius: 9, borderWidth: 2, borderColor: THEME.ink2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 72 },
+  text: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', borderBottomWidth: 1, borderColor: THEME.rule, paddingVertical: 12 },
+  tick: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: THEME.ink2 },
   ticked: {
     position: 'absolute',
     left: -2,
     top: -2,
     width: 26,
     height: 26,
-    borderRadius: 9,
-    backgroundColor: THEME.green,
+    borderRadius: 8,
+    backgroundColor: THEME.blue,
     alignItems: 'center',
     justifyContent: 'center',
   },

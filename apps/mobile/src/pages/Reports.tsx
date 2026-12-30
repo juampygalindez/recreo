@@ -23,7 +23,7 @@ import { useApp, useDb } from '../lib/app.tsx';
 import { docToExcel, docToPdf, textToPdf } from '../lib/files.ts';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { Big, Screen } from '../ui/Frame.tsx';
-import { Btn, Input, Labeled, Link, Select, Small, T, Title, Tools } from '../ui/kit.tsx';
+import { Btn, GUTTER, Input, Labeled, Link, Select, SIDE, Small, T, Title, Tools } from '../ui/kit.tsx';
 import { THEME } from '../ui/theme.ts';
 
 const FAILED = 'No se pudo armar el archivo. Probá de nuevo.';
@@ -94,11 +94,11 @@ function Table({ of: d }: { of: Doc }) {
               backgroundColor: i ? undefined : THEME.ground2,
               borderRadius: i ? 0 : 10,
               borderBottomWidth: i ? 1 : 0,
-              borderColor: THEME.line,
+              borderColor: THEME.rule,
             }}
           >
             {r.map((x, k) => (
-              <T key={k} size={15} w={i ? '400' : '700'} style={{ width: wide[k]!, paddingHorizontal: 9, paddingVertical: 8 }}>
+              <T key={k} w={i ? '400' : '700'} style={{ width: wide[k]!, paddingHorizontal: 8, paddingVertical: 8 }}>
                 {text(x)}
               </T>
             ))}
@@ -179,7 +179,7 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
         )
       }
     >
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         <Labeled label="De qué curso">
           <Select label="De qué curso" value={c.id} options={all.map(k => [k.id, courseName(k)] as const)} onPick={id => open(id)} />
         </Labeled>
@@ -216,7 +216,7 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
           <View style={s.paper}>
             {doc ? (
               <>
-                <T w="800" size={18} accessibilityRole="header">
+                <T w="700" accessibilityRole="header">
                   {doc.title}
                 </T>
                 <Small>{doc.subtitle}</Small>
@@ -248,17 +248,15 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
   );
 }
 const s = StyleSheet.create({
-  paper: { backgroundColor: '#fff', borderRadius: 6, borderWidth: 1, borderColor: THEME.line, padding: 18, gap: 6, minHeight: 280 },
+  paper: { gap: 8, minHeight: 280 },
   draft: { borderWidth: 0, paddingHorizontal: 0, paddingVertical: 0, minHeight: 240, textAlignVertical: 'top', lineHeight: 25 },
-  // The room below is for the microphone, which stands out over the tab bar
   foot: {
     flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 32,
-    backgroundColor: '#fff',
+    gap: 12,
+    paddingLeft: GUTTER,
+    paddingRight: SIDE,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderColor: THEME.line,
+    borderColor: THEME.rule,
   },
 });

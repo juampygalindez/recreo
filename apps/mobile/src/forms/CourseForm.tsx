@@ -31,27 +31,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
-import {
-  Bad,
-  Btn,
-  Confirm,
-  CourseTile,
-  Field,
-  H2,
-  Icon,
-  IconBtn,
-  Input,
-  Link,
-  Row,
-  Segmented,
-  Small,
-  T,
-  Tag,
-  TimeField,
-  Title,
-} from '../ui/kit.tsx';
+import { Bad, Btn, Confirm, Field, H2, Icon, IconBtn, Input, Link, Row, Segmented, Small, T, Tag, TimeField, Title } from '../ui/kit.tsx';
 import { Press } from '../ui/motion.tsx';
-import { THEME } from '../ui/theme.ts';
+import { INKS, THEME } from '../ui/theme.ts';
 
 export function CourseForm({ id }: { id: string }) {
   const db = useDb(),
@@ -90,31 +72,35 @@ export function CourseForm({ id }: { id: string }) {
           <Field label="Materia" value={f.subject} onChangeText={subject => set({ ...f, subject })} maxLength={50} />
         </View>
       </Row>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Color" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 }}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Color" style={{ flexDirection: 'row', marginHorizontal: -8 }}>
         {COLORS.map(k => {
           const on = k === f.color;
           return (
-            // Four to a row, so no colour is left alone on the second one
-            <View key={k} style={{ width: '25%', alignItems: 'center' }}>
-              <Press
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={k}
-                onPress={() => set({ ...f, color: k })}
-                style={{ padding: 3, borderRadius: 19, borderWidth: 3, borderColor: on ? THEME.ink : 'transparent' }}
+            <Press
+              key={k}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={k}
+              onPress={() => set({ ...f, color: k })}
+              style={{ width: '12.5%', height: 48, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  backgroundColor: INKS[k],
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
               >
-                <CourseTile name={f.name || c.name} color={k} size={52} />
-                {on && (
-                  <View style={{ position: 'absolute', right: -6, top: -6, borderRadius: 11, padding: 3, backgroundColor: THEME.ink }}>
-                    <Icon name="check" size={14} color="#fff" />
-                  </View>
-                )}
-              </Press>
-            </View>
+                {on && <Icon name="check" size={18} color="#fff" />}
+              </View>
+            </Press>
           );
         })}
       </View>
-      <H2 style={{ marginTop: 6 }}>Horario</H2>
+      <H2 style={{ marginTop: 8 }}>Horario</H2>
       <ModuleField school={schoolOf(db, c)} />
       <Slots course={id} />
       <AttendanceSwitch
@@ -143,7 +129,7 @@ export function AttendanceSwitch({
   onChange(on: boolean): void;
 }) {
   return (
-    <Row style={{ gap: 14, minHeight: 48 }}>
+    <Row style={{ gap: 16, minHeight: 48 }}>
       <View style={{ flex: 1, gap: 2 }}>
         <T w="600">{title}</T>
         <Small>{help}</Small>
@@ -164,8 +150,8 @@ export function Slots({ course }: { course: string }) {
     c = db.get('course', course);
   if (!c) return null;
   return (
-    <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 4, marginHorizontal: -4 }} accessibilityLabel={`Días de ${courseName(c)}`}>
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`Días de ${courseName(c)}`}>
         {[1, 2, 3, 4, 5, 6].map(d => {
           const on = c.slots.some(s => s.day === d);
           return (
@@ -184,7 +170,7 @@ export function Slots({ course }: { course: string }) {
                 backgroundColor: on ? THEME.blue : THEME.ground2,
               }}
             >
-              <T size={15} w={on ? '700' : '500'} color={on ? '#fff' : THEME.ink2} maxFontSizeMultiplier={1.2}>
+              <T size={14} w={on ? '600' : '400'} color={on ? THEME.paper : THEME.ink2} maxFontSizeMultiplier={1.2}>
                 {weekdayShort(d)}
               </T>
             </Pressable>
@@ -200,7 +186,7 @@ export function Slots({ course }: { course: string }) {
           lastOfDay = c.slots[i + 1]?.day !== s.day;
         return (
           // The room is typed in an uncontrolled field, so a slot that changes place needs a new one
-          <View key={`${s.day} ${i} ${s.room}`} style={{ gap: 6, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 6 }}>
+          <View key={`${s.day} ${i} ${s.room}`} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 8 }}>
             <Row>
               <T w="700" style={{ flex: 1, textTransform: 'capitalize' }}>
                 {day}
@@ -257,11 +243,11 @@ const Stepper = ({
   onMore: false | (() => void);
 }) => (
   <Row style={{ flex: 1, gap: 0 }}>
-    <IconBtn icon="minus" label={less} disabled={!onLess} color={onLess ? THEME.ink : THEME.line} onPress={onLess || undefined} />
-    <T size={15} w="600" center style={{ flex: 1 }} accessibilityLiveRegion="polite">
+    <IconBtn icon="minus" label={less} disabled={!onLess} color={onLess ? THEME.ink : THEME.rule} onPress={onLess || undefined} />
+    <T w="600" center style={{ flex: 1 }} accessibilityLiveRegion="polite">
       {text}
     </T>
-    <IconBtn icon="plus" label={more} disabled={!onMore} color={onMore ? THEME.ink : THEME.line} onPress={onMore || undefined} />
+    <IconBtn icon="plus" label={more} disabled={!onMore} color={onMore ? THEME.ink : THEME.rule} onPress={onMore || undefined} />
   </Row>
 );
 /** How long a module lasts in a school: with it, a class is a start time and a number of modules. */
@@ -284,7 +270,7 @@ export function ModuleField({ school }: { school: E }) {
 /** `value` is the only subject the teacher teaches, or null when there are several. */
 export function SubjectChoice({ value, onChange }: { value: string | null; onChange(v: string | null): void }) {
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       <Segmented
         label="Cuántas materias das"
         value={value === null ? 'many' : 'one'}
@@ -338,7 +324,7 @@ export function CourseLine({
         <Btn text="Agregar" onPress={add} />
       </Row>
       {!!text.trim() && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }} accessibilityLiveRegion="polite">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityLiveRegion="polite">
           {L.map((c, i) =>
             !c.ok ? (
               <Bad key={i}>«{c.text}»: empezá con el año, como 3B</Bad>

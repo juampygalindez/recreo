@@ -47,13 +47,13 @@ import { KIND, KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
 import { Press } from '../ui/motion.tsx';
 import { Tally } from '../ui/recess.tsx';
-import { THEME, tone } from '../ui/theme.ts';
+import { THEME } from '../ui/theme.ts';
 
 function Trend({ course: c, student: s }: { course: C; student: S }) {
   const db = useDb(),
     school = schoolOf(db, c),
     all = trajectory(db, c, s);
-  const ink = tone(c.color).edge,
+  const ink = THEME.blue,
     pts = all.slice(-8),
     w = 340,
     h = 164,
@@ -89,7 +89,7 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
             key={`t${i}`}
             x={X(i)}
             y={h - (i % 2 ? 3 : 19)}
-            fontSize={13}
+            fontSize={14}
             fontFamily="Archivo"
             fill={THEME.ink2}
             textAnchor={i === 0 && pts.length > 1 ? 'start' : i === pts.length - 1 && i ? 'end' : 'middle'}
@@ -148,7 +148,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
     };
   return (
     <>
-      <Row style={{ alignItems: 'flex-start', gap: 14 }}>
+      <Row style={{ alignItems: 'flex-start', gap: 16 }}>
         <Face id={s.id} size={72} />
         <View style={{ flex: 1 }}>
           <Title>{casualName(s)}</Title>
@@ -158,8 +158,8 @@ export function StudentCard({ student, course }: { student: string; course: stri
         </View>
       </Row>
       <View style={{ gap: 4 }}>
-        <Row style={{ gap: 14 }}>
-          <T wide size={46} maxFontSizeMultiplier={1.2} accessibilityLabel={`Promedio ${fmt1(x.average) || 'sin notas'}`}>
+        <Row style={{ gap: 16 }}>
+          <T wide size={56} maxFontSizeMultiplier={1.2} accessibilityLabel={`Promedio ${fmt1(x.average) || 'sin notas'}`}>
             {fmt1(x.average) || '–'}
           </T>
           <View style={{ flex: 1, gap: 4 }}>
@@ -170,7 +170,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
         {why ? <T>{why}.</T> : !!x.trend && <T>{TREND[x.trend]}.</T>}
         {!!extra.length && <Small>{extra.join('. ')}.</Small>}
       </View>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <H2>Anotar</H2>
           {NOTE_KINDS.some(k => count[k]) && <Small>Los números son del período</Small>}
@@ -206,9 +206,9 @@ export function StudentCard({ student, course }: { student: string; course: stri
                     minHeight: 52,
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 10,
+                    gap: 12,
                     borderTopWidth: i ? 1 : 0,
-                    borderColor: THEME.line,
+                    borderColor: THEME.rule,
                   },
                   pressed && { opacity: 0.6 },
                 ]}
@@ -235,7 +235,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
         </View>
       )}
       {trajectory(db, c, s).length > 1 && (
-        <View>
+        <View style={{ gap: 8 }}>
           <Trend course={c} student={s} />
           <Small>Evolución. La línea punteada marca el {fmt(school.pass)}, con el que aprueba.</Small>
         </View>
@@ -244,12 +244,12 @@ export function StudentCard({ student, course }: { student: string; course: stri
       {!!notes.length && (
         <View>
           {(all ? notes : notes.slice(0, 4)).map((n, i) => (
-            <Row key={n.id} style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.line, paddingVertical: 6, alignItems: 'flex-start' }}>
+            <Row key={n.id} style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.rule, paddingVertical: 8, alignItems: 'flex-start' }}>
               <View style={{ paddingTop: 4 }}>
                 <KindMark kind={n.kind} size={30} />
               </View>
               {edit?.id === n.id ? (
-                <View style={{ flex: 1, gap: 6 }}>
+                <View style={{ flex: 1, gap: 8 }}>
                   <Input
                     autoFocus
                     value={edit.text}
@@ -260,7 +260,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
                     autoCapitalize="sentences"
                     accessibilityLabel={`Observación del ${shortDate(n.date)}`}
                   />
-                  <Row style={{ gap: 18 }}>
+                  <Row style={{ gap: 16 }}>
                     <Link text="Guardar" onPress={save} />
                     <Link text="Cancelar" onPress={() => setEdit(null)} />
                   </Row>
@@ -309,10 +309,10 @@ export function StudentCard({ student, course }: { student: string; course: stri
         {text.trim() ? (
           <Btn text="Guardar" onPress={add} />
         ) : (
-          <IconBtn icon="mic" label="Dictar una observación" color={THEME.red} onPress={() => act({ do: 'voice', course: c.id })} />
+          <IconBtn icon="mic" label="Dictar una observación" color={THEME.blue} onPress={() => act({ do: 'voice', course: c.id })} />
         )}
       </Row>
-      <Tools style={{ columnGap: 22, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 6 }}>
+      <Tools style={{ columnGap: 24, borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 8 }}>
         <Link
           text="Redactar su informe"
           onPress={() => {
@@ -332,16 +332,16 @@ function Kind({ kind: k, n, onPress }: { kind: NoteKind; n: number; onPress(): v
       accessibilityLabel={`Anotar ${EVENTS[k].name.toLowerCase()}${n ? `. ${n} en el período` : ''}`}
       onPress={onPress}
       give={0.92}
-      style={{ flex: 1, minHeight: 88, alignItems: 'center', gap: 4, paddingVertical: 6, borderRadius: 14 }}
+      style={{ flex: 1, minHeight: 88, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 14 }}
       down={{ backgroundColor: THEME.ground }}
     >
       <KindMark kind={k} size={40} />
-      <T narrow size={13.5} center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}>
+      <T narrow size={14} center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}>
         {KIND[k].short}
       </T>
       <View style={{ minHeight: 20 }}>
         {n > 10 ? (
-          <T size={16} w="800" maxFontSizeMultiplier={1.15}>
+          <T w="700" maxFontSizeMultiplier={1.15}>
             {n}
           </T>
         ) : (
@@ -456,10 +456,10 @@ export function LeftList({ course: c }: { course: C }) {
       />
       {open &&
         L.map(s => (
-          <View key={s.id} style={{ borderTopWidth: 1, borderColor: THEME.line, paddingTop: 8 }}>
+          <View key={s.id} style={{ borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 8 }}>
             <T w="600">{fullName(s)}</T>
             <Small>desde el {shortDate(s.left)}</Small>
-            <Row style={{ gap: 22 }}>
+            <Row style={{ gap: 24 }}>
               <Link
                 text="Reincorporar"
                 accessibilityLabel={`Reincorporar a ${casualName(s)}`}

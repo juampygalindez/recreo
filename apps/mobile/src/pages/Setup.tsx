@@ -26,8 +26,8 @@ import { SERVER, startDemo } from '../lib/session.ts';
 import { AttendanceSwitch, CourseLine, ModuleField, Slots, SubjectChoice } from '../forms/CourseForm.tsx';
 import { FullImport } from '../forms/RosterForm.tsx';
 import { Big, Brand, Paper } from '../ui/Frame.tsx';
-import { Btn, Card, CourseTile, H2, Icon, Input, Link, Row, Scroller, Small, T } from '../ui/kit.tsx';
-import { Slide } from '../ui/motion.tsx';
+import { Btn, CourseTile, GUTTER, H2, Icon, Input, Link, Row, Scroller, SIDE, Small, T } from '../ui/kit.tsx';
+import { useWay } from '../ui/motion.tsx';
 import { Hopscotch } from '../ui/recess.tsx';
 import { THEME } from '../ui/theme.ts';
 
@@ -43,7 +43,7 @@ const Token = ({ text, onRemove }: { text: string; onRemove(): void }) => (
       gap: 8,
       minHeight: 44,
       maxWidth: '100%',
-      paddingHorizontal: 14,
+      paddingHorizontal: 16,
       borderRadius: 22,
       backgroundColor: THEME.ground2,
     }}
@@ -69,8 +69,7 @@ export function Setup() {
     scroller = useRef<ScrollViewInstance>(null),
     // The hopscotch is drawn when the app is first seen, not every time the step is gone back to
     fall = useRef(true),
-    // Which side the new step comes from
-    [from, setFrom] = useState(1);
+    way = useWay(step);
   const [name, setName] = useState(''),
     [lines, setLines] = useState<Record<string, string>>({}),
     [subject, setSubject] = useState(() => onlySubject(db));
@@ -79,7 +78,6 @@ export function Setup() {
     if (step) fall.current = false;
   }, [step]);
   const move = (n: number) => {
-    setFrom(n > step ? 1 : -1);
     db.setMeta(n > 3 ? { setup: 'done' } : { setup: 'open', step: String(n) });
   };
   const add = () => {
@@ -127,25 +125,24 @@ export function Setup() {
       <View style={{ height: insets.top, backgroundColor: THEME.blue }} />
       <Scroller ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
         <View style={s.field}>
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: 12 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <Brand color="#fff" />
               {step === 0 && <Hopscotch size={104} fresh={fall.current} />}
             </Row>
-            <Big size={28} sub={sub}>
-              {title}
-            </Big>
+            <Big sub={sub}>{title}</Big>
           </View>
-          <Row style={{ gap: 6 }}>
+          <Row style={{ gap: 8 }}>
             {STEPS.map((t, i) => (
               <View key={t} style={{ flex: 1, gap: 4 }} accessible accessibilityState={{ selected: i === step }}>
-                <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? '#fff' : THEME.blueDown }} />
+                <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? THEME.paper : THEME.blueDown }} />
                 <T
-                  size={13}
-                  w={i === step ? '700' : '500'}
-                  color={i === step ? '#fff' : THEME.onBlue}
+                  size={14}
+                  w={i === step ? '600' : '400'}
+                  color={i === step ? THEME.paper : THEME.onBlue}
                   maxFontSizeMultiplier={1.15}
                   numberOfLines={1}
+                  adjustsFontSizeToFit
                 >
                   {t}
                 </T>
@@ -153,8 +150,8 @@ export function Setup() {
             ))}
           </Row>
         </View>
-        <Paper over={THEME.blue}>
-          <Slide on={String(step)} from={from} style={{ gap: 16 }}>
+        <Paper leaf={{ on: String(step), way }}>
+          <View style={{ gap: 24 }}>
             {step === 0 && (
               <>
                 <Row>
@@ -206,7 +203,7 @@ export function Setup() {
               <>
                 <SubjectChoice value={subject} onChange={setSubject} />
                 {S.map(x => (
-                  <Card key={x.id}>
+                  <View key={x.id} style={{ gap: 12 }}>
                     <H2>{x.name}</H2>
                     <CourseLine school={x} subject={subject} text={lines[x.id] ?? ''} onText={t => setLines(o => ({ ...o, [x.id]: t }))} />
                     {coursesOf(db, x.id).length > 0 && (
@@ -223,41 +220,41 @@ export function Setup() {
                         ))}
                       </Tokens>
                     )}
-                  </Card>
+                  </View>
                 ))}
               </>
             )}
             {step === 2 && (
-              <Card style={{ gap: 0, paddingVertical: 4 }}>
+              <View>
                 {L.map((c, i) => (
                   <ListRow key={c.id} course={c} first={!i} onLoad={() => act({ do: 'roster', course: c.id })} />
                 ))}
-              </Card>
+              </View>
             )}
             {step === 3 && (
               <>
-                <Card>
+                <View>
                   <AttendanceSwitch
                     title="¿Tomás asistencia vos?"
                     help="Vale para todos tus cursos. Después lo cambiás en cada uno."
                     value={L.length > 0 && L.every(c => usesRoll(db, c))}
                     onChange={on => L.forEach(c => setRoll(db, c.id, on))}
                   />
-                </Card>
+                </View>
                 {S.filter(x => coursesOf(db, x.id).length).map(x => (
-                  <View key={x.id} style={{ gap: 10 }}>
+                  <View key={x.id} style={{ gap: 12 }}>
                     <H2>{x.name}</H2>
                     <ModuleField school={x} />
                     {coursesOf(db, x.id).map(c => (
-                      <Card key={c.id}>
+                      <View key={c.id} style={{ gap: 12 }}>
                         <Row>
                           <CourseTile name={c.name} color={c.color} size={36} />
-                          <H2 size={17} style={{ flex: 1 }}>
+                          <H2 size={16} style={{ flex: 1 }}>
                             {courseName(c)}
                           </H2>
                         </Row>
                         <Slots course={c.id} />
-                      </Card>
+                      </View>
                     ))}
                   </View>
                 ))}
@@ -267,10 +264,12 @@ export function Setup() {
                 </Row>
               </>
             )}
-          </Slide>
+          </View>
         </Paper>
       </Scroller>
-      <Row style={{ backgroundColor: '#fff', padding: 12, paddingBottom: insets.bottom + 12 }}>
+      <Row
+        style={{ backgroundColor: THEME.paper, paddingLeft: GUTTER, paddingRight: SIDE, paddingTop: 12, paddingBottom: insets.bottom + 12 }}
+      >
         {step > 0 && <Btn big kind="soft" text="Atrás" onPress={() => move(step - 1)} />}
         <Btn
           big
@@ -287,7 +286,7 @@ function ListRow({ course: c, first, onLoad }: { course: C; first: boolean; onLo
   const db = useDb(),
     n = students(db, c).length;
   return (
-    <Row style={{ borderTopWidth: first ? 0 : 1, borderColor: THEME.line, paddingVertical: 10 }}>
+    <Row style={{ borderTopWidth: first ? 0 : 1, borderColor: THEME.rule, paddingVertical: 12 }}>
       <CourseTile name={c.name} color={c.color} size={40} />
       <View style={{ flex: 1 }}>
         <T w="600">{c.subject}</T>
@@ -302,5 +301,5 @@ function ListRow({ course: c, first, onLoad }: { course: C; first: boolean; onLo
   );
 }
 const s = StyleSheet.create({
-  field: { backgroundColor: THEME.blue, paddingHorizontal: 20, paddingVertical: 14, paddingTop: 10, gap: 14 },
+  field: { backgroundColor: THEME.blue, paddingLeft: GUTTER, paddingRight: SIDE, paddingTop: 12, paddingBottom: 20, gap: 20 },
 });

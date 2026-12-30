@@ -41,8 +41,8 @@ import { AssessmentForm } from '../forms/AssessmentForm.tsx';
 import { LogSheet } from '../forms/LogSheet.tsx';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Block, Btn, Card, Chips, Field, H2, Icon, IconBtn, Input, Line, More, Link, Row, Small, T, Tag } from '../ui/kit.tsx';
-import { KIND, KindMark } from '../ui/kinds.tsx';
+import { Block, Btn, Chips, Field, H2, Icon, IconBtn, Input, Line, Link, More, RADIUS, Row, s as kit, Small, T, Tag } from '../ui/kit.tsx';
+import { KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
 import { Press } from '../ui/motion.tsx';
 import { THEME } from '../ui/theme.ts';
@@ -77,7 +77,7 @@ export function RollAction({ course: c, turn }: { course: C; turn: number }) {
   if (!n.total) return null;
   return rollTaken(db, c.id, now.today, turn) ? (
     <View style={s.done}>
-      <Icon name="check" color={THEME.green} />
+      <Icon name="check" color={THEME.blue} />
       <T w="600" style={{ flex: 1 }}>
         Lista tomada: {plural(n.present, 'presente', 'presentes')}
       </T>
@@ -149,7 +149,7 @@ function Pad({ course: c }: { course: C }) {
     key = (text: string, label: string, icon: IconName, color: string, onPress: () => void) => (
       <Press accessibilityLabel={label} onPress={onPress} give={0.94} style={s.key} down={{ backgroundColor: THEME.ground2 }}>
         <Icon name={icon} color={color} />
-        <T narrow size={16.5} w="600" center numberOfLines={2} maxFontSizeMultiplier={1.2}>
+        <T narrow w="600" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
           {text}
         </T>
       </Press>
@@ -161,10 +161,10 @@ function Pad({ course: c }: { course: C }) {
         onPress={() => log('good')}
         give={0.95}
         style={s.hand}
-        down={{ backgroundColor: THEME.goldDown }}
+        down={{ backgroundColor: THEME.blueSoftDown }}
       >
-        <Icon name="hand" size={40} />
-        <T size={18} w="700" maxFontSizeMultiplier={1.2}>
+        <Icon name="hand" size={40} color={THEME.blue} />
+        <T size={20} w="700" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
           Participó
         </T>
       </Press>
@@ -174,8 +174,8 @@ function Pad({ course: c }: { course: C }) {
           {key('Conducta', 'Anotar un llamado de atención', 'alert', THEME.red, () => log('conduct'))}
         </View>
         <View style={s.keys}>
-          {key('Le cuesta', 'Anotar a quién le cuesta el tema', 'help', KIND.help.fg, () => log('help'))}
-          {key('Dictar', 'Dictar o escribir otra cosa', 'mic', THEME.red, () => act({ do: 'voice', course: c.id }))}
+          {key('Le cuesta', 'Anotar a quién le cuesta el tema', 'help', THEME.blue, () => log('help'))}
+          {key('Dictar', 'Dictar o escribir otra cosa', 'mic', THEME.blue, () => act({ do: 'voice', course: c.id }))}
         </View>
       </View>
     </View>
@@ -263,7 +263,7 @@ function Works({ course: c, due, onAdd }: { course: C; due: Watch[]; onAdd(): vo
         );
       })}
       {!next.length && !rows.length && (
-        <View style={{ paddingVertical: 14, paddingLeft: 10, paddingRight: 16 }}>
+        <View style={kit.inside}>
           <T color={THEME.ink2}>Nada pendiente de corregir ni programado.</T>
         </View>
       )}
@@ -285,17 +285,17 @@ function Topics({ course: c }: { course: C }) {
     toast('Tema guardado.', true);
   };
   return (
-    <Card>
-      <View style={{ gap: 2 }}>
+    <View style={{ gap: 16 }}>
+      <View style={{ gap: 4 }}>
         <Small>{past[0] ? `La última clase, ${relative(past[0].date, now.today)}` : 'La última clase'}</Small>
-        <T size={18} w="600">
+        <T size={20} w="600">
           {past[0]?.text ?? 'Todavía no anotaste ningún tema.'}
         </T>
       </View>
       {open &&
         past.slice(1).map(x => (
           <Fragment key={x.date}>
-            <View style={{ height: 1, backgroundColor: THEME.line }} />
+            <View style={{ height: 1, backgroundColor: THEME.rule }} />
             <View>
               <Small>{first(longDate(x.date))}</Small>
               <T>{x.text}</T>
@@ -306,8 +306,8 @@ function Topics({ course: c }: { course: C }) {
         <Link icon={open ? 'minus' : 'list'} text={open ? 'Ver menos' : 'Temas anteriores'} onPress={() => setOpen(!open)} />
       )}
       <Seen course={c} />
-      <View style={{ gap: 6 }}>
-        <T w="600" size={14.5} color={THEME.ink2}>
+      <View style={{ gap: 8 }}>
+        <T w="600" size={14} color={THEME.ink2}>
           Tema de hoy
         </T>
         <Row style={{ gap: 4 }}>
@@ -325,7 +325,7 @@ function Topics({ course: c }: { course: C }) {
           <IconBtn icon="mic" label="Dictar el tema" color={THEME.blue} onPress={() => act({ do: 'voice', course: c.id })} />
         </Row>
       </View>
-    </Card>
+    </View>
   );
 }
 /** The field for the last class, when nobody wrote down what was seen. */
@@ -355,26 +355,23 @@ function Seen({ course: c }: { course: C }) {
   );
 }
 const s = StyleSheet.create({
-  hand: { flex: 1, borderRadius: 14, backgroundColor: THEME.gold, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 8 },
+  hand: { flex: 1, borderRadius: RADIUS, backgroundColor: THEME.blueSoft, justifyContent: 'space-between', gap: 8, padding: 16 },
   keys: { flexDirection: 'row', gap: 8 },
   key: {
     flex: 1,
-    minHeight: 68,
-    borderRadius: 14,
+    minHeight: 76,
+    borderRadius: RADIUS,
     backgroundColor: THEME.ground,
-    alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     gap: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 8,
+    padding: 12,
   },
   done: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     minHeight: 54,
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    backgroundColor: THEME.paper,
+    borderRadius: RADIUS,
   },
 });

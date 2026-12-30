@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
 import { api, deleteAccount, enter, flush, leave, leaveDemo, SERVER } from '../lib/session.ts';
 import { Big, Screen } from '../ui/Frame.tsx';
-import { Bad, BLOCK, Btn, Confirm, Field, Line, Link, Small, T, Title, Tools, Warn } from '../ui/kit.tsx';
+import { Bad, RADIUS, Btn, Confirm, Field, Line, Link, Small, T, Title, Tools, Warn } from '../ui/kit.tsx';
 import { THEME } from '../ui/theme.ts';
 
 /** One submit at a time, with the error in words next to the button. */
@@ -164,7 +164,7 @@ function Door({ old }: { old: User | null }) {
       {sent ? (
         <T accessibilityLiveRegion="polite">Si ese correo tiene una cuenta, en unos minutos llega el enlace. Fijate también en spam.</T>
       ) : (
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: 16 }}>
           {mode === 'up' && (
             <Field
               label="Tu nombre"
@@ -277,7 +277,7 @@ function Mine({ user }: { user: User }) {
       {/* The ways out stay quiet, at the end */}
       <View style={{ marginTop: 'auto', gap: 8 }}>
         <Small>{user.email}</Small>
-        <View style={{ backgroundColor: '#fff', borderRadius: BLOCK, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: THEME.paper, borderRadius: RADIUS, overflow: 'hidden' }}>
           <Line label="Salir de este teléfono" onPress={() => !busy && void out()}>
             <View style={{ flex: 1 }}>
               <T w="600">{busy ? 'Subiendo lo último…' : 'Salir de este teléfono'}</T>

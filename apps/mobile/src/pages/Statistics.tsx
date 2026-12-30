@@ -25,12 +25,12 @@ import { Animated, Pressable, ScrollView, StyleSheet, View, type ScrollViewInsta
 import { LogSheet } from '../forms/LogSheet.tsx';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { courseUrl, useApp, useDb } from '../lib/app.tsx';
-import { Big, Screen } from '../ui/Frame.tsx';
-import { Block, Btn, Card, FirstStep, Line, Link, More, s as kit, Segmented, Small, T } from '../ui/kit.tsx';
+import { Big, LEAF, Screen } from '../ui/Frame.tsx';
+import { Block, Btn, FirstStep, GUTTER, INSET, Line, Link, More, s as kit, Segmented, SIDE, Small, T } from '../ui/kit.tsx';
 import { KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
-import { go, isCalm, Press } from '../ui/motion.tsx';
-import { THEME, tone } from '../ui/theme.ts';
+import { go, isCalm, Press, useWay } from '../ui/motion.tsx';
+import { THEME } from '../ui/theme.ts';
 
 /** How one course is doing. Each block says its conclusion first; the chart is the proof. */
 export function Statistics({ q }: { q: { curso?: string } }) {
@@ -39,7 +39,8 @@ export function Statistics({ q }: { q: { curso?: string } }) {
     all = courses(db),
     c = all.find(x => x.id === q.curso) ?? focus(db, now)?.course ?? all[0],
     // Here and not in the chart: the bars grow once, when the page is first seen
-    grow = useRef(new Animated.Value(isCalm() ? 1 : 0)).current;
+    grow = useRef(new Animated.Value(isCalm() ? 1 : 0)).current,
+    way = useWay(c ? all.indexOf(c) : 0);
   useEffect(() => {
     go(grow, 1, 320, { delay: 90 }).start();
   }, [grow]);
@@ -51,9 +52,8 @@ export function Statistics({ q }: { q: { curso?: string } }) {
         </FirstStep>
       </Screen>
     );
-  const k = tone(c.color);
   return (
-    <Screen ink={k} title={schoolOf(db, c).name} field={<Big ink={k}>Estadísticas</Big>} tabs={<Courses list={all} chosen={c} />}>
+    <Screen title={schoolOf(db, c).name} field={<Big>Estadísticas</Big>} tabs={<Courses list={all} chosen={c} />} leaf={{ on: c.id, way }}>
       {students(db, c).length ? <Report key={c.id} course={c} grow={grow} /> : <NoStudents course={c} />}
     </Screen>
   );
@@ -63,8 +63,7 @@ export function Statistics({ q }: { q: { curso?: string } }) {
 function Courses({ list, chosen }: { list: C[]; chosen: C }) {
   const row = useRef<ScrollViewInstance>(null),
     places = useRef<Record<string, number>>({}),
-    k = tone(chosen.color),
-    reveal = () => row.current?.scrollTo({ x: Math.max(0, (places.current[chosen.id] ?? 0) - 16), animated: false });
+    reveal = () => row.current?.scrollTo({ x: Math.max(0, (places.current[chosen.id] ?? 0) - GUTTER), animated: false });
   useEffect(() => {
     reveal();
   }, [chosen.id]);
@@ -75,7 +74,7 @@ function Courses({ list, chosen }: { list: C[]; chosen: C }) {
       showsHorizontalScrollIndicator={false}
       accessibilityLabel="Curso"
       style={{ flexGrow: 0 }}
-      contentContainerStyle={{ gap: 3, paddingHorizontal: 12 }}
+      contentContainerStyle={{ gap: 4, paddingLeft: GUTTER, paddingRight: SIDE }}
     >
       {list.map(x => {
         const on = x.id === chosen.id;
@@ -89,9 +88,9 @@ function Courses({ list, chosen }: { list: C[]; chosen: C }) {
               places.current[x.id] = e.nativeEvent.layout.x;
               if (on) reveal();
             }}
-            style={[s.course, on ? s.chosen : { backgroundColor: k.on === '#ffffff' ? '#ffffff24' : '#171a2c17' }]}
+            style={[s.course, on ? s.chosen : { backgroundColor: LEAF }]}
           >
-            <T size={15} w={on ? '700' : '500'} color={on ? THEME.ink : k.on}>
+            <T w={on ? '600' : '400'} color={on ? THEME.blue : '#fff'}>
               {courseName(x)}
             </T>
           </Press>
@@ -114,7 +113,7 @@ function Report({ course: c, grow }: { course: C; grow: Animated.Value }) {
       router.navigate(courseUrl(c.id, 'notas', { ...q, ...(term !== current ? { periodo: String(term + 1) } : {}) }));
   return (
     <>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 24 }}>
         {terms.length > 1 && (
           <Segmented label="Período" value={term} options={terms.map((t, i) => [i, t.name] as const)} onPick={v => setTerm(v)} />
         )}
@@ -165,16 +164,14 @@ function Passing({ course: c, term }: { course: C; term: number }) {
     below = students(db, c).filter(st => x.below.some(b => b.s.id === st.id));
   return (
     <>
-      <Card>
+      <View style={{ gap: 16 }}>
         <View
           accessible
           accessibilityRole="header"
           accessibilityLabel={`${verb} ${x.passing} de ${x.list.length}. El promedio del curso es ${fmt1(x.mean)}. Se aprueba con ${fmt(p)}.`}
         >
-          <T size={18} w="700">
-            {verb}
-          </T>
-          <T wide size={48} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>
+          <Small>{verb}</Small>
+          <T wide size={56} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>
             {x.passing} de {x.list.length}
           </T>
           <T color={THEME.ink2}>
@@ -191,9 +188,9 @@ function Passing({ course: c, term }: { course: C; term: number }) {
             <View key={k} style={{ flex: n[k], backgroundColor: FILL[k], marginLeft: k === line && k !== shown[0] ? 6 : 0 }} />
           ))}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 8 }}>
           {shown.map(k => (
-            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ width: 12, height: 12, borderRadius: 4, backgroundColor: FILL[k] }} />
               <T size={14} color={THEME.ink2}>
                 {words[k]}
@@ -205,7 +202,7 @@ function Passing({ course: c, term }: { course: C; term: number }) {
           ))}
         </View>
         {below.length > 0 && <Link text={open ? 'Ocultar' : 'Ver quiénes no aprueban'} onPress={() => setOpen(!open)} />}
-      </Card>
+      </View>
       {open && below.length > 0 && (
         <View style={kit.list}>
           {below.map((st, i) => (
@@ -273,7 +270,7 @@ function Weekly({ course: c, grow }: { course: C; grow: Animated.Value }) {
       : `${here ? `Esta semana, ${well(here)}` : 'Esta semana, nada a favor todavía'}. La pasada, ${L[last - 1]!.good}`;
   return (
     <Block title={title}>
-      <View style={[s.inside, { gap: 12 }]}>
+      <View style={kit.inside}>
         <View style={{ flexDirection: 'row' }}>
           {L.map((w, i) => (
             <Pressable
@@ -284,7 +281,7 @@ function Weekly({ course: c, grow }: { course: C; grow: Animated.Value }) {
               onPress={() => setPicked(i === picked ? null : i)}
               style={[s.week, i === picked && { backgroundColor: THEME.ground }]}
             >
-              <T size={13} w="700" maxFontSizeMultiplier={1.15}>
+              <T size={14} w="700" maxFontSizeMultiplier={1.15}>
                 {w.good || ' '}
               </T>
               <View style={s.plot}>
@@ -293,8 +290,8 @@ function Weekly({ course: c, grow }: { course: C; grow: Animated.Value }) {
                 />
               </View>
               <T
-                size={13}
-                w={i === last ? '700' : '400'}
+                size={14}
+                w={i === last ? '600' : '400'}
                 color={i === last ? THEME.ink : THEME.ink2}
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.1}
@@ -312,7 +309,7 @@ function Weekly({ course: c, grow }: { course: C; grow: Animated.Value }) {
         {others.length ? (
           <View style={{ gap: 8 }}>
             {others.map(([kind, text]) => (
-              <View key={kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View key={kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <KindMark kind={kind} size={28} />
                 <T style={{ flex: 1 }}>{text}</T>
               </View>
@@ -340,7 +337,7 @@ function Spread({ course: c, term }: { course: C; term: number }) {
         : `Lo más común es un promedio de ${common.join(' o ')}`;
   return (
     <Block title={title}>
-      <View style={[s.inside, { gap: 10 }]}>
+      <View style={kit.inside}>
         <View
           style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}
           accessible
@@ -351,12 +348,12 @@ function Spread({ course: c, term }: { course: C; term: number }) {
             <Fragment key={i}>
               {i + 1 === Math.floor(p) && <View style={s.pass} />}
               <View style={{ flex: 1, alignItems: 'center' }}>
-                <T size={13} w="700" maxFontSizeMultiplier={1.15}>
+                <T size={14} w="700" maxFontSizeMultiplier={1.15}>
                   {n || ' '}
                 </T>
                 <View style={[s.bar, { height: (n / most) * TALL, backgroundColor: FILL[level(db, c, i + 1)] }]} />
-                <View style={{ alignSelf: 'stretch', height: 1, backgroundColor: THEME.line }} />
-                <T size={13} color={THEME.ink2} maxFontSizeMultiplier={1.15}>
+                <View style={{ alignSelf: 'stretch', height: 1, backgroundColor: THEME.rule }} />
+                <T size={14} color={THEME.ink2} maxFontSizeMultiplier={1.15}>
                   {i + 1}
                 </T>
               </View>
@@ -383,7 +380,7 @@ function Hardest({ course: c, term, onOpen }: { course: C; term: number; onOpen(
         const text = `${v.low} de ${v.n} no llegaron a ${fmt(x.pass)}`;
         return (
           <Line key={v.e.id} top={i > 0} label={`${v.e.name}: ${text}. Ver las notas`} onPress={() => onOpen(v.e.id)}>
-            <View style={{ flex: 1, gap: 5 }}>
+            <View style={{ flex: 1, gap: 4 }}>
               <T w="600">{v.e.name}</T>
               <View style={s.track}>
                 <View style={{ height: 8, borderRadius: 4, width: `${(v.low / v.n) * 100}%`, backgroundColor: THEME.n1 }} />
@@ -425,7 +422,7 @@ function Look({ course: c }: { course: C }) {
         const all = open.includes(g.id);
         return (
           <View key={g.id} style={k > 0 && { borderTopWidth: 1, borderColor: THEME.rule }}>
-            <View style={{ paddingHorizontal: 10, paddingTop: 14 }}>
+            <View style={{ paddingLeft: INSET, paddingRight: SIDE, paddingTop: 16 }}>
               <T w="700" accessibilityRole="header">
                 {g.title}
               </T>
@@ -445,24 +442,24 @@ function Look({ course: c }: { course: C }) {
 const s = StyleSheet.create({
   course: {
     minHeight: 44,
-    marginTop: 5,
+    marginTop: 4,
     justifyContent: 'center',
-    paddingHorizontal: 15,
+    paddingHorizontal: 16,
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
   },
-  chosen: { marginTop: 0, paddingTop: 5, backgroundColor: THEME.paper },
-  inside: { paddingVertical: 14, paddingLeft: 10, paddingRight: 16 },
-  week: { flex: 1, minHeight: 44, alignItems: 'center', gap: 3, paddingVertical: 4, borderRadius: 8 },
+  chosen: { marginTop: 0, paddingTop: 4, backgroundColor: THEME.paper },
+  inside: kit.inside,
+  week: { flex: 1, minHeight: 44, alignItems: 'center', gap: 4, paddingVertical: 4, borderRadius: 8 },
   plot: {
     height: TALL,
     alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'flex-end',
     borderBottomWidth: 1,
-    borderColor: THEME.line,
+    borderColor: THEME.rule,
   },
-  bar: { width: 14, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: THEME.gold },
-  pass: { alignSelf: 'stretch', width: 1.5, marginHorizontal: 3, backgroundColor: THEME.ink2 },
+  bar: { width: 16, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: THEME.n4 },
+  pass: { alignSelf: 'stretch', width: 1.5, marginHorizontal: 4, backgroundColor: THEME.ink2 },
   track: { height: 8, borderRadius: 4, backgroundColor: THEME.ground, overflow: 'hidden' },
 });

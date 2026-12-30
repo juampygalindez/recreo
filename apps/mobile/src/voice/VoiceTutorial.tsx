@@ -12,10 +12,8 @@ export const markTutorialSeen = () => Storage.setItemSync(SEEN, '1');
 
 /** A sentence to say, as one line of a ruled list. */
 export const Say = ({ text, becomes }: { text: string; becomes?: string }) => (
-  <View style={{ borderTopWidth: 1, borderColor: THEME.line, paddingVertical: 10, gap: 2 }}>
-    <T w="600" size={17}>
-      «{text}»
-    </T>
+  <View style={{ borderTopWidth: 1, borderColor: THEME.rule, paddingVertical: 12, gap: 2 }}>
+    <T w="600">«{text}»</T>
     {!!becomes && <Small>{becomes}</Small>}
   </View>
 );
@@ -25,12 +23,12 @@ export function VoiceTutorial({ names, onTry, onSkip }: { names: S[]; onTry(): v
   const [step, set] = useState(0);
   const [a = 'Benítez', b = 'Sofía', c = 'Bruno'] = names.map(s => s.first || s.last);
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <Title>Cómo se usa</Title>
       <Small accessibilityLiveRegion="polite">Paso {step + 1} de 3</Small>
       {step === 0 && (
         <>
-          <T size={19} w="700">
+          <T size={20} w="700">
             Tocá y hablá como le contarías a un colega
           </T>
           <Say text={`${a} ocho, ${b} siete y medio, ${c} no trajo la carpeta`} />
@@ -38,7 +36,7 @@ export function VoiceTutorial({ names, onTry, onSkip }: { names: S[]; onTry(): v
       )}
       {step === 1 && (
         <>
-          <T size={19} w="700">
+          <T size={20} w="700">
             Podés decir cosas así
           </T>
           <View>
@@ -52,7 +50,7 @@ export function VoiceTutorial({ names, onTry, onSkip }: { names: S[]; onTry(): v
       )}
       {step === 2 && (
         <>
-          <T size={19} w="700">
+          <T size={20} w="700">
             Revisás y guardás. Si algo no se entiende, te pregunta.
           </T>
           <T>

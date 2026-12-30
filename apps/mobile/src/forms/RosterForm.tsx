@@ -18,7 +18,7 @@ import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
 import { pickPhoto, pickSheet, template } from '../lib/files.ts';
 import { api } from '../lib/session.ts';
-import { BLOCK, Btn, FirstStep, H2, Icon, IconBtn, Input, Labeled, Link, Row, Small, Tag, T, Title, Tools, Warn } from '../ui/kit.tsx';
+import { RADIUS, Btn, FirstStep, H2, Icon, IconBtn, Input, Labeled, Link, Row, Small, Tag, T, Title, Tools, Warn } from '../ui/kit.tsx';
 import { ClassMap } from '../ui/Maps.tsx';
 import { THEME } from '../ui/theme.ts';
 
@@ -47,11 +47,11 @@ const Way = ({
     style={({ pressed }) => ({
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 14,
+      gap: 16,
       minHeight: 64,
-      padding: 14,
+      padding: 16,
       borderTopWidth: top ? 1 : 0,
-      borderColor: THEME.line,
+      borderColor: THEME.rule,
       backgroundColor: pressed ? THEME.ground2 : THEME.ground,
     })}
   >
@@ -64,7 +64,7 @@ const Way = ({
 );
 /** One ruled block for the ways in, or for what was found. */
 const Ruled = ({ children }: { children: ReactNode }) => (
-  <View style={{ borderRadius: BLOCK, overflow: 'hidden', backgroundColor: THEME.ground }}>{children}</View>
+  <View style={{ borderRadius: RADIUS, overflow: 'hidden', backgroundColor: THEME.ground }}>{children}</View>
 );
 const Template = ({ all = false }: { all?: boolean }) => {
   const { toast } = useApp();
@@ -245,12 +245,18 @@ function ReviewList({
         </T>
         <Link text="Invertir" onPress={() => setList(list.map(r => ({ ...r, last: r.first, first: r.last })))} />
       </Row>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         {list.map((r, i) => {
-          const face = { flex: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 9, ...(odd[i] ? { backgroundColor: THEME.warn } : {}) };
+          const face = {
+            flex: 1,
+            minWidth: 0,
+            minHeight: 46,
+            paddingHorizontal: 8,
+            ...(odd[i] ? { backgroundColor: THEME.blueSoft } : {}),
+          };
           return (
             <View key={r.key} style={{ gap: 4 }}>
-              <Row style={{ gap: 6 }}>
+              <Row style={{ gap: 8 }}>
                 <Input
                   style={face}
                   value={r.last}
@@ -377,13 +383,13 @@ function PlanReview({ plan }: { plan: Plan[] }) {
     <>
       <Title>{`Encontramos ${plural(plan.length, 'escuela', 'escuelas')}, ${plural(nc, 'curso', 'cursos')} y ${plural(ns, 'estudiante', 'estudiantes')}`}</Title>
       {plan.map(p => (
-        <View key={p.name} style={{ gap: 6 }}>
+        <View key={p.name} style={{ gap: 8 }}>
           <H2>{p.name}</H2>
           <Ruled>
             {p.courses.map((c, i) => (
               <Row
                 key={c.name + c.subject}
-                style={{ justifyContent: 'space-between', borderTopWidth: i ? 1 : 0, borderColor: THEME.line, padding: 14 }}
+                style={{ justifyContent: 'space-between', borderTopWidth: i ? 1 : 0, borderColor: THEME.rule, padding: 16 }}
               >
                 <T style={{ flex: 1 }}>
                   {groupName(c)} {c.subject}

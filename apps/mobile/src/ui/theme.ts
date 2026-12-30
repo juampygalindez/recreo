@@ -1,63 +1,44 @@
 import type { Color } from '@recreo/core';
 
-/** A school diary: a cover of the course's ink, a white ruled sheet with its red margin, and pens and markers on it. The phone has its own colours: the web keeps the ones in core. */
+/**
+ * A school diary written with two pens. Blue is the ink: the cover, what is touched and what is chosen.
+ * Red is the correcting pen: the margin and what needs a look. Everything else is paper and grey.
+ * The phone has its own colours: the web keeps the ones in core.
+ */
 export const THEME = {
   paper: '#ffffff',
-  /** The ruled lines and the red margin of the sheet. */
-  rule: '#cbd9f4',
+  rule: '#d5dff4',
   margin: '#ec9a90',
-  ground: '#eef1fa',
-  ground2: '#dfe3ef',
-  /** The pen and the cover: the main action and what is chosen. */
+  /** Something soft to touch, and the same while the finger is on it. */
+  ground: '#f1f4fc',
+  ground2: '#e2e7f4',
   blue: '#2342a6',
   blueDown: '#1a338a',
-  blueSoft: '#e2e8fb',
+  blueSoft: '#e5ebfb',
+  blueSoftDown: '#cdd7f7',
   /** Quiet text over `blue`. */
   onBlue: '#d3dcfa',
-  /** The marker: what went well. */
-  gold: '#f7b928',
-  goldDown: '#e5a512',
   red: '#c93623',
   redDown: '#a32a1a',
-  redSoft: '#fbe4df',
-  green: '#1f7a4d',
-  greenSoft: '#dcefe4',
+  redSoft: '#fbe8e4',
+  redSoftDown: '#f6cdc5',
   ink: '#171a2c',
   ink2: '#545a73',
-  line: '#cbd9f4',
-  warn: '#fdefc8',
-  /** Text and icons over `warn`. */
-  amber: '#744e00',
-  n1: '#ef9f90',
-  n2: '#f8dc93',
-  n3: '#bfe0cb',
-  n4: '#7dc29a',
+  /** The four steps of the scale: below the passing mark in red, from it on in blue. */
+  n1: '#e58a7c',
+  n2: '#f3bdb3',
+  n3: '#b4c4f2',
+  n4: '#7f98e3',
 } as const;
 
-export interface Tone {
-  /** The course's own colour, for a whole field or a small tile. */
-  field: string;
-  /** Text and icons over `field`. */
-  on: string;
-  /** Quiet text over `field`. */
-  on2: string;
-  /** A light tint for a chosen chip or a drawing. */
-  fill: string;
-  /** Dark enough to be read on white and on `fill`. */
-  edge: string;
-}
-const dark = (field: string, on2: string, fill: string): Tone => ({ field, on: '#ffffff', on2, fill, edge: field });
-/** One ink for each course colour. The names are the ones the account already stores. */
-export const TONES: Record<Color, Tone> = {
-  rosa: dark('#a8326a', '#f8dbe7', '#f8e0ea'),
-  amarillo: { field: '#f7b928', on: '#171a2c', on2: '#4b3a08', fill: '#fdefc8', edge: '#744e00' },
-  verde: dark('#1f7a4d', '#d9f0e3', '#dcefe4'),
-  naranja: dark('#b04d12', '#fce3d3', '#fbe5d8'),
-  lila: dark('#6546b0', '#e6ddfb', '#e9e2f9'),
-  coral: dark('#c93623', '#fde0da', '#fbe4df'),
-  menta: dark('#0c7480', '#d3eff2', '#d7eef0'),
-  arena: dark('#76553a', '#f2e6dc', '#efe6de'),
+/** The dot that tells one course from another. The names are the ones the account already stores. */
+export const INKS: Record<Color, string> = {
+  rosa: '#a8326a',
+  amarillo: '#e0a100',
+  verde: '#1f7a4d',
+  naranja: '#b04d12',
+  lila: '#6546b0',
+  coral: '#c93623',
+  menta: '#0c7480',
+  arena: '#76553a',
 };
-/** Without a course, the cover of the diary. */
-export const TABLE: Tone = { field: THEME.blue, on: '#ffffff', on2: THEME.onBlue, fill: THEME.blueSoft, edge: THEME.blue };
-export const tone = (c?: Color): Tone => (c ? TONES[c] : TABLE);

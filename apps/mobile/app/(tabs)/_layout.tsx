@@ -4,15 +4,13 @@ import { useSyncExternalStore } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useApp, useDb } from '../../src/lib/app.tsx';
 import { Setup } from '../../src/pages/Setup.tsx';
-import { useCalm } from '../../src/ui/motion.tsx';
 import { Brand, TabBar } from '../../src/ui/Frame.tsx';
 import { T } from '../../src/ui/kit.tsx';
 import { THEME } from '../../src/ui/theme.ts';
 
 export default function TabsLayout() {
   const db = useDb(),
-    { user, syncer } = useApp(),
-    calm = useCalm();
+    { user, syncer } = useApp();
   const synced = useSyncExternalStore(
     fn => syncer?.subscribe(fn) ?? (() => {}),
     () => !syncer || syncer.lastSync !== null || ['error', 'offline', 'auth'].includes(syncer.status),
@@ -29,7 +27,7 @@ export default function TabsLayout() {
     );
   return (
     <Tabs
-      screenOptions={{ headerShown: false, animation: calm ? 'none' : 'shift' }}
+      screenOptions={{ headerShown: false }}
       tabBar={({ state }) => (
         <TabBar at={state.routes[state.index]!.name} onGo={name => router.navigate(name === 'index' ? '/' : `/${name}`)} />
       )}

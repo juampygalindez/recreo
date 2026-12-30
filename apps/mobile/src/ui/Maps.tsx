@@ -6,7 +6,7 @@ import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
 import { Icon, T } from './kit.tsx';
 import { Drawing, Stage } from './Stage.tsx';
-import { THEME, tone } from './theme.ts';
+import { INKS, THEME } from './theme.ts';
 
 export const Building = memo(function Building({
   kind,
@@ -33,7 +33,7 @@ export function SchoolDrawing({ list, id, width }: { list: E[]; id: string; widt
         list.findIndex(x => x.id === id),
       )}
       people={L.some(c => students(db, c).length > 0)}
-      colors={[...new Set(L.map(c => tone(c.color).edge))].join(' ')}
+      colors={[...new Set(L.map(c => INKS[c.color]))].join(' ')}
       width={width}
     />
   );
@@ -103,7 +103,6 @@ export function ClassMap({
   const db = useDb(),
     { now } = useApp(),
     st = students(db, c),
-    { fill, edge } = tone(c.color),
     card = 42;
   const sign = (p: S): Sign & { shirt: string; state: '' | 'A' | 'T' } => {
     if (show === 'roll') {
@@ -113,8 +112,8 @@ export function ClassMap({
         shirt: clothes(p.id),
         text: v ? STATE[v] : '',
         said: v ? STATE[v] : 'presente',
-        bg: v === 'A' ? THEME.ink2 : v ? THEME.warn : 'transparent',
-        fg: v === 'A' ? '#ffffff' : THEME.amber,
+        bg: v === 'A' ? THEME.ink2 : v ? THEME.blueSoft : 'transparent',
+        fg: v === 'A' ? '#ffffff' : THEME.blue,
       };
     }
     if (show === 'state') {
@@ -126,8 +125,8 @@ export function ClassMap({
         shirt: clothes(p.id),
         text: fmt1(x.average) || '–',
         said: x.why,
-        bg: risk ? THEME.redSoft : x.trend === 'down' ? THEME.warn : '#ffffff',
-        fg: risk ? THEME.red : x.trend === 'down' ? THEME.amber : THEME.ink,
+        bg: risk ? THEME.redSoft : x.trend === 'down' ? THEME.blueSoft : '#ffffff',
+        fg: risk ? THEME.red : x.trend === 'down' ? THEME.blue : THEME.ink,
         alert: due,
       };
     }
@@ -137,18 +136,18 @@ export function ClassMap({
       shirt: LEVEL[b.level],
       text: b.text || 'falta',
       said: b.text || 'sin nota',
-      bg: b.level === 'bad' ? THEME.redSoft : b.text ? '#ffffff' : THEME.warn,
-      fg: b.level === 'bad' ? THEME.red : b.text ? THEME.ink : THEME.amber,
+      bg: b.level === 'bad' ? THEME.redSoft : b.text ? '#ffffff' : THEME.blueSoft,
+      fg: b.level === 'bad' ? THEME.red : b.text ? THEME.ink : THEME.blue,
     };
   };
   return (
     <Stage
       items={st}
       height={height ?? Math.max(300, Math.min(960, Math.ceil(st.length / 4) * 100 + 56))}
-      signature={`${st.length} ${fill}`}
+      signature={String(st.length)}
       plan={(w, h) => {
         const s = seats(st.length, w, h, card);
-        return { back: classroom(s, w, h, [fill, edge]), at: s.at };
+        return { back: classroom(s, w, h, [THEME.blueSoft, THEME.blue]), at: s.at };
       }}
       label={`Aula de ${courseName(c)}`}
     >
@@ -167,17 +166,17 @@ export function ClassMap({
             <Pupil id={p.id} shirt={x.shirt} state={x.state} size={at.h} />
             {x.alert && (
               <View style={[s.alert, { right: (at.w - at.h) / 2 + at.h * 0.04, top: at.h * 0.05 }]}>
-                <Icon name="alert" size={12} color={THEME.amber} />
+                <Icon name="alert" size={12} color={THEME.blue} />
               </View>
             )}
             <View style={s.card}>
-              <T size={13.5} w="600" center numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontFamily: NARROW, lineHeight: 17 }}>
+              <T size={14} w="600" center numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontFamily: NARROW, lineHeight: 17 }}>
                 {p.first || p.last}
                 {!!p.first && st.some(y => y !== p && y.first === p.first) && ` ${p.last[0]}.`}
               </T>
               {!!x.text && (
                 <View style={[s.pill, { backgroundColor: x.bg }]}>
-                  <T size={13} w="700" color={x.fg} center numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ lineHeight: 17 }}>
+                  <T size={14} w="700" color={x.fg} center numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ lineHeight: 17 }}>
                     {x.text}
                   </T>
                 </View>
@@ -202,12 +201,12 @@ export function StateLegend({ course: c }: { course: C }) {
   );
   const rows: [number, string, ReactNode][] = [
     [risk, 'en riesgo', sample(THEME.redSoft, THEME.red)],
-    [down, down === 1 ? 'bajó' : 'bajaron', sample(THEME.warn, THEME.amber)],
+    [down, down === 1 ? 'bajó' : 'bajaron', sample(THEME.blueSoft, THEME.blue)],
     [
       due,
       'con nota pendiente',
       <View key="due" style={[s.alert, { position: 'relative' }]}>
-        <Icon name="alert" size={12} color={THEME.amber} />
+        <Icon name="alert" size={12} color={THEME.blue} />
       </View>,
     ],
   ];
@@ -233,7 +232,7 @@ const s = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: THEME.warn,
+    backgroundColor: THEME.blueSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

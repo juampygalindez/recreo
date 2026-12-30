@@ -66,17 +66,17 @@ function Item({ item, course, onRemove, onPick }: { item: VoiceItem; course: C |
           <CourseTile name={groupName(course)} color={course.color} />
         )}
         <View style={s.words}>
-          <T size={15} w="600" color={THEME.ink2}>
+          <T size={14} w="600" color={THEME.ink2}>
             {who}
           </T>
           <View style={s.value}>
             {kind === 'note' && <KindMark kind={note} size={30} />}
-            <T size={figure ? 30 : 19} w="700" wide={figure} style={{ flexShrink: 1 }}>
+            <T size={figure ? 30 : 20} w="700" wide={figure} style={{ flexShrink: 1 }}>
               {value}
             </T>
           </View>
-          {!!more && <Small color={problem ? THEME.amber : THEME.ink2}>{more}</Small>}
-          {!!problem && <Small color={THEME.amber}>{problem}</Small>}
+          {!!more && <Small color={problem ? THEME.blue : THEME.ink2}>{more}</Small>}
+          {!!problem && <Small color={THEME.blue}>{problem}</Small>}
         </View>
         <IconBtn icon="close" label={`Quitar ${item.title}`} onPress={onRemove} />
       </View>
@@ -93,7 +93,7 @@ function Item({ item, course, onRemove, onPick }: { item: VoiceItem; course: C |
 
 const Choice = ({ text, onPress }: { text: string; onPress(): void }) => (
   <Press accessibilityLabel={text} onPress={onPress} style={s.option} down={{ backgroundColor: THEME.blueSoft }}>
-    <T w="700" size={18} center>
+    <T w="700" center>
       {text}
     </T>
   </Press>
@@ -117,8 +117,8 @@ function Loose({
     <View style={{ gap: 8 }}>
       <View style={s.line}>
         <View style={s.words}>
-          <Small color={THEME.amber}>¿Qué es esto?</Small>
-          <T size={19} w="700">
+          <Small color={THEME.blue}>¿Qué es esto?</Small>
+          <T size={20} w="700">
             {text}
           </T>
         </View>
@@ -140,7 +140,7 @@ function Loose({
   );
 }
 
-/** Red and round. It breathes while it listens; stopped, it is still and offers to talk. */
+/** Round. Red and breathing while it listens; stopped, it is still, in the blue of the rest, and offers to talk. */
 function Mic({ listening, level, onPress }: { listening: boolean; level: Animated.Value; onPress(): void }) {
   const calm = useCalm(),
     breath = useRef(new Animated.Value(0)).current;
@@ -164,8 +164,8 @@ function Mic({ listening, level, onPress }: { listening: boolean; level: Animate
             accessibilityLabel={listening ? 'Dejar de escuchar' : 'Hablar'}
             onPress={onPress}
             give={0.92}
-            style={s.mic}
-            down={{ backgroundColor: THEME.redDown }}
+            style={[s.mic, listening && { backgroundColor: THEME.red }]}
+            down={{ backgroundColor: listening ? THEME.redDown : THEME.blueDown }}
           >
             <Icon name={listening ? 'stop' : 'mic'} size={38} color="#fff" />
           </Press>
@@ -288,7 +288,7 @@ export function VoiceSheet({ course }: { course: string | null }) {
   );
 
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 16 }}>
       <Title>Anotar</Title>
       {all.length > 1 && c && (
         <Chips
@@ -306,7 +306,7 @@ export function VoiceSheet({ course }: { course: string | null }) {
 
       {!shown && (
         <View>
-          <Small style={{ paddingBottom: 6 }}>Podés decir, por ejemplo</Small>
+          <Small style={{ paddingBottom: 8 }}>Podés decir, por ejemplo</Small>
           <Say text={`${a} ocho, ${b} siete y medio`} />
           <Say text={`${b} no trajo la carpeta`} />
           <Say text="Hoy vimos el capítulo 3" />
@@ -314,7 +314,7 @@ export function VoiceSheet({ course }: { course: string | null }) {
       )}
       {hearing && (
         <Pressable accessibilityRole="button" accessibilityHint="Deja de escuchar para corregir" onPress={speech.stop} style={s.live}>
-          <T size={shown.length < 90 ? 28 : 21} w="700">
+          <T size={shown.length < 90 ? 30 : 20} w="700">
             {shown}
           </T>
           <Small accessibilityLiveRegion="polite">{summary}</Small>
@@ -426,13 +426,13 @@ export function VoiceSheet({ course }: { course: string | null }) {
 const s = StyleSheet.create({
   stage: { width: MIC * 1.5, height: MIC * 1.5, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.redSoft },
-  mic: { width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.red, alignItems: 'center', justifyContent: 'center' },
+  mic: { width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.blue, alignItems: 'center', justifyContent: 'center' },
   live: { minHeight: 120, justifyContent: 'flex-end', gap: 8 },
-  trouble: { backgroundColor: THEME.redSoft, borderRadius: 14, padding: 14, gap: 10 },
-  between: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 10 },
-  doubts: { backgroundColor: THEME.warn, borderRadius: 14, paddingHorizontal: 12 },
-  row: { paddingVertical: 12, gap: 10 },
-  ruled: { borderTopWidth: 1, borderColor: THEME.line },
+  trouble: { backgroundColor: THEME.redSoft, borderRadius: 14, padding: 16, gap: 12 },
+  between: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
+  doubts: { backgroundColor: THEME.blueSoft, borderRadius: 14, paddingHorizontal: 12 },
+  row: { paddingVertical: 12, gap: 12 },
+  ruled: { borderTopWidth: 1, borderColor: THEME.rule },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   words: { flex: 1, gap: 2 },
   value: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -446,6 +446,6 @@ const s = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: THEME.blue,
-    backgroundColor: '#fff',
+    backgroundColor: THEME.paper,
   },
 });

@@ -84,24 +84,18 @@ export function Press({ children, style, down, give = 0.97, onPressIn, onPressOu
     </Base>
   );
 }
-/** Slides and fades in when `on` changes: the next day comes from the right, the one before from the left. */
-export function Slide({ on, from, children, style }: { on: string; from: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const v = useRef(new Animated.Value(1)).current,
-    first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    v.setValue(0);
-    const a = go(v, 1, 300);
-    a.start();
-    return () => a.stop();
-  }, [on, v]);
-  const x = isCalm() ? 0 : 44 * from;
-  return (
-    <Animated.View style={[style, { opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [x, 0] }) }] }]}>
-      {children}
-    </Animated.View>
-  );
+/** Which way the page turns when `at` changes: 1 to a later one, -1 to an earlier one, 0 when it is the first. */
+export function useWay(at: string | number) {
+  const [seen, set] = useState({ at, way: 0 });
+  if (seen.at === at) return seen.way;
+  const way = at > seen.at ? 1 : -1;
+  set({ at, way });
+  return way;
 }
+/** A leaf over the wire: turned away as `v` goes from 0 to 1, or falling on the diary. */
+export const leaf = (v: Animated.Value, away: boolean) => [
+  { perspective: 1300 },
+  { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: away ? ['0deg', '-90deg'] : ['-90deg', '0deg'] }) },
+];
+/** A leaf has some weight: it is slow to leave and it settles. */
+export const TURN = { duration: 620, easing: Easing.bezier(0.5, 0.05, 0.2, 1) };

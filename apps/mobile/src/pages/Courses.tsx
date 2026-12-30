@@ -22,7 +22,23 @@ import { AddCourses, CourseForm } from '../forms/CourseForm.tsx';
 import { FullImport } from '../forms/RosterForm.tsx';
 import { SchoolForm } from '../forms/SchoolForm.tsx';
 import { Big, Screen } from '../ui/Frame.tsx';
-import { Block, Btn, CourseTile, FirstStep, IconBtn, Input, Line, Link, s as kit, Small, T, Tools } from '../ui/kit.tsx';
+import {
+  Block,
+  Btn,
+  CourseTile,
+  FirstStep,
+  GUTTER,
+  IconBtn,
+  Input,
+  Line,
+  Link,
+  RADIUS,
+  s as kit,
+  SIDE,
+  Small,
+  T,
+  Tools,
+} from '../ui/kit.tsx';
 import { Face, SchoolDrawing } from '../ui/Maps.tsx';
 import { Press } from '../ui/motion.tsx';
 import { THEME } from '../ui/theme.ts';
@@ -123,8 +139,8 @@ function School({ school: x, list }: { school: E; list: E[] }) {
     [editing, setEditing] = useState(false),
     { width, fontScale } = useWindowDimensions(),
     per = width >= 340 && fontScale < 1.4 ? 3 : 2,
-    // The page and the block leave 56 points at the sides
-    size = Math.min(88, Math.floor((width - 52) / per) - 14),
+    // Three across, from one line of the page to the other
+    size = Math.min(104, Math.floor((width - GUTTER - SIDE - GAP * (per - 1)) / per)),
     L = coursesOf(db, x.id);
   let k = 0;
   x.terms.forEach((t, i) => {
@@ -132,11 +148,11 @@ function School({ school: x, list }: { school: E; list: E[] }) {
   });
   const term = x.terms[k]!;
   return (
-    <View style={[kit.list, { borderTopWidth: 0 }]}>
+    <View style={s.school}>
       <View style={s.head}>
         <SchoolDrawing list={list} id={x.id} width={72} />
         <View style={{ flex: 1 }}>
-          <T w="700" size={18} accessibilityRole="header">
+          <T w="700" accessibilityRole="header">
             {x.name}
           </T>
           {!!x.place && <Small>{x.place}</Small>}
@@ -145,19 +161,21 @@ function School({ school: x, list }: { school: E; list: E[] }) {
       </View>
       {editing ? (
         <>
-          <Small style={s.side}>
+          <Small>
             Escala {x.min} a {x.max}, aprueba con {fmt(x.pass)}. El {term.name} {term.to < now.today ? 'cerró' : 'cierra'} el{' '}
             {shortDate(term.to)}.
           </Small>
-          {L.map(c => (
-            <EditLine key={c.id} course={c} />
-          ))}
+          <View style={[kit.list, { borderBottomWidth: 0 }]}>
+            {L.map((c, i) => (
+              <EditLine key={c.id} course={c} top={i > 0} />
+            ))}
+          </View>
         </>
       ) : (
         !!L.length && (
           <View style={s.grid}>
             {L.map(c => (
-              <Tile key={c.id} course={c} size={size} share={100 / per} />
+              <Tile key={c.id} course={c} size={size} />
             ))}
           </View>
         )
@@ -175,33 +193,35 @@ function School({ school: x, list }: { school: E; list: E[] }) {
     </View>
   );
 }
-function Tile({ course: c, size, share }: { course: C; size: number; share: number }) {
+function Tile({ course: c, size }: { course: C; size: number }) {
   const db = useDb(),
     { now } = useApp(),
     empty = !students(db, c).length,
     todo = closed(db, c.id, currentTerm(db, c, now)) ? 0 : pendingWork(db, c, now),
-    word = empty ? 'Sin lista' : todo > 0 ? `Falta completar ${todo}` : '';
+    word = empty ? 'Sin lista' : todo > 0 ? `${todo} por completar` : '';
   return (
     <Press
       accessibilityLabel={`${courseName(c)}${word ? `, ${word.toLowerCase()}` : ''}`}
       onPress={() => router.navigate(toRoom(c.id))}
       give={0.94}
-      style={[s.tile, { width: `${share}%` }]}
-      down={{ backgroundColor: THEME.ground }}
+      style={{ width: size, gap: 8, borderRadius: RADIUS }}
+      down={{ opacity: 0.7 }}
     >
       <CourseTile name={c.name} color={c.color} size={size} />
-      <T narrow size={15} center numberOfLines={2} maxFontSizeMultiplier={1.3}>
-        {c.subject}
-      </T>
-      {!!word && (
-        <T narrow size={13.5} center color={THEME.amber} maxFontSizeMultiplier={1.3}>
-          {word}
+      <View>
+        <T narrow size={14} numberOfLines={2} maxFontSizeMultiplier={1.15}>
+          {c.subject}
         </T>
-      )}
+        {!!word && (
+          <Small numberOfLines={2} maxFontSizeMultiplier={1.3}>
+            {word}
+          </Small>
+        )}
+      </View>
     </Press>
   );
 }
-function EditLine({ course: c }: { course: C }) {
+function EditLine({ course: c, top }: { course: C; top: boolean }) {
   const db = useDb(),
     { show, now } = useApp(),
     when = c.slots.map(x => `${weekdayShort(x.day).toLowerCase()} ${x.from.replace(/^0/, '')}`).join(', '),
@@ -213,7 +233,7 @@ function EditLine({ course: c }: { course: C }) {
       .filter(Boolean)
       .join(', ');
   return (
-    <Line top label={`Editar ${courseName(c)}. ${state}`} onPress={() => show(<CourseForm id={c.id} />)}>
+    <Line top={top} label={`Editar ${courseName(c)}. ${state}`} onPress={() => show(<CourseForm id={c.id} />)}>
       <CourseTile name={c.name} color={c.color} size={36} />
       <View style={{ flex: 1 }}>
         <T w="600">{c.subject}</T>
@@ -222,18 +242,10 @@ function EditLine({ course: c }: { course: C }) {
     </Line>
   );
 }
+const GAP = 16;
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8, paddingRight: 6 },
-  side: { paddingHorizontal: 10, paddingVertical: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 4, paddingTop: 8 },
-  tile: { alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 3, borderRadius: 16 },
-  foot: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    columnGap: 16,
-    paddingLeft: 10,
-    paddingRight: 16,
-    paddingBottom: 6,
-  },
+  school: { gap: 16, paddingBottom: 12, borderBottomWidth: 1, borderColor: THEME.rule, marginRight: -SIDE, paddingRight: SIDE },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 16, marginRight: -11 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP, rowGap: 20 },
+  foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16 },
 });

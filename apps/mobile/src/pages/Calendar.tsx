@@ -21,8 +21,8 @@ import { courseUrl, useApp, useDb } from '../lib/app.tsx';
 import { NoticeSwitch, REMIND, ReminderForm } from '../forms/ReminderForm.tsx';
 import { SchoolForm } from '../forms/SchoolForm.tsx';
 import { Screen } from '../ui/Frame.tsx';
-import { Block, Btn, Icon, IconBtn, Labeled, Line, Link, More, s as kit, Select, Small, T, Title } from '../ui/kit.tsx';
-import { Slide } from '../ui/motion.tsx';
+import { Block, Btn, Icon, IconBtn, INSET, Labeled, Line, Link, More, s as kit, Select, Small, T, Title } from '../ui/kit.tsx';
+import { useWay } from '../ui/motion.tsx';
 import { THEME } from '../ui/theme.ts';
 
 const FEW = 6;
@@ -42,8 +42,8 @@ function kind(db: Store, i: CalendarItem) {
 export function Calendar() {
   const db = useDb(),
     { now, show } = useApp(),
-    // The side the month comes from goes with it
-    [[month, from], setMonth] = useState<[string, number]>([now.today.slice(0, 7), 1]),
+    [month, setMonth] = useState(now.today.slice(0, 7)),
+    way = useWay(month),
     [all, setAll] = useState(false),
     items = calendar(db),
     days = new Map<string, CalendarItem[]>();
@@ -53,10 +53,11 @@ export function Calendar() {
     weeks = Math.ceil((start + n) / 7),
     [name, year] = monthName(month).split(' de ') as [string, string],
     next = items.filter(i => i.date >= now.today),
-    turn = (by: number) => setMonth([addMonths(month, by), by]);
+    turn = (by: number) => setMonth(addMonths(month, by));
   return (
     <Screen
       back
+      leaf={{ on: month, way }}
       title="El mes"
       field={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -71,59 +72,56 @@ export function Calendar() {
         </View>
       }
     >
-      <View style={[kit.list, { borderTopWidth: 0, paddingBottom: 8 }]}>
-        <View style={{ flexDirection: 'row', paddingBottom: 6 }}>
+      <View style={{ marginLeft: -8, marginRight: -8 }}>
+        <View style={{ flexDirection: 'row', paddingBottom: 8 }}>
           {['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map(d => (
-            <T key={d} size={13} center color={THEME.ink2} style={{ flex: 1 }} maxFontSizeMultiplier={1.15}>
+            <T key={d} size={14} center color={THEME.ink2} style={{ flex: 1 }} maxFontSizeMultiplier={1.15}>
               {d}
             </T>
           ))}
         </View>
-        <Slide on={month} from={from}>
-          {Array.from({ length: weeks }, (_, w) => (
-            <View key={w} style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: THEME.rule }}>
-              {Array.from({ length: 7 }, (_, k) => {
-                const d = w * 7 + k - start + 1;
-                if (d < 1 || d > n) return <View key={k} style={{ flex: 1 }} />;
-                const date = `${month}-${String(d).padStart(2, '0')}`,
-                  L = days.get(date) ?? [],
-                  classes = classesOn(db, date).length,
-                  today = date === now.today,
-                  said = [classes ? plural(classes, 'clase', 'clases') : 'sin clases', ...L.map(x => `${kind(db, x).word}, ${x.title}`)];
-                return (
-                  <Pressable
-                    key={k}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${longDate(date)}${today ? ', hoy' : ''}: ${said.join('; ')}`}
-                    onPress={() => router.navigate({ pathname: '/', params: { dia: date } })}
-                    style={({ pressed }) => [s.day, pressed && { backgroundColor: THEME.ground2 }]}
-                  >
-                    <View style={[s.number, today && { backgroundColor: THEME.blue }]}>
-                      <T
-                        size={16}
-                        w={classes || today ? '800' : '400'}
-                        color={today ? '#fff' : classes ? THEME.ink : THEME.ink2}
-                        maxFontSizeMultiplier={1.15}
-                      >
-                        {d}
-                      </T>
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 1, height: 14 }}>
-                      {L.slice(0, 3).map(x => (
-                        <View key={x.id} style={{ opacity: x.done ? 0.35 : 1 }}>
-                          <Icon name={kind(db, x).icon} size={L.length > 2 ? 12 : 14} color={kind(db, x).color} />
-                        </View>
-                      ))}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ))}
-        </Slide>
+        {Array.from({ length: weeks }, (_, w) => (
+          <View key={w} style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: THEME.rule }}>
+            {Array.from({ length: 7 }, (_, k) => {
+              const d = w * 7 + k - start + 1;
+              if (d < 1 || d > n) return <View key={k} style={{ flex: 1 }} />;
+              const date = `${month}-${String(d).padStart(2, '0')}`,
+                L = days.get(date) ?? [],
+                classes = classesOn(db, date).length,
+                today = date === now.today,
+                said = [classes ? plural(classes, 'clase', 'clases') : 'sin clases', ...L.map(x => `${kind(db, x).word}, ${x.title}`)];
+              return (
+                <Pressable
+                  key={k}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${longDate(date)}${today ? ', hoy' : ''}: ${said.join('; ')}`}
+                  onPress={() => router.navigate({ pathname: '/', params: { dia: date } })}
+                  style={({ pressed }) => [s.day, pressed && { backgroundColor: THEME.ground2 }]}
+                >
+                  <View style={[s.number, today && { backgroundColor: THEME.blue }]}>
+                    <T
+                      w={classes || today ? '600' : '400'}
+                      color={today ? THEME.paper : classes ? THEME.ink : THEME.ink2}
+                      maxFontSizeMultiplier={1.15}
+                    >
+                      {d}
+                    </T>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 1, height: 14 }}>
+                    {L.slice(0, 3).map(x => (
+                      <View key={x.id} style={{ opacity: x.done ? 0.35 : 1 }}>
+                        <Icon name={kind(db, x).icon} size={L.length > 2 ? 12 : 14} color={kind(db, x).color} />
+                      </View>
+                    ))}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
         <View style={s.legend}>
           {Object.values(KINDS).map(x => (
-            <View key={x.word} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View key={x.word} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Icon name={x.icon} size={15} color={x.color} />
               <Small>{x.word}</Small>
             </View>
@@ -134,7 +132,7 @@ export function Calendar() {
       <NoticeSwitch />
       <Block title="Lo que viene">
         {!next.length && (
-          <View style={{ paddingVertical: 14, paddingLeft: 10, paddingRight: 16 }}>
+          <View style={kit.inside}>
             <T color={THEME.ink2}>No hay nada agendado.</T>
           </View>
         )}
@@ -168,14 +166,14 @@ function Upcoming({ item: i, top }: { item: CalendarItem; top: boolean }) {
         label={`${test ? 'Ver notas' : 'Cuándo avisar'}: ${i.title}. ${when}${place && !test ? `, ${place}` : ''}`}
         onPress={() => (test ? router.navigate(courseUrl(i.course!, 'notas')) : show(<Closing item={i} />))}
       >
-        <View style={[s.mark, { marginLeft: -6 }]}>
+        <View style={[s.mark, { marginLeft: -9 }]}>
           <Icon name={k.icon} color={k.color} />
         </View>
         {body}
       </Line>
     );
   return (
-    <View style={[kit.line, { paddingLeft: 10 }]}>
+    <View style={[kit.line, { paddingLeft: INSET - 9 }]}>
       {top && <View style={kit.hair} />}
       <Pressable
         accessibilityRole="checkbox"
@@ -184,7 +182,7 @@ function Upcoming({ item: i, top }: { item: CalendarItem; top: boolean }) {
         onPress={() => setReminderDone(db, i.id, !i.done)}
         style={s.mark}
       >
-        <View style={[s.tick, i.done && { borderColor: THEME.green, backgroundColor: THEME.green }]}>
+        <View style={[s.tick, i.done && { borderColor: THEME.blue, backgroundColor: THEME.blue }]}>
           {i.done && <Icon name="check" size={18} color="#fff" />}
         </View>
       </Pressable>
@@ -227,17 +225,17 @@ function Closing({ item: i }: { item: CalendarItem }) {
   );
 }
 const s = StyleSheet.create({
-  day: { flex: 1, minHeight: 52, alignItems: 'center', paddingVertical: 3, gap: 2, borderRadius: 12 },
+  day: { flex: 1, minHeight: 52, alignItems: 'center', paddingVertical: 4, gap: 2, borderRadius: 12 },
   number: { minWidth: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   legend: {
     borderTopWidth: 1,
     borderColor: THEME.rule,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
-    columnGap: 14,
+    paddingHorizontal: 8,
+    columnGap: 16,
     rowGap: 4,
-    paddingTop: 9,
+    paddingTop: 8,
   },
   mark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   tick: {

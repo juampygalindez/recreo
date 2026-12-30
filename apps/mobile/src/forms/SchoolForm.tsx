@@ -68,8 +68,8 @@ export function SchoolForm({ id }: { id: string | null }) {
         />
       </Labeled>
       {f.terms.map((t, i) => (
-        <View key={i} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 12 }}>
-          <H2 size={17}>{t.name}</H2>
+        <View key={i} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 12 }}>
+          <H2 size={16}>{t.name}</H2>
           {/* Side by side only while a whole date fits in each */}
           <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <View style={{ flexGrow: 1, flexBasis: 160 }}>
@@ -81,7 +81,7 @@ export function SchoolForm({ id }: { id: string | null }) {
           </Row>
         </View>
       ))}
-      <H2 size={17} style={{ marginTop: 6 }}>
+      <H2 size={16} style={{ marginTop: 8 }}>
         Cómo se califica
       </H2>
       <Row style={{ alignItems: 'flex-end' }}>

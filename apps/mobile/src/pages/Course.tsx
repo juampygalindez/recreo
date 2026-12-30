@@ -27,11 +27,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { LeftList, StudentForm } from '../forms/StudentCard.tsx';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Dividers, Screen } from '../ui/Frame.tsx';
-import { Btn, Chips, IconBtn, Input, Link, s as kit, Segmented, Small, T, Tools } from '../ui/kit.tsx';
-import { ClassMap, Face, LEVEL, StateLegend } from '../ui/Maps.tsx';
-import { Press } from '../ui/motion.tsx';
-import { THEME, tone } from '../ui/theme.ts';
+import { Dividers, Screen, type Leaf } from '../ui/Frame.tsx';
+import { Btn, Chips, GUTTER, IconBtn, Input, Link, Row, s as kit, Segmented, SIDE, Small, Swatch, T, Tools } from '../ui/kit.tsx';
+import { ClassMap, Face, StateLegend } from '../ui/Maps.tsx';
+import { Press, useWay } from '../ui/motion.tsx';
+import { THEME } from '../ui/theme.ts';
 import { Marks } from './Marks.tsx';
 import { Room, RollAction, Turns, useRollTap, useTurn } from './Room.tsx';
 
@@ -63,26 +63,27 @@ export function Course({ course: c, q }: { course: C; q: Query }) {
     given = Number(q.periodo),
     term = given >= 1 && given <= school.terms.length ? given - 1 : currentTerm(db, c, now),
     n = students(db, c).length,
-    ink = tone(c.color),
+    at = `${c.id}/${tab}/${term}`,
+    way = useWay(TABS.findIndex(t => t.id === tab)),
+    leaf = { on: at, way },
     field = <CourseHead course={c} />,
     tabs = <Sections course={c} tab={tab} />,
-    tools = <IconBtn icon="pencil" label="Editar el curso" color={ink.on} onPress={() => act({ do: 'editCourse', course: c.id })} />;
+    tools = <IconBtn icon="pencil" label="Editar el curso" color="#fff" onPress={() => act({ do: 'editCourse', course: c.id })} />;
   if (tab === 'notas' && n)
-    return <Marks key={c.id + term} course={c} term={term} field={field} tabs={tabs} title={courseName(c)} tools={tools} q={q} />;
-  if (tab === 'lista' && n) return <Roll course={c} clase={q.clase} field={field} tabs={tabs} tools={tools} />;
+    return (
+      <Marks key={c.id + term} course={c} term={term} field={field} tabs={tabs} title={courseName(c)} tools={tools} leaf={leaf} q={q} />
+    );
+  if (tab === 'lista' && n) return <Roll course={c} clase={q.clase} field={field} tabs={tabs} tools={tools} leaf={leaf} />;
   return (
-    <Screen back late ink={ink} title={courseName(c)} tools={tools} field={field} tabs={tabs}>
+    <Screen back late title={courseName(c)} tools={tools} field={field} tabs={tabs} leaf={leaf}>
       {tab === 'gente' ? <People course={c} /> : tab === 'clase' ? <Room course={c} /> : <NoStudents course={c} />}
     </Screen>
   );
 }
-/** Course names go from "5° A" to "4° 2ª Turno tarde": the short ones can be larger. */
-const nameSize = (n: string) => (n.length < 5 ? 52 : n.length < 7 ? 42 : n.length < 11 ? 34 : 28);
 /** The name of the course, what is going on with it, and its sections. */
 export function CourseHead({ course: c }: { course: C }) {
   const db = useDb(),
     { now } = useApp(),
-    ink = tone(c.color),
     slot = turnsOn(db, c.id, now.today)[turnAt(db, c.id, now)],
     t = minutes(now.time),
     ends = closesOn(db, c, now);
@@ -101,40 +102,47 @@ export function CourseHead({ course: c }: { course: C }) {
       ? 'Notas confirmadas'
       : `${ends < now.today ? 'Cerró' : 'Cierra'} ${relative(ends, now.today)}, el ${shortDate(ends)}`;
   return (
-    <View style={{ gap: 12 }}>
-      <View>
-        <T wide size={nameSize(c.name)} color={ink.on} accessibilityRole="header" maxFontSizeMultiplier={1.1}>
+    <View style={{ gap: 4 }}>
+      <Row style={{ gap: 12 }}>
+        {/* Course names go from "5° A" to "4° 2ª Turno tarde" */}
+        <T
+          wide
+          size={c.name.length < 6 ? 56 : 30}
+          color="#fff"
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.1}
+          style={{ flexShrink: 1, marginLeft: -2 }}
+        >
           {c.name}
         </T>
-        <T size={18} w="700" color={ink.on}>
-          {c.subject}, {schoolOf(db, c).name}
-        </T>
-        <T color={ink.on2}>{state}</T>
-      </View>
+        <View style={{ padding: 2, borderRadius: 10, backgroundColor: '#fff' }}>
+          <Swatch color={c.color} size={18} />
+        </View>
+      </Row>
+      <T w="600" color="#fff">
+        {c.subject}, {schoolOf(db, c).name}
+      </T>
+      <T color={THEME.onBlue}>{state}</T>
     </View>
   );
 }
 function Sections({ course: c, tab }: { course: C; tab: Shown }) {
-  const db = useDb(),
-    ink = tone(c.color);
+  const db = useDb();
   return (
     <Dividers
       label="Partes del curso"
-      ink={ink}
       items={TABS.filter(x => x.id !== 'lista' || usesRoll(db, c))}
       value={tab}
       onPick={id => router.setParams({ tab: id, ver: '' })}
     >
       {(x, on) => (
         <T
-          size={15}
-          w={on ? '700' : '500'}
-          color={on ? THEME.ink : ink.on}
+          w={on ? '600' : '400'}
+          color={on ? THEME.blue : '#fff'}
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          maxFontSizeMultiplier={1.3}
-          style={{ paddingTop: 4, paddingHorizontal: 3 }}
+          maxFontSizeMultiplier={1.1}
+          style={{ paddingTop: 4, paddingHorizontal: 2 }}
         >
           {x.label}
         </T>
@@ -149,12 +157,14 @@ function Roll({
   field,
   tabs,
   tools,
+  leaf,
 }: {
   course: C;
   clase: string | undefined;
   field: ReactNode;
   tabs: ReactNode;
   tools: ReactNode;
+  leaf: Leaf;
 }) {
   const { now } = useApp(),
     insets = useSafeAreaInsets(),
@@ -165,10 +175,10 @@ function Roll({
       back
       late
       title={courseName(c)}
-      ink={tone(c.color)}
       tools={tools}
       field={field}
       tabs={tabs}
+      leaf={leaf}
       foot={
         <View style={[s.foot, { paddingBottom: insets.bottom + 12 }]}>
           <RollAction course={c} turn={turn} />
@@ -194,7 +204,7 @@ function Person({ student: p, state: x, course, top }: { student: S; state: Stud
       onPress={() => act({ do: 'student', student: p.id, course })}
       give={0.985}
       style={kit.line}
-      down={{ backgroundColor: '#f3f5fb' }}
+      down={{ backgroundColor: THEME.ground }}
     >
       {top && <View style={kit.hair} />}
       <Face id={p.id} size={42} />
@@ -211,11 +221,9 @@ function Person({ student: p, state: x, course, top }: { student: S; state: Stud
           </Small>
         )}
       </View>
-      <View style={[s.average, { backgroundColor: x.average == null ? THEME.ground2 : LEVEL[x.level] }]}>
-        <T wide size={16} maxFontSizeMultiplier={1.2}>
-          {fmt1(x.average) || '–'}
-        </T>
-      </View>
+      <T wide size={20} color={x.level === 'n1' || x.level === 'n2' ? THEME.red : THEME.ink} maxFontSizeMultiplier={1.2}>
+        {fmt1(x.average) || '–'}
+      </T>
     </Press>
   );
 }
@@ -305,6 +313,12 @@ function People({ course: c }: { course: C }) {
   );
 }
 const s = StyleSheet.create({
-  average: { minWidth: 46, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 5, alignItems: 'center' },
-  foot: { paddingHorizontal: 16, paddingTop: 8, backgroundColor: THEME.paper, borderTopWidth: 1, borderColor: THEME.rule },
+  foot: {
+    paddingLeft: GUTTER,
+    paddingRight: SIDE,
+    paddingTop: 12,
+    backgroundColor: THEME.paper,
+    borderTopWidth: 1,
+    borderColor: THEME.rule,
+  },
 });

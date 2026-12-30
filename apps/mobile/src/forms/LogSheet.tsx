@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Btn, Chips, IconBtn, Input, Link, Row, Scroller, T, Title } from '../ui/kit.tsx';
+import { Btn, Chips, IconBtn, Input, Link, Row, Scroller, SIDE, T, Title } from '../ui/kit.tsx';
 import { KIND, KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
 import { go, Press, useGlide } from '../ui/motion.tsx';
@@ -59,7 +59,7 @@ export function LogSheet({ course, kind: asked = 'good', pick }: { course: strin
   };
   return (
     <>
-      <View style={{ paddingHorizontal: 18, gap: 12, paddingBottom: 10 }}>
+      <View style={{ paddingHorizontal: SIDE, gap: 16, paddingBottom: 12 }}>
         <Title>{`Anotar en ${groupName(c)}`}</Title>
         {pick && (
           <Chips
@@ -115,7 +115,7 @@ function Kinds({ value, onPick }: { value: NoteKind; onPick(k: NoteKind): void }
           <KindMark kind={k} size={34} />
           <T
             narrow
-            size={14.5}
+            size={14}
             center
             numberOfLines={1}
             adjustsFontSizeToFit
@@ -193,7 +193,7 @@ function Pupil({
         {n > 0 && (
           <View key={kind} style={[s.badge, { backgroundColor: KIND[kind].bg }]} pointerEvents="none">
             {n > 5 ? (
-              <T size={14} w="800" color={KIND[kind].fg} maxFontSizeMultiplier={1.1}>
+              <T size={14} w="700" color={KIND[kind].fg} maxFontSizeMultiplier={1.1}>
                 {n}
               </T>
             ) : (
@@ -203,11 +203,11 @@ function Pupil({
         )}
       </View>
       <View style={{ alignItems: 'center' }}>
-        <T narrow size={15} center numberOfLines={1} maxFontSizeMultiplier={1.25}>
+        <T narrow center numberOfLines={1} maxFontSizeMultiplier={1.25}>
           {p.first || p.last}
         </T>
         {!!p.first && (
-          <T narrow size={13} center numberOfLines={1} color={THEME.ink2} maxFontSizeMultiplier={1.25}>
+          <T narrow size={14} center numberOfLines={1} color={THEME.ink2} maxFontSizeMultiplier={1.25}>
             {p.last}
           </T>
         )}
@@ -237,7 +237,7 @@ function Foot({ last, hint, onUndo }: { last: Last | null; hint: string; onUndo(
         {!last ? (
           <T color={THEME.ink2}>{hint}</T>
         ) : text == null ? (
-          <Row style={{ gap: 14 }}>
+          <Row style={{ gap: 16 }}>
             <View style={{ flex: 1 }}>
               <T w="700" numberOfLines={1}>
                 {last.who}
@@ -250,7 +250,7 @@ function Foot({ last, hint, onUndo }: { last: Last | null; hint: string; onUndo(
             <Link text="Deshacer" onPress={onUndo} />
           </Row>
         ) : (
-          <Row style={{ gap: 6 }}>
+          <Row style={{ gap: 8 }}>
             <Input
               autoFocus
               style={{ flex: 1 }}
@@ -276,21 +276,21 @@ function Foot({ last, hint, onUndo }: { last: Last | null; hint: string; onUndo(
 }
 const s = StyleSheet.create({
   kinds: { flexDirection: 'row' },
-  kind: { flex: 1, minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  kind: { flex: 1, minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 4 },
   marker: { position: 'absolute', left: 0, top: 0, bottom: 0, paddingHorizontal: 1 },
-  pupil: { alignItems: 'center', gap: 5, paddingVertical: 8, paddingHorizontal: 3, borderRadius: 16 },
+  pupil: { alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16 },
   badge: {
     position: 'absolute',
     right: -12,
     bottom: -4,
     minWidth: 26,
     height: 26,
-    paddingHorizontal: 5,
+    paddingHorizontal: 4,
     borderRadius: 8,
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: THEME.paper,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  foot: { paddingHorizontal: 18, paddingTop: 10, backgroundColor: '#fff', borderTopWidth: 1, borderColor: THEME.line },
+  foot: { paddingHorizontal: SIDE, paddingTop: 12, backgroundColor: THEME.paper, borderTopWidth: 1, borderColor: THEME.rule },
 });

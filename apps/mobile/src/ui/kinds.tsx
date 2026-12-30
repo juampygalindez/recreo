@@ -3,13 +3,14 @@ import { View } from 'react-native';
 import { Icon } from './kit.tsx';
 import { THEME } from './theme.ts';
 
-/** How each kind of event looks: a drawing and a marker's colour, never the colour alone. */
+const PEN = { bg: THEME.blueSoft, fg: THEME.blue };
+/** How each kind of event looks. The drawing tells them apart; red is only for a warning. */
 export const KIND: Record<NoteKind, { icon: IconName; bg: string; fg: string; short: string }> = {
-  good: { icon: 'hand', bg: THEME.gold, fg: THEME.ink, short: 'Participó' },
-  extra: { icon: 'plus', bg: THEME.gold, fg: THEME.ink, short: 'Extra' },
-  missing: { icon: 'noFile', bg: THEME.blueSoft, fg: THEME.blue, short: 'No entregó' },
+  good: { icon: 'hand', ...PEN, short: 'Participó' },
+  extra: { icon: 'plus', ...PEN, short: 'Extra' },
+  missing: { icon: 'noFile', ...PEN, short: 'No entregó' },
   conduct: { icon: 'alert', bg: THEME.redSoft, fg: THEME.red, short: 'Conducta' },
-  help: { icon: 'help', bg: '#e9e2f9', fg: '#6546b0', short: 'Le cuesta' },
+  help: { icon: 'help', ...PEN, short: 'Le cuesta' },
 };
 /** The mark of an event, in a round token. Without a kind it is a plain observation. */
 export function KindMark({ kind, size = 32 }: { kind: NoteKind | undefined; size?: number }) {
