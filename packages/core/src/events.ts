@@ -16,6 +16,16 @@ export const EVENTS: Record<NoteKind, { name: string; text: string }> = {
 /** Good things add up; the rest is only counted. */
 export const isGood = (k: NoteKind | undefined) => k === 'good' || k === 'extra';
 
+/** Whether the words are said, and not to deny them: "no se portó mal" is no warning. The "no" of another part does not count. */
+const said = (t: string, words: RegExp) => {
+  const at = t.search(words);
+  if (at < 0) return false;
+  const before = t
+    .slice(0, at)
+    .split(/[.,]| (?:y|pero|aunque|porque) /)
+    .at(-1)!;
+  return !/\b(no|ni|sin|nunca|tampoco|casi|poco|dejo)\b/.test(before);
+};
 /** What a sentence is about. Only what is clear: anything else stays a plain observation. */
 export function noteKind(text: string): NoteKind | undefined {
   const t = norm(text);
@@ -28,15 +38,15 @@ export function noteKind(text: string): NoteKind | undefined {
   )
     return 'missing';
   if (
-    /llamados? de atencion|port(o|aron|a|an) (muy |re |bastante )?mal|mala conducta|mal comportamiento|falt(o|aron|a) el respeto|insult|peleo|pelearon|le pego|molest(o|a|aron|an)\b|interrump/.test(
+    said(
       t,
-    ) &&
-    !/\b(no|nunca|dejo de) (se )?(peleo|molest|interrump|insult)/.test(t)
+      /llamados? de atencion|port(o|aron|a|an) (muy |re |bastante )?mal|mala conducta|mal comportamiento|falt(o|aron|a) el respeto|insult|peleo|pelearon|le pego|molest(o|a|aron|an)\b|interrump/,
+    )
   )
     return 'conduct';
-  if (/\ble(s)? cuesta|\bdificultad|no (entiende|entendio|comprende|comprendio)|se traba/.test(t)) return 'help';
-  if (/\b(no|nunca|casi no|poco) particip|particip\w* (poco|nada)/.test(t)) return undefined;
-  if (/particip|\bexcelente|muy (bien|buen|buena)|ayud(o|a) a|se destac|port(o|aron) (muy )?bien/.test(t)) return 'good';
+  if (said(t, /\bles? cuesta|\bdificultad|\bno (entiende|entendio|comprende|comprendio)|se traba/)) return 'help';
+  if (/particip\w* (poco|nada)/.test(t)) return undefined;
+  if (said(t, /particip|\bexcelente|muy (bien|buen|buena)|ayud(o|a) a|se destac|port(o|aron) (muy )?bien/)) return 'good';
   return undefined;
 }
 /** The row of an observation, the same from a touch, a sentence or the student's card. */

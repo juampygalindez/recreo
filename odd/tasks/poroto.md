@@ -36,3 +36,4 @@ Not in this work: answering questions in natural language ("¿Qué alumnos tuvie
 - L5 (2026-12-30) User: "que el navbar sea flotante estilo apple"
 - L6 (2026-12-30) User, while the Apple capsule was on the emulator: "utiliza otro tipo de barra flotante". Now one blue piece with the page in use open as a white divider with its name, and the microphone inside.
 - T9 evidence: 226 tests, types and format clean; page turn filmed on the emulator between days and between sections; every main screen seen in normal text, and agenda, course, marks, courses and statistics with text at 1.3, bigger density and no animations.
+- Verification of T1 (independent, 2026-12-30): notes without a kind, old clients, bad values, undo and several students pass. One blocker, fixed: a denied sentence ("No se portó mal") was stored as the opposite kind; RED 6 cases, GREEN 235 tests. Confirmed for delivery: an old server silently drops the kind, so the server goes first.
