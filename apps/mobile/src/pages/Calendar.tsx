@@ -21,7 +21,7 @@ import { courseUrl, useApp, useDb } from '../lib/app.tsx';
 import { NoticeSwitch, REMIND, ReminderForm } from '../forms/ReminderForm.tsx';
 import { SchoolForm } from '../forms/SchoolForm.tsx';
 import { Screen } from '../ui/Frame.tsx';
-import { Block, Btn, Icon, IconBtn, INSET, Labeled, Line, Link, More, s as kit, Select, Small, T, Title } from '../ui/kit.tsx';
+import { Block, Btn, Icon, IconBtn, CARD, Labeled, Line, Link, More, s as kit, Select, Small, T, Title } from '../ui/kit.tsx';
 import { useWay } from '../ui/motion.tsx';
 import { THEME } from '../ui/theme.ts';
 
@@ -72,7 +72,7 @@ export function Calendar() {
         </View>
       }
     >
-      <View style={{ marginLeft: -8, marginRight: -8 }}>
+      <View style={[kit.list, { padding: 4, paddingTop: 12 }]}>
         <View style={{ flexDirection: 'row', paddingBottom: 8 }}>
           {['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map(d => (
             <T key={d} size={14} center color={THEME.ink2} style={{ flex: 1 }} maxFontSizeMultiplier={1.15}>
@@ -173,7 +173,7 @@ function Upcoming({ item: i, top }: { item: CalendarItem; top: boolean }) {
       </Line>
     );
   return (
-    <View style={[kit.line, { paddingLeft: INSET - 9 }]}>
+    <View style={[kit.line, { paddingLeft: CARD - 9 }]}>
       {top && <View style={kit.hair} />}
       <Pressable
         accessibilityRole="checkbox"

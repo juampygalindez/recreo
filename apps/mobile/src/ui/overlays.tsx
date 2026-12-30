@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Scroller, SheetClose, SIDE, T } from './kit.tsx';
+import { Scroller, SheetClose, SIDE, STICKER, T } from './kit.tsx';
 import { go, isCalm } from './motion.tsx';
 import { THEME } from './theme.ts';
 
@@ -149,6 +149,7 @@ const s = StyleSheet.create({
   body: { paddingHorizontal: SIDE, gap: 16 },
   dock: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   toast: {
+    ...STICKER,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,

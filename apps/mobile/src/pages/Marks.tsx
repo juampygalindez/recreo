@@ -42,14 +42,16 @@ import {
   Icon,
   IconBtn,
   Input,
-  INSET,
+  CARD,
   Line,
   Link,
   RADIUS,
   Row,
   Segmented,
   SIDE,
+  s as kit,
   Small,
+  STICKER,
   T,
   Title,
   Tools,
@@ -237,7 +239,7 @@ export function Marks({
           )}
         </Row>
       </View>
-      <View ref={list} collapsable={false} style={s.list}>
+      <View ref={list} collapsable={false} style={kit.list}>
         {st.map((x, i) => {
           const v = rawMark(db, of, x.id),
             n = markValue(db, c, of, x.id);
@@ -258,7 +260,7 @@ export function Marks({
           );
         })}
       </View>
-      <View style={s.list}>
+      <View style={kit.list}>
         {of === last && !lock && (
           <Line
             label="Completar con los promedios"
@@ -368,7 +370,8 @@ function Keypad({
 }) {
   // Schools that mark up to 100 get a plain field instead of ten keys
   const insets = useSafeAreaInsets(),
-    { undo } = useApp(),
+    { undo, act } = useApp(),
+    { fontScale } = useWindowDimensions(),
     keys = max <= 10 && min >= 0,
     [text, setText] = useState(value);
   useEffect(() => setText(value), [id, value]);
@@ -385,7 +388,7 @@ function Keypad({
         onPress={() => onPut(label)}
         give={0.92}
         style={[s.key, { opacity: off ? 0.35 : 1 }, is && { backgroundColor: THEME.blue }]}
-        down={{ backgroundColor: is ? THEME.blue : THEME.blueSoft }}
+        down={{ backgroundColor: is ? THEME.blue : THEME.blueSoftDown }}
       >
         <T size={20} wide color={is ? THEME.paper : THEME.ink} maxFontSizeMultiplier={1.2}>
           {label}
@@ -393,16 +396,9 @@ function Keypad({
       </Press>
     );
   };
-  const more = (label: string, run: () => void, main = false) => (
-    <Press
-      key={label}
-      accessibilityLabel={label}
-      onPressIn={tick}
-      onPress={run}
-      style={[s.key, main && { backgroundColor: THEME.blue }]}
-      down={{ opacity: 0.7 }}
-    >
-      <T w="700" color={main ? THEME.paper : THEME.ink} center numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>
+  const more = (label: string, run: () => void) => (
+    <Press key={label} accessibilityLabel={label} onPressIn={tick} onPress={run} style={s.key} down={{ opacity: 0.7 }}>
+      <T w="700" center numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>
         {label}
       </T>
     </Press>
@@ -411,13 +407,17 @@ function Keypad({
     <View style={[s.pad, { paddingBottom: insets.bottom + 10 }]}>
       <Row>
         <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
-          <T w="700" numberOfLines={1}>
+          <T w="700" numberOfLines={2}>
             {who}
           </T>
           <Small numberOfLines={1}>{what}</Small>
         </View>
         <IconBtn icon="undo" label="Deshacer" onPress={undo} />
-        <VoiceButton course={course} label="Dictar" />
+        {fontScale > 1.15 ? (
+          <IconBtn icon="mic" label="Dictar" color={THEME.blue} onPress={() => act({ do: 'voice', course })} />
+        ) : (
+          <VoiceButton course={course} label="Dictar" />
+        )}
       </Row>
       {keys ? (
         <>
@@ -443,7 +443,7 @@ function Keypad({
         {keys && more('+ ½', onHalf)}
         {more('Ausente', () => onPut('A'))}
         {more('Borrar', () => onPut(''))}
-        {more('Saltear', onSkip, true)}
+        {more('Saltear', onSkip)}
       </View>
     </View>
   );
@@ -549,14 +549,12 @@ function Closed({ course: c, term }: TermProps) {
   );
 }
 const s = StyleSheet.create({
-  list: { marginLeft: -INSET, marginRight: -SIDE, borderTopWidth: 1, borderBottomWidth: 1, borderColor: THEME.rule },
   row: {
     height: ROW,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingLeft: INSET,
-    paddingRight: SIDE,
+    paddingHorizontal: CARD,
     borderTopWidth: 1,
     borderColor: THEME.rule,
   },
@@ -572,5 +570,13 @@ const s = StyleSheet.create({
     gap: 8,
   },
   keys: { flexDirection: 'row', gap: 8 },
-  key: { flex: 1, minHeight: 52, borderRadius: RADIUS, backgroundColor: THEME.ground, alignItems: 'center', justifyContent: 'center' },
+  key: {
+    ...STICKER,
+    flex: 1,
+    minHeight: 52,
+    borderRadius: RADIUS,
+    backgroundColor: THEME.blueSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

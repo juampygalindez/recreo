@@ -8,7 +8,6 @@ import {
   fmt,
   groupName,
   pendingWork,
-  plural,
   schools,
   searchAll,
   shortDate,
@@ -139,9 +138,9 @@ function School({ school: x, list }: { school: E; list: E[] }) {
     { show, now } = useApp(),
     [editing, setEditing] = useState(false),
     { width, fontScale } = useWindowDimensions(),
-    per = width >= 340 && fontScale < 1.4 ? 3 : 2,
-    // Three across, from one line of the page to the other
-    size = Math.min(104, Math.floor((width - GUTTER - SIDE - GAP * (per - 1)) / per)),
+    per = fontScale < (width < 400 ? 1.15 : 1.4) ? 3 : 2,
+    // From one line of the page to the other
+    size = Math.min(per === 2 ? 160 : 112, Math.floor((width - GUTTER - SIDE - GAP * (per - 1)) / per)),
     L = coursesOf(db, x.id);
   let k = 0;
   x.terms.forEach((t, i) => {
@@ -166,7 +165,7 @@ function School({ school: x, list }: { school: E; list: E[] }) {
             Escala {x.min} a {x.max}, aprueba con {fmt(x.pass)}. El {term.name} {term.to < now.today ? 'cerró' : 'cierra'} el{' '}
             {shortDate(term.to)}.
           </Small>
-          <View style={[kit.list, { borderBottomWidth: 0 }]}>
+          <View style={kit.list}>
             {L.map((c, i) => (
               <EditLine key={c.id} course={c} top={i > 0} />
             ))}
@@ -199,18 +198,19 @@ function Tile({ course: c, size }: { course: C; size: number }) {
     { now } = useApp(),
     empty = !students(db, c).length,
     todo = closed(db, c.id, currentTerm(db, c, now)) ? 0 : pendingWork(db, c, now),
-    word = empty ? 'Sin lista' : todo > 0 ? plural(todo, 'pendiente', 'pendientes') : '';
+    word = empty ? 'Sin lista' : todo > 0 ? `${todo} por revisar` : '';
   return (
     <Press
       accessibilityLabel={`${courseName(c)}${word ? `, ${word.toLowerCase()}` : ''}`}
       onPress={() => router.navigate(toRoom(c.id))}
       give={0.94}
+      tilt={(c.id.charCodeAt(c.id.length - 1) % 5) * 0.6 - 1.2}
       style={{ width: size, gap: 8, borderRadius: RADIUS }}
       down={{ opacity: 0.7 }}
     >
       <CourseTile name={c.name} color={c.color} size={size} />
       <View>
-        <T narrow size={14} numberOfLines={2} maxFontSizeMultiplier={1.15}>
+        <T narrow size={14} w="600" numberOfLines={2} maxFontSizeMultiplier={1.3}>
           {c.subject}
         </T>
         {!!word && (
@@ -245,7 +245,7 @@ function EditLine({ course: c, top }: { course: C; top: boolean }) {
 }
 const GAP = 16;
 const s = StyleSheet.create({
-  school: { gap: 16, paddingBottom: 12, borderBottomWidth: 1, borderColor: THEME.rule, marginRight: -SIDE, paddingRight: SIDE },
+  school: { gap: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 16, marginRight: -11 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP, rowGap: 20 },
   foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16 },

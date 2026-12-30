@@ -64,7 +64,7 @@ export function Course({ course: c, q }: { course: C; q: Query }) {
     term = given >= 1 && given <= school.terms.length ? given - 1 : currentTerm(db, c, now),
     n = students(db, c).length,
     at = `${c.id}/${tab}/${term}`,
-    way = useWay(TABS.findIndex(t => t.id === tab)),
+    way = useWay(TABS.findIndex(t => t.id === tab) * 10 + term),
     leaf = { on: at, way },
     field = <CourseHead course={c} />,
     tabs = <Sections course={c} tab={tab} />,

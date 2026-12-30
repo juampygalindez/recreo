@@ -23,7 +23,7 @@ import { useApp, useDb } from '../lib/app.tsx';
 import { docToExcel, docToPdf, textToPdf } from '../lib/files.ts';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { Big, Screen } from '../ui/Frame.tsx';
-import { Btn, GUTTER, Input, Labeled, Link, Select, SIDE, Small, T, Title, Tools } from '../ui/kit.tsx';
+import { Btn, GUTTER, Input, Labeled, Link, Select, SIDE, s as kit, Small, T, Title, Tools } from '../ui/kit.tsx';
 import { THEME } from '../ui/theme.ts';
 
 const FAILED = 'No se pudo armar el archivo. Probá de nuevo.';
@@ -213,7 +213,7 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
         <NoStudents course={c} />
       ) : (
         <View style={{ gap: 8 }}>
-          <View style={s.paper}>
+          <View style={[kit.list, kit.inside]}>
             {doc ? (
               <>
                 <T w="700" accessibilityRole="header">
@@ -248,7 +248,6 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
   );
 }
 const s = StyleSheet.create({
-  paper: { gap: 8, minHeight: 280 },
   draft: { borderWidth: 0, paddingHorizontal: 0, paddingVertical: 0, minHeight: 240, textAlignVertical: 'top', lineHeight: 25 },
   foot: {
     flexDirection: 'row',

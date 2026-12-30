@@ -1,7 +1,7 @@
 import type { Color, IconName } from '@recreo/core';
 import { ICONS } from '@recreo/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { createContext, useContext, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
+import { createContext, memo, useContext, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -23,7 +23,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SvgXml } from 'react-native-svg';
+import Svg, { Path, SvgXml } from 'react-native-svg';
 import { hhmm, isoDay, shortDate } from '@recreo/core';
 import { useApp } from '../lib/app.tsx';
 import { Press, useGlide } from './motion.tsx';
@@ -40,7 +40,15 @@ export const RADIUS = 14,
   GUTTER = 40,
   SIDE = 20,
   /** From the red margin to that line. */
-  INSET = 15;
+  INSET = 15,
+  /** How far a white sticker goes beyond the text in it. */
+  CARD = 12;
+/** What is stuck on the page: cut with a white edge, and with the little shadow of a sticker. */
+export const STICKER = {
+  borderWidth: 3,
+  borderColor: '#ffffff',
+  boxShadow: '0 1px 2px rgba(23, 33, 80, 0.22), 0 3px 9px rgba(23, 33, 80, 0.13)',
+} as const;
 export type Weight = '400' | '600' | '700';
 /** What is said beside, what is read, what heads a part, what heads a page, and the one figure that matters. */
 export type Size = 14 | 16 | 20 | 30 | 56;
@@ -100,7 +108,9 @@ export const CourseTile = ({ name, color, size = 44 }: { name: string; color?: C
         backgroundColor: THEME.blueSoft,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: 4,
+        paddingHorizontal: 2,
+        ...STICKER,
+        ...(size > 60 ? {} : { borderWidth: 2 }),
       }}
     >
       <T
@@ -119,8 +129,8 @@ export const CourseTile = ({ name, color, size = 44 }: { name: string; color?: C
         <View
           style={{
             position: 'absolute',
-            right: -dot / 4,
-            top: -dot / 4,
+            right: -dot / 2,
+            top: -dot / 2,
             width: dot + 4,
             height: dot + 4,
             borderRadius: dot,
@@ -134,13 +144,37 @@ export const CourseTile = ({ name, color, size = 44 }: { name: string; color?: C
   );
 };
 
+/** The corner that came a little unstuck. Goes last inside something with `STICKER`. */
+export const Peel = memo(function Peel() {
+  return (
+    <View style={{ position: 'absolute', right: -7, bottom: -7 }} pointerEvents="none">
+      <Svg width={30} height={30}>
+        <Path d="M26 6 30 3V30H3L6 26Z" fill={THEME.paper} />
+        <Path d="M26 6 6 26C8 20 8.500 14 9.500 9.500 14 8.500 20 8 26 6Z" fill="#ffffff" stroke={THEME.blueSoftDown} strokeWidth={1} />
+        <Path d="M26 6 6 26" stroke="#171a2c" strokeOpacity={0.16} strokeWidth={2} />
+      </Svg>
+    </View>
+  );
+});
+/** The lines of the page, from the margin to the edge. */
+export const Ruled = memo(function Ruled({ h, left = 0 }: { h: number; left?: number }) {
+  return (
+    <View style={[StyleSheet.absoluteFill, { left, overflow: 'hidden' }]} pointerEvents="none">
+      {Array.from({ length: Math.floor(h / RULE) }, (_, i) => (
+        <View key={i} style={{ height: RULE, borderBottomWidth: 1, borderColor: THEME.line }} />
+      ))}
+    </View>
+  );
+});
+const RULE = 32;
+
 type Kind = 'plain' | 'pri' | 'danger' | 'danger-line' | 'soft';
 const FACE: Record<Kind, [bg: string, fg: string, down: string]> = {
   plain: [THEME.blueSoft, THEME.blue, THEME.blueSoftDown],
   pri: [THEME.blue, '#ffffff', THEME.blueDown],
   danger: [THEME.red, '#ffffff', THEME.redDown],
   'danger-line': [THEME.redSoft, THEME.red, THEME.redSoftDown],
-  soft: [THEME.ground, THEME.ink, THEME.blueSoftDown],
+  soft: [THEME.ground2, THEME.ink, THEME.blueSoftDown],
 };
 interface BtnProps extends Omit<PressableProps, 'children' | 'style'> {
   text: string;
@@ -160,7 +194,7 @@ export function Btn({ text, kind = 'plain', icon, busy, big, disabled, style, ..
       disabled={off}
       {...p}
       down={{ backgroundColor: down }}
-      style={[s.btn, { backgroundColor: bg, opacity: off ? 0.45 : 1 }, big && { minHeight: 54 }, style]}
+      style={[s.btn, { backgroundColor: bg, opacity: off ? 0.45 : 1 }, big && { minHeight: 58 }, style]}
     >
       {busy ? <ActivityIndicator color={fg} size="small" /> : icon && <Icon name={icon} size={20} color={fg} />}
       <T w="600" color={fg} style={{ flexShrink: 1 }} center>
@@ -335,8 +369,8 @@ export function Chips({
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={label}
       keyboardShouldPersistTaps="handled"
-      style={{ marginLeft: -INSET, marginRight: -SIDE, flexGrow: 0 }}
-      contentContainerStyle={{ gap: 8, paddingLeft: INSET, paddingRight: SIDE }}
+      style={{ marginLeft: -INSET, marginRight: -SIDE, marginVertical: -12, flexGrow: 0 }}
+      contentContainerStyle={{ gap: 8, paddingLeft: INSET, paddingRight: SIDE, paddingVertical: 12 }}
     >
       {items.map(x => {
         const on = x.id === value;
@@ -637,7 +671,8 @@ export const FirstStep = ({ title, text, children }: { title: string; text: stri
 
 export const s = StyleSheet.create({
   btn: {
-    minHeight: TOUCH,
+    ...STICKER,
+    minHeight: 52,
     paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: RADIUS,
@@ -660,34 +695,34 @@ export const s = StyleSheet.create({
     borderRadius: 8,
     maxWidth: '100%',
   },
-  warn: { flexDirection: 'row', gap: 10, backgroundColor: THEME.blueSoft, padding: 14, borderRadius: RADIUS },
-  /** From the margin to the edge of the sheet. */
-  list: { marginLeft: -INSET, marginRight: -SIDE, borderTopWidth: 1, borderBottomWidth: 1, borderColor: THEME.rule },
+  warn: { flexDirection: 'row', gap: 10, backgroundColor: THEME.blueSoft, padding: 14, borderRadius: RADIUS, ...STICKER },
+  /** A white sticker: its text starts on the line of the page, and the ruled lines stay out of it. */
+  list: { marginHorizontal: -CARD, borderRadius: 16, overflow: 'hidden', backgroundColor: '#ffffff', boxShadow: STICKER.boxShadow },
   line: {
     minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingLeft: INSET,
-    paddingRight: SIDE,
+    paddingHorizontal: CARD,
     paddingVertical: 12,
   },
   /** The same room as a `line`, for what is not one. */
-  inside: { paddingLeft: INSET, paddingRight: SIDE, paddingVertical: 16, gap: 16 },
+  inside: { paddingHorizontal: CARD, paddingVertical: 16, gap: 16 },
   hair: { position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: THEME.rule },
-  seg: { flexDirection: 'row', borderRadius: RADIUS, padding: 4, backgroundColor: THEME.ground2, flexGrow: 1, flexShrink: 1 },
+  seg: { ...STICKER, flexDirection: 'row', borderRadius: RADIUS, padding: 2, backgroundColor: THEME.ground2, flexGrow: 1, flexShrink: 1 },
   segBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, flex: 1, borderRadius: 11 },
-  segOn: { position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: 11, backgroundColor: '#fff' },
+  segOn: { position: 'absolute', left: 2, top: 2, bottom: 2, borderRadius: 11, backgroundColor: '#fff' },
   chip: {
-    minHeight: 44,
-    minWidth: 44,
+    ...STICKER,
+    minHeight: 48,
+    minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
     paddingHorizontal: 15,
-    borderRadius: 12,
-    backgroundColor: THEME.ground,
+    borderRadius: RADIUS,
+    backgroundColor: THEME.blueSoft,
   },
   input: {
     minHeight: 50,

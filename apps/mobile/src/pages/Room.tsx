@@ -1,4 +1,4 @@
-import type { C, IconName, NoteKind, S, Watch } from '@recreo/core';
+import type { C, S, Watch } from '@recreo/core';
 import {
   assessments,
   casualName,
@@ -38,13 +38,12 @@ import { router } from 'expo-router';
 import { Fragment, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AssessmentForm } from '../forms/AssessmentForm.tsx';
-import { LogSheet } from '../forms/LogSheet.tsx';
+import { Pad } from '../forms/Pad.tsx';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { useApp, useDb } from '../lib/app.tsx';
 import { Block, Btn, Chips, Field, H2, Icon, IconBtn, Input, Line, Link, More, RADIUS, Row, s as kit, Small, T, Tag } from '../ui/kit.tsx';
 import { KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
-import { Press } from '../ui/motion.tsx';
 import { THEME } from '../ui/theme.ts';
 
 const first = (s: string) => s[0]!.toUpperCase() + s.slice(1);
@@ -140,45 +139,6 @@ export function Room({ course: c }: { course: C }) {
         </View>
       )}
     </>
-  );
-}
-/** What a teacher notes ten times a day, each under the thumb. */
-function Pad({ course: c }: { course: C }) {
-  const { show, act } = useApp(),
-    log = (kind: NoteKind) => show(<LogSheet course={c.id} kind={kind} />, true),
-    key = (text: string, label: string, icon: IconName, color: string, onPress: () => void) => (
-      <Press accessibilityLabel={label} onPress={onPress} give={0.94} style={s.key} down={{ backgroundColor: THEME.ground2 }}>
-        <Icon name={icon} color={color} />
-        <T narrow w="600" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-          {text}
-        </T>
-      </Press>
-    );
-  return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Press
-        accessibilityLabel="Anotar quién participó o ganó un punto extra"
-        onPress={() => log('good')}
-        give={0.95}
-        style={s.hand}
-        down={{ backgroundColor: THEME.blueSoftDown }}
-      >
-        <Icon name="hand" size={40} color={THEME.blue} />
-        <T size={20} w="700" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-          Participó
-        </T>
-      </Press>
-      <View style={{ flex: 1.8, gap: 8 }}>
-        <View style={s.keys}>
-          {key('No entregó', 'Anotar quién no entregó', 'noFile', THEME.blue, () => log('missing'))}
-          {key('Conducta', 'Anotar un llamado de atención', 'alert', THEME.red, () => log('conduct'))}
-        </View>
-        <View style={s.keys}>
-          {key('Le cuesta', 'Anotar a quién le cuesta el tema', 'help', THEME.blue, () => log('help'))}
-          {key('Dictar', 'Dictar o escribir otra cosa', 'mic', THEME.blue, () => act({ do: 'voice', course: c.id }))}
-        </View>
-      </View>
-    </View>
   );
 }
 const FEW = 4;
@@ -355,17 +315,6 @@ function Seen({ course: c }: { course: C }) {
   );
 }
 const s = StyleSheet.create({
-  hand: { flex: 1, borderRadius: RADIUS, backgroundColor: THEME.blueSoft, justifyContent: 'space-between', gap: 8, padding: 16 },
-  keys: { flexDirection: 'row', gap: 8 },
-  key: {
-    flex: 1,
-    minHeight: 76,
-    borderRadius: RADIUS,
-    backgroundColor: THEME.ground,
-    justifyContent: 'space-between',
-    gap: 4,
-    padding: 12,
-  },
   done: {
     flexDirection: 'row',
     alignItems: 'center',

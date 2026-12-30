@@ -54,13 +54,14 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
     school = schoolOf(db, c),
     all = trajectory(db, c, s);
   const ink = THEME.blue,
-    pts = all.slice(-8),
+    pts = all.slice(-6),
     w = 340,
-    h = 164,
+    h = 150,
     // Only the part of the scale that is used, with the passing line always in it
     low = Math.max(school.min, Math.floor(Math.min(school.pass, ...pts.map(p => p.n))) - 1),
     span = school.max - low || 1,
-    X = (i: number) => (pts.length === 1 ? w / 2 : 26 + (i * (w - 52)) / (pts.length - 1)),
+    // Each mark over its name, which is written below
+    X = (i: number) => ((i + 0.5) * w) / pts.length,
     Y = (n: number) => 26 + ((school.max - Math.max(low, Math.min(school.max, n))) / span) * 98;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`Evolución: ${pts.map(p => `${p.t} ${fmt(p.n)}`).join(', ')}`}>
@@ -74,7 +75,8 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
           <SvgText
             key={`n${i}`}
             x={X(i)}
-            y={Y(p.n) - 11}
+            // Under the mark when the line comes down to it
+            y={Y(p.n) + (p.n < (pts[i - 1]?.n ?? 0) && p.n <= (pts[i + 1]?.n ?? p.n) ? 21 : -11)}
             fontSize={14}
             fontFamily="Archivo"
             fontWeight="700"
@@ -84,20 +86,14 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
             {fmt(p.n)}
           </SvgText>
         ))}
-        {pts.map((p, i) => (
-          <SvgText
-            key={`t${i}`}
-            x={X(i)}
-            y={h - (i % 2 ? 3 : 19)}
-            fontSize={14}
-            fontFamily="Archivo"
-            fill={THEME.ink2}
-            textAnchor={i === 0 && pts.length > 1 ? 'start' : i === pts.length - 1 && i ? 'end' : 'middle'}
-          >
-            {p.t.length > 12 ? `${p.t.slice(0, 11)}…` : p.t}
-          </SvgText>
-        ))}
       </Svg>
+      <View style={{ flexDirection: 'row' }}>
+        {pts.map((p, i) => (
+          <T key={i} narrow size={14} center color={THEME.ink2} numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ flex: 1 }}>
+            {p.t}
+          </T>
+        ))}
+      </View>
     </View>
   );
 }
@@ -173,7 +169,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
       <View style={{ gap: 8 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <H2>Anotar</H2>
-          {NOTE_KINDS.some(k => count[k]) && <Small>Los números son del período</Small>}
+          {NOTE_KINDS.some(k => count[k]) && <Small>{school.terms[term]!.name}</Small>}
         </Row>
         <View style={{ flexDirection: 'row', marginHorizontal: -6 }}>
           {NOTE_KINDS.map(k => (

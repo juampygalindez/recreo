@@ -26,7 +26,7 @@ import { LogSheet } from '../forms/LogSheet.tsx';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { courseUrl, useApp, useDb } from '../lib/app.tsx';
 import { Big, LEAF, Screen } from '../ui/Frame.tsx';
-import { Block, Btn, FirstStep, GUTTER, INSET, Line, Link, More, s as kit, Segmented, SIDE, Small, T } from '../ui/kit.tsx';
+import { Block, Btn, FirstStep, GUTTER, CARD, Line, Link, More, s as kit, Segmented, SIDE, Small, T } from '../ui/kit.tsx';
 import { KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
 import { go, isCalm, Press, useWay } from '../ui/motion.tsx';
@@ -252,7 +252,6 @@ function Weekly({ course: c, grow }: { course: C; grow: Animated.Value }) {
     );
   const L = weeks(db, c, now),
     last = L.length - 1,
-    here = L[last]!.good,
     most = Math.max(1, ...L.map(w => w.good)),
     total = L.reduce(
       (t, w) => ({ good: t.good + w.good, conduct: t.conduct + w.conduct, missing: t.missing + w.missing, help: t.help + w.help }),
@@ -264,12 +263,9 @@ function Weekly({ course: c, grow }: { course: C; grow: Animated.Value }) {
       },
     ),
     of = picked == null ? total : L[picked]!,
-    others = rest(of).filter(([k]) => of[k]),
-    title = !total.good
-      ? `Nada a favor en las últimas ${L.length} semanas`
-      : `${here ? `Esta semana, ${well(here)}` : 'Esta semana, nada a favor todavía'}. La pasada, ${L[last - 1]!.good}`;
+    others = rest(of).filter(([k]) => of[k]);
   return (
-    <Block title={title}>
+    <Block title="Participaciones por semana">
       <View style={kit.inside}>
         <View style={{ flexDirection: 'row' }}>
           {L.map((w, i) => (
@@ -303,7 +299,7 @@ function Weekly({ course: c, grow }: { course: C; grow: Animated.Value }) {
         </View>
         <Small accessibilityLiveRegion="polite">
           {picked == null
-            ? `Participaciones y puntos extra por semana. En las ${L.length}: ${total.good}. Tocá una para ver sus números.`
+            ? `${total.good || 'Ninguna'} en las últimas ${L.length} semanas, con los puntos extra. Tocá una barra para ver esa semana.`
             : `Del ${shortDate(L[picked]!.from)} al ${shortDate(L[picked]!.to)}: ${well(L[picked]!.good)}.`}
         </Small>
         {others.length ? (
@@ -422,7 +418,7 @@ function Look({ course: c }: { course: C }) {
         const all = open.includes(g.id);
         return (
           <View key={g.id} style={k > 0 && { borderTopWidth: 1, borderColor: THEME.rule }}>
-            <View style={{ paddingLeft: INSET, paddingRight: SIDE, paddingTop: 16 }}>
+            <View style={{ paddingHorizontal: CARD, paddingTop: 16 }}>
               <T w="700" accessibilityRole="header">
                 {g.title}
               </T>

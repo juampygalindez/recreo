@@ -31,14 +31,14 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
-import { LogSheet } from '../forms/LogSheet.tsx';
 import { ReminderForm } from '../forms/ReminderForm.tsx';
 import { courseUrl, toRoom, useApp, useDb } from '../lib/app.tsx';
 import { Dividers, Screen } from '../ui/Frame.tsx';
-import { Block, Btn, CourseTile, H2, Icon, IconBtn, Line, Link, More, RADIUS, s as kit, Small, T } from '../ui/kit.tsx';
+import { Block, Btn, CourseTile, H2, Icon, IconBtn, Line, Link, More, Peel, s as kit, Small, STICKER, T } from '../ui/kit.tsx';
 import { Face } from '../ui/Maps.tsx';
+import { Pad } from '../forms/Pad.tsx';
 import { Press, useGlide, useWay } from '../ui/motion.tsx';
-import { Chalk, Hop, Stone, Tally } from '../ui/recess.tsx';
+import { Hop, Stone, Tally } from '../ui/recess.tsx';
 import { THEME } from '../ui/theme.ts';
 
 const first = (t: string) => t[0]!.toUpperCase() + t.slice(1);
@@ -106,15 +106,18 @@ export function Agenda() {
           <Btn kind="pri" big text="Ir a mis cursos" onPress={() => router.navigate('/cursos')} />
         </>
       ) : (
-        <>
-          <View {...swipe.panHandlers}>
-            {slot ? (
-              <Moment slot={slot} running={f!.when === 'now'} onEnter={() => enter(slot.course, slot.turn)} />
-            ) : (
-              <Quiet day={day} list={list} />
-            )}
-          </View>
-          {isToday && <Pad course={slot?.course ?? list.at(-1)?.course ?? all[0]!} here={!!slot} />}
+        <View {...swipe.panHandlers} style={{ flexGrow: 1, gap: 32 }}>
+          {slot ? (
+            <Moment slot={slot} running={f!.when === 'now'} onEnter={() => enter(slot.course, slot.turn)} />
+          ) : (
+            <Quiet day={day} list={list} />
+          )}
+          {isToday && (
+            <View style={{ gap: 12 }}>
+              <H2>{slot ? `Anotar en ${slot.course.name}` : 'Anotar'}</H2>
+              <Pad course={slot?.course ?? list.at(-1)?.course ?? all[0]!} pick={!slot} marks />
+            </View>
+          )}
           <Hours day={day} list={list} current={slot} onEnter={enter} />
           {isToday && (
             <>
@@ -123,7 +126,7 @@ export function Agenda() {
             </>
           )}
           {!isToday && <Link icon="plus" text="Recordatorio para este día" onPress={() => show(<ReminderForm id={null} date={day} />)} />}
-        </>
+        </View>
       )}
     </Screen>
   );
@@ -180,13 +183,8 @@ function Moment({ slot, running, onEnter }: { slot: Class; running: boolean; onE
         : left[0]
           ? `${casualName(left[0].who)}: ${EVENTS[left[0].kind!].name.toLowerCase()}${left.length > 1 ? ` y ${left.length - 1} más` : ''}`
           : '';
-  const [size, setSize] = useState({ w: 0, h: 0 });
   return (
-    <View
-      style={s.square}
-      onLayout={e => setSize({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}
-    >
-      {size.w > 0 && <Chalk {...size} color={THEME.blue} part={running ? (t - start) / (end - start) : 0} />}
+    <View style={s.square}>
       <View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8 }}>
           <T w="600" color={THEME.blue}>
@@ -213,17 +211,20 @@ function Moment({ slot, running, onEnter }: { slot: Class; running: boolean; onE
         </View>
         <T>{[c.subject, schoolOf(db, c).name, slot.room].filter(Boolean).join(', ')}</T>
       </View>
-      <View style={{ gap: 4 }}>
-        <Small>{last ? 'La última vez' : 'Todavía no anotaste ningún tema'}</Small>
-        {last && (
-          <T w="600" numberOfLines={2}>
+      <View>
+        {last ? (
+          <T numberOfLines={2}>
+            <T color={THEME.ink2}>La última vez: </T>
             {last.topic}
           </T>
+        ) : (
+          <T color={THEME.ink2}>Todavía no anotaste ningún tema</T>
         )}
         {!!also && <T numberOfLines={2}>{also}</T>}
       </View>
       {well > 0 && <Well n={well} text="a favor hoy" />}
       <Btn kind="pri" big text="Abrir la clase" accessibilityLabel={`Abrir la clase de ${groupName(c)}`} onPress={onEnter} />
+      <Peel />
     </View>
   );
 }
@@ -270,60 +271,6 @@ function Quiet({ day, list }: { day: string; list: Class[] }) {
             : `Sin clases, ${relative(day, now.today)}`}
       </Plain>
       {well > 0 && <Well n={well} text="a favor" />}
-    </View>
-  );
-}
-/** What a teacher notes ten times a day, each under the thumb. */
-function Pad({ course: c, here }: { course: C; here: boolean }) {
-  const { show, act } = useApp(),
-    log = (kind: 'good' | 'missing' | 'conduct') => show(<LogSheet course={c.id} kind={kind} pick={!here} />, true),
-    key = (text: string, label: string, mark: ReactNode, onPress: () => void) => (
-      <Press key={text} accessibilityLabel={label} onPress={onPress} give={0.94} style={s.key} down={{ backgroundColor: THEME.ground2 }}>
-        <View style={{ height: 26, justifyContent: 'center' }}>{mark}</View>
-        <T size={14} w="600" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.2}>
-          {text}
-        </T>
-      </Press>
-    );
-  return (
-    <View style={{ gap: 12 }}>
-      <H2>{here ? `Anotar en ${c.name}` : 'Anotar'}</H2>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Press
-          accessibilityLabel="Anotar quién participó o ganó un punto extra"
-          onPress={() => log('good')}
-          give={0.95}
-          style={s.hand}
-          down={{ backgroundColor: THEME.blueSoftDown }}
-        >
-          <Icon name="hand" size={40} color={THEME.blue} />
-          <View>
-            <T size={20} w="700" numberOfLines={1} adjustsFontSizeToFit>
-              Participó
-            </T>
-            <T size={14}>o punto extra</T>
-          </View>
-        </Press>
-        <View style={{ flex: 1.62, gap: 8 }}>
-          <View style={s.keys}>
-            {key(
-              'Nota',
-              'Poner una nota',
-              <T wide size={20} color={THEME.blue} maxFontSizeMultiplier={1}>
-                8
-              </T>,
-              () => router.navigate(courseUrl(c.id, 'notas')),
-            )}
-            {key('No entregó', 'Anotar quién no entregó', <Icon name="noFile" color={THEME.blue} />, () => log('missing'))}
-          </View>
-          <View style={s.keys}>
-            {key('Conducta', 'Anotar un llamado de atención', <Icon name="alert" color={THEME.red} />, () => log('conduct'))}
-            {key('Otra cosa', 'Escribir o dictar otra cosa', <Icon name="pencil" />, () =>
-              act({ do: 'voice', ...(here ? { course: c.id } : {}) }),
-            )}
-          </View>
-        </View>
-      </View>
     </View>
   );
 }
@@ -596,33 +543,13 @@ function Watching({ list }: { list: Watch[] }) {
 const s = StyleSheet.create({
   today: { minHeight: 32, paddingHorizontal: 16, borderRadius: 16, justifyContent: 'center', backgroundColor: THEME.paper },
   day: { alignItems: 'center', gap: 2, paddingTop: 12, paddingBottom: 8 },
-  square: { paddingHorizontal: 24, paddingVertical: 28, gap: 20 },
-  hand: {
-    flex: 1,
-    minHeight: 160,
-    borderRadius: RADIUS,
-    backgroundColor: THEME.blueSoft,
-    padding: 16,
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  keys: { flex: 1, flexDirection: 'row', gap: 8 },
-  key: {
-    flex: 1,
-    minHeight: 76,
-    borderRadius: RADIUS,
-    backgroundColor: THEME.ground,
-    paddingHorizontal: 8,
-    paddingVertical: 12,
-    justifyContent: 'space-between',
-    gap: 4,
-  },
+  square: { ...STICKER, borderRadius: 20, backgroundColor: THEME.blueSoft, paddingHorizontal: 20, paddingVertical: 16, gap: 12 },
   cells: { width: 60, alignSelf: 'stretch', alignItems: 'center' },
   /** Each square shares its line with the next, as when it is drawn on the ground. */
   cell: { position: 'absolute', top: -1, bottom: -1, borderWidth: 2, borderColor: THEME.blue },
   out: { left: 0, right: 0, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, backgroundColor: THEME.blueSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 72 },
-  text: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', borderBottomWidth: 1, borderColor: THEME.rule, paddingVertical: 12 },
+  text: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 12 },
   tick: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: THEME.ink2 },
   ticked: {
     position: 'absolute',

@@ -8,6 +8,8 @@ import type { Color } from '@recreo/core';
 export const THEME = {
   paper: '#ffffff',
   rule: '#d5dff4',
+  /** The faint lines the page is ruled with. */
+  line: '#e9eefa',
   margin: '#ec9a90',
   /** Something soft to touch, and the same while the finger is on it. */
   ground: '#f1f4fc',

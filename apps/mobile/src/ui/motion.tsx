@@ -54,6 +54,8 @@ const Base = Animated.createAnimatedComponent(Pressable);
 export interface PressProps extends Omit<PressableProps, 'style' | 'children'> {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Degrees it was stuck askew. The finger sets it straight. */
+  tilt?: number;
   /** Added while the finger is down. */
   down?: StyleProp<ViewStyle>;
   /** How far it gives under the finger. Wide things give less. */
@@ -61,7 +63,7 @@ export interface PressProps extends Omit<PressableProps, 'style' | 'children'> {
   ref?: Ref<ViewInstance>;
 }
 /** Everything that is touched gives a little under the finger. */
-export function Press({ children, style, down, give = 0.97, onPressIn, onPressOut, ...p }: PressProps) {
+export function Press({ children, style, down, give = 0.97, tilt = 0, onPressIn, onPressOut, ...p }: PressProps) {
   const v = useRef(new Animated.Value(1)).current,
     [on, setOn] = useState(false);
   return (
@@ -78,7 +80,16 @@ export function Press({ children, style, down, give = 0.97, onPressIn, onPressOu
         go(v, 1, 220).start();
         onPressOut?.(e);
       }}
-      style={[style, on && down, { transform: [{ scale: v }] }]}
+      style={[
+        style,
+        on && down,
+        {
+          transform: [
+            { scale: v },
+            ...(tilt ? [{ rotate: v.interpolate({ inputRange: [give, 1], outputRange: ['0deg', `${tilt}deg`] }) }] : []),
+          ],
+        },
+      ]}
     >
       {children}
     </Base>

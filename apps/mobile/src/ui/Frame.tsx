@@ -5,9 +5,9 @@ import { StatusBar } from 'expo-status-bar';
 import { memo, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type Ref, type RefObject } from 'react';
 import { Animated, KeyboardAvoidingView, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useApp } from '../lib/app.tsx';
-import { GUTTER, Icon, IconBtn, Scroller, SIDE, T } from './kit.tsx';
+import { GUTTER, Icon, IconBtn, Ruled, Scroller, SIDE, STICKER, T } from './kit.tsx';
 import { isCalm, leaf, Press, TURN, useGlide } from './motion.tsx';
 import { footer } from './overlays.tsx';
 import { THEME } from './theme.ts';
@@ -15,7 +15,7 @@ import { THEME } from './theme.ts';
 /** Where the red margin is, and the line everything starts from, on the cover and on the sheet. */
 const EDGE = 25;
 /** Room the floating bar takes at the bottom of a page. */
-const BAR = 64,
+const BAR = 68,
   UNDER = 10;
 
 /** Says where the data is right now, in the teacher's words. */
@@ -93,6 +93,8 @@ interface ScreenProps {
   /** What is on the sheet. When it changes, the page turns. */
   leaf?: Leaf;
 }
+/** The app opens still. From then on, going to a main page drops its sheet over the one that was there. */
+let opened = false;
 /** Every page is one of the diary: the cover says where you are, and its sheet holds what can be done. */
 export function Screen({ children, back = false, title, late, tools, field, tabs, foot, scroller, leaf: on }: ScreenProps) {
   const insets = useSafeAreaInsets(),
@@ -101,6 +103,8 @@ export function Screen({ children, back = false, title, late, tools, field, tabs
     [past, setPast] = useState(false),
     said = useGlide(!late || past ? 1 : 0, 180),
     eye = useRef(0),
+    [seen, setSeen] = useState(focused),
+    [falls, setFalls] = useState(() => opened && !back && !isCalm()),
     scrolled = (e: ScrollEvent) => {
       eye.current = e.nativeEvent.contentOffset.y;
       setPast(eye.current > 56);
@@ -108,6 +112,13 @@ export function Screen({ children, back = false, title, late, tools, field, tabs
     // The main pages have the bar floating over their end
     under = back ? insets.bottom + 28 : insets.bottom + BAR + UNDER + 28,
     height = foot && focused ? tall : 0;
+  if (seen !== focused) {
+    setSeen(focused);
+    setFalls(focused && !back && !isCalm());
+  }
+  useEffect(() => {
+    if (!back) opened = true;
+  }, [back]);
   useEffect(() => {
     footer.height = height;
     return () => {
@@ -115,7 +126,7 @@ export function Screen({ children, back = false, title, late, tools, field, tabs
     };
   }, [height]);
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: THEME.paper }}>
+    <KeyboardAvoidingView behavior="padding" style={[{ flex: 1 }, !falls && { backgroundColor: THEME.paper }]}>
       {focused && <StatusBar style="light" />}
       <View style={[s.top, { paddingTop: insets.top + 4 }, back && { paddingLeft: 0 }]}>
         {back && (
@@ -148,7 +159,14 @@ export function Screen({ children, back = false, title, late, tools, field, tabs
             {tabs}
           </View>
         )}
-        <Paper square={!!tabs} eye={eye} shown={back || focused} {...(on ? { leaf: on } : {})} {...(foot ? {} : { under })}>
+        <Paper
+          square={!!tabs}
+          eye={eye}
+          falls={falls}
+          onRest={() => setFalls(false)}
+          {...(on ? { leaf: on } : {})}
+          {...(foot ? {} : { under })}
+        >
           {children}
         </Paper>
       </Scroller>
@@ -205,6 +223,8 @@ interface Turn {
   /** The height the reader is looking at: a long leaf turns around it. */
   at: number;
 }
+/** The sheet that was written last. */
+let last: Turn['old'] = null;
 /**
  * Everything is written on a sheet like this one, over its cover. When `leaf` changes, the sheet turns over the wire:
  * going on, the one that was there lifts and shows the next; going back, the earlier one falls over it.
@@ -215,7 +235,8 @@ export function Paper({
   under = 24,
   leaf: { on, way } = { on: '', way: 0 },
   eye,
-  shown = true,
+  falls = false,
+  onRest,
 }: {
   children: ReactNode;
   square?: boolean;
@@ -223,28 +244,41 @@ export function Paper({
   under?: number;
   leaf?: Leaf;
   eye?: RefObject<number>;
-  /** The sheet of a main page falls on the diary each time it is gone to: the cover stays. */
-  shown?: boolean;
+  /** The sheet drops over another page, seen through what it has not covered yet. */
+  falls?: boolean;
+  onRest?: () => void;
 }) {
   const [h, set] = useState(0),
     [here, setHere] = useState({ on, node: children }),
     begin = (old: Turn['old'], to: number): Turn | null =>
       to && !isCalm() ? { old, way: to, v: new Animated.Value(0), at: (eye?.current ?? 0) + 260 } : null,
-    // A page of another tree arrives by itself, over a blank one
-    [turn, setTurn] = useState(() => begin(null, way && -1)),
-    [seen, setSeen] = useState(shown);
-  if (seen !== shown) {
-    setSeen(shown);
-    if (shown) setTurn(begin(null, -1));
+    [turn, setTurn] = useState(() => {
+      if (falls) return begin(null, -1);
+      // Some parts of a course are drawn by another component: what it had written is still at hand
+      return last && last.on !== on && last.on.split('/')[0] === on.split('/')[0] ? begin(last, way) : null;
+    }),
+    [fell, setFell] = useState(falls);
+  if (fell !== falls) {
+    setFell(falls);
+    setTurn(falls ? begin(null, -1) : null);
   }
   if (here.on !== on) {
     setHere({ on, node: children });
     setTurn(begin(here, way));
   } else if (here.node !== children) setHere({ on, node: children });
   useEffect(() => {
+    last = here;
+  }, [here]);
+  const rest = useRef(onRest);
+  rest.current = onRest;
+  useEffect(() => {
     if (!turn) return;
     const a = Animated.timing(turn.v, { toValue: 1, ...TURN, useNativeDriver: true });
-    a.start(({ finished }) => finished && setTurn(null));
+    a.start(({ finished }) => {
+      if (!finished) return;
+      setTurn(null);
+      rest.current?.();
+    });
     return () => a.stop();
   }, [turn]);
   const moving = turn && {
@@ -269,8 +303,11 @@ export function Paper({
     ),
     page = [s.page, { paddingBottom: under }];
   return (
-    <View style={{ flexGrow: 1, backgroundColor: THEME.blue }}>
-      <View style={[s.paper, square && { borderTopRightRadius: 0 }]} onLayout={e => set(Math.round(e.nativeEvent.layout.height))}>
+    <View style={[{ flexGrow: 1 }, !falls && { backgroundColor: THEME.blue }]}>
+      <View
+        style={[s.paper, !falls && { backgroundColor: THEME.paper }, square && { borderTopRightRadius: 0 }]}
+        onLayout={e => set(Math.round(e.nativeEvent.layout.height))}
+      >
         {turn?.old && (
           <Animated.View
             key={turn.old.on}
@@ -278,11 +315,13 @@ export function Paper({
             importantForAccessibility="no-hide-descendants"
             style={[page, s.old, turn.way > 0 ? moving : still]}
           >
+            <Ruled h={h} left={EDGE} />
             {turn.old.node}
             {turn.way < 0 && shade}
           </Animated.View>
         )}
         <Animated.View key={on} style={[page, turn && (turn.way > 0 ? still : moving)]}>
+          <Ruled h={h} left={EDGE} />
           {children}
           {turn && turn.way > 0 && shade}
         </Animated.View>
@@ -356,15 +395,15 @@ export function Dividers({
 export const LEAF = '#ffffff24';
 const TABS: [name: string, text: string, icon: IconName][] = [
   ['index', 'Agenda', 'today'],
-  ['cursos', 'Cursos', 'book'],
+  ['cursos', 'Cursos', 'notebook'],
   ['estadisticas', 'Estadísticas', 'chart'],
   ['informes', 'Informes', 'report'],
 ];
-/** The space around what is inside the bar, and between one thing and the next. */
-const PAD = 6;
+/** The space around what is inside the bar. */
+const PAD = 5;
 /**
- * Floats over the page: one blue piece, the colour of the cover, with the page in use open as a white divider
- * that says its name. The others are only their drawing, so the four of them and the microphone fit in one hand.
+ * Floats over the page: one blue piece, the colour of the cover, with the page in use on a white divider
+ * and the microphone inside, at the end. The page fades into the paper under it.
  */
 export function TabBar({ at, onGo }: { at: string; onGo(name: string): void }) {
   const insets = useSafeAreaInsets(),
@@ -374,78 +413,58 @@ export function TabBar({ at, onGo }: { at: string; onGo(name: string): void }) {
       0,
       TABS.findIndex(t => t[0] === at),
     ),
-    // What is left once the closed ones and the microphone have their square
-    slot = BAR - PAD * 2,
-    open = width - PAD * 2 - slot * TABS.length,
-    x = useGlide(PAD + i * slot, 380);
+    // Each one takes the room its word needs
+    room = TABS.map(t => t[1].length + 3),
+    unit = width / room.reduce((a, b) => a + b),
+    x = useGlide(room.slice(0, i).reduce((a, b) => a + b, 0) * unit, 380),
+    tall = insets.bottom + UNDER + BAR + 20;
   return (
-    <View pointerEvents="box-none" style={[s.dock, { bottom: insets.bottom + UNDER }]}>
-      <View style={s.bar} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-        {width > 0 && (
-          <View accessibilityRole="tablist" style={StyleSheet.absoluteFill}>
-            <Animated.View style={[s.pill, { width: open, transform: [{ translateX: x }] }]} />
-            {TABS.map(([name, text, icon], k) => (
-              <Tab
+    <View pointerEvents="box-none" style={[s.dock, { height: tall }]}>
+      <View style={[StyleSheet.absoluteFill, { left: EDGE }]} pointerEvents="none">
+        <Svg width="100%" height={tall}>
+          <Defs>
+            <LinearGradient id="under" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={THEME.paper} stopOpacity={0} />
+              <Stop offset="0.5" stopColor={THEME.paper} stopOpacity={1} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height={tall} fill="url(#under)" />
+        </Svg>
+      </View>
+      <View style={[s.bar, { marginBottom: insets.bottom + UNDER }]}>
+        <View accessibilityRole="tablist" style={s.tabs} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
+          {width > 0 && <Animated.View style={[s.pill, { width: room[i]! * unit, transform: [{ translateX: x }] }]} />}
+          {TABS.map(([name, text, icon], k) => {
+            const on = name === at,
+              color = on ? THEME.blue : '#fff';
+            return (
+              <Pressable
                 key={name}
-                text={text}
-                icon={icon}
-                on={k === i}
-                x={PAD + k * slot + (k > i ? open - slot : 0)}
-                width={k === i ? open : slot}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={text}
                 onPress={() => onGo(name)}
-              />
-            ))}
-          </View>
-        )}
+                style={({ pressed }) => [s.tab, { flex: room[k]! }, pressed && !on && { opacity: 0.6 }]}
+              >
+                <Icon name={icon} color={color} />
+                <T narrow size={14} w={on ? '700' : '600'} color={color} numberOfLines={1} maxFontSizeMultiplier={1}>
+                  {text}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
         <Press
           accessibilityLabel="Dictar o escribir una nota"
           onPress={() => act({ do: 'voice' })}
           give={0.9}
-          style={[s.mic, { width: slot, height: slot }]}
+          style={s.mic}
           down={{ backgroundColor: THEME.blue }}
         >
           <Icon name="mic" size={26} color="#fff" />
         </Press>
       </View>
     </View>
-  );
-}
-function Tab({
-  text,
-  icon,
-  on,
-  x,
-  width,
-  onPress,
-}: {
-  text: string;
-  icon: IconName;
-  on: boolean;
-  x: number;
-  width: number;
-  onPress(): void;
-}) {
-  const at = useGlide(x, 380),
-    name = useGlide(on ? 1 : 0, on ? 380 : 120);
-  return (
-    <Animated.View style={[s.tab, { width, transform: [{ translateX: at }] }]}>
-      <Pressable
-        accessibilityRole="tab"
-        accessibilityState={{ selected: on }}
-        accessibilityLabel={text}
-        onPress={onPress}
-        style={({ pressed }) => [s.touch, pressed && !on && { opacity: 0.6 }]}
-      >
-        <Icon name={icon} color={on ? THEME.blue : '#fff'} />
-        {on && (
-          <Animated.View style={{ flexShrink: 1, opacity: name }}>
-            <T w="700" narrow color={THEME.blue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}>
-              {text}
-            </T>
-          </Animated.View>
-        )}
-      </Pressable>
-    </Animated.View>
   );
 }
 const FLOAT = '0 10px 28px rgba(23, 33, 80, 0.32), 0 2px 6px rgba(23, 33, 80, 0.10)';
@@ -470,7 +489,7 @@ const s = StyleSheet.create({
     backgroundColor: THEME.blueSoft,
   },
   field: { paddingLeft: GUTTER, paddingRight: SIDE, paddingTop: 4, paddingBottom: 20, gap: 16 },
-  paper: { flexGrow: 1, backgroundColor: THEME.paper, borderTopRightRadius: 20 },
+  paper: { flexGrow: 1, borderTopRightRadius: 20 },
   page: {
     flexGrow: 1,
     backgroundColor: THEME.paper,
@@ -484,15 +503,24 @@ const s = StyleSheet.create({
   dividers: { flexDirection: 'row', marginLeft: GUTTER - 2, marginRight: SIDE - 2 },
   divider: { position: 'absolute', left: 0, top: 0, bottom: -1, paddingHorizontal: 1.5 },
   leaf: { flex: 1, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
-  dock: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  bar: { width: '100%', maxWidth: 420, height: BAR, borderRadius: 22, backgroundColor: THEME.blue, boxShadow: FLOAT },
-  tab: { position: 'absolute', left: 0, top: PAD, bottom: PAD },
-  touch: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8 },
-  pill: { position: 'absolute', left: 0, top: PAD, bottom: PAD, borderRadius: 16, backgroundColor: THEME.paper },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, justifyContent: 'flex-end', alignItems: 'center' },
+  bar: {
+    width: '100%',
+    maxWidth: 440,
+    height: BAR,
+    padding: PAD,
+    ...STICKER,
+    flexDirection: 'row',
+    gap: PAD,
+    borderRadius: 22,
+    backgroundColor: THEME.blue,
+    boxShadow: FLOAT,
+  },
+  tabs: { flex: 1, flexDirection: 'row' },
+  tab: { alignItems: 'center', justifyContent: 'center' },
+  pill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 16, backgroundColor: THEME.paper },
   mic: {
-    position: 'absolute',
-    right: PAD,
-    top: PAD,
+    width: BAR - 16,
     borderRadius: 16,
     backgroundColor: THEME.blueDown,
     alignItems: 'center',

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, useAnimatedValue, View } from 'react-native';
+import { Animated, Easing, useAnimatedValue, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { isCalm, OUT } from './motion.tsx';
 import { THEME } from './theme.ts';
@@ -126,32 +126,6 @@ export function Hop({ from, children, on }: { from: number; children: React.Reac
     >
       {children}
     </Animated.View>
-  );
-}
-/** The square of a hopscotch: four chalk lines that run past the corners. `part` goes over them as the class goes by. */
-export function Chalk({ w, h, part = 0, color = '#fff' }: { w: number; h: number; part?: number; color?: string }) {
-  const m = 9,
-    o = 5,
-    // Clockwise from the top left, each side a little off square
-    sides: [string, number][] = [
-      [`M${m - o} ${m + 1}L${w - m + o} ${m - 1}`, w - 2 * m + 2 * o],
-      [`M${w - m} ${m - o}L${w - m - 1} ${h - m + o}`, h - 2 * m + 2 * o],
-      [`M${w - m + o} ${h - m}L${m - o} ${h - m - 1}`, w - 2 * m + 2 * o],
-      [`M${m + 1} ${h - m + o}L${m} ${m - o}`, h - 2 * m + 2 * o],
-    ],
-    whole = sides.reduce((n, x) => n + x[1], 0);
-  let left = Math.min(1, Math.max(0, part)) * whole;
-  return (
-    <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
-      {sides.map(([d], i) => (
-        <Path key={i} d={d} stroke={color} strokeOpacity={0.5} strokeWidth={2} strokeLinecap="round" />
-      ))}
-      {sides.map(([d, len], i) => {
-        const done = Math.min(len, left);
-        left -= done;
-        return done > 0 && <Path key={i} d={d} stroke={color} strokeWidth={3.5} strokeLinecap="round" strokeDasharray={[done, 9999]} />;
-      })}
-    </Svg>
   );
 }
 /** The whole hopscotch, from the ground to the sky, drawn once when the app is first seen. */
