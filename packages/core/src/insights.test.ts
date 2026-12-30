@@ -59,3 +59,73 @@ test('students by the level of their average in a term, also those without marks
   expect(r.levelParts(db, c, 1)).toEqual({ n1: 0, n2: 1, n3: 0, n4: 1, none: 1 });
   expect(r.levelParts(db, c, 0)).toEqual({ n1: 0, n2: 0, n3: 0, n4: 0, none: 3 });
 });
+
+// The second term of the room starts on the 3rd of August.
+const TERM = ['2026-08-03', '2026-12-01'] as const;
+
+test('a period is a term of the school or the whole year', () => {
+  const { db, c } = room();
+  expect(r.periodOf(db, c, 1)).toEqual({ name: '2° cuatrimestre 2026', from: TERM[0], to: TERM[1], terms: [1] });
+  expect(r.periodOf(db, c, null)).toEqual({ name: 'Todo el año 2026', from: '2026-01-01', to: '2026-12-31', terms: [0, 1] });
+});
+
+test('attendance is measured over the rolls taken, by student and class', () => {
+  const { db, c, maria, juan } = room();
+  r.cycleAttendance(db, c.id, '2026-11-12', maria.id);
+  r.saveRoll(db, c.id, '2026-11-12');
+  r.setDaily(db, c.id, '2026-11-19', [juan.id], 'J');
+  r.saveRoll(db, c.id, '2026-11-19');
+  const p = r.presence(db, c, ...TERM);
+  expect(p).toMatchObject({ recorded: 6, present: 4, percent: 66, away: 2, justified: 1, late: 0, tracked: true });
+  expect(p.rows.map(x => x.marks)).toEqual([
+    ['A', ''],
+    ['', 'J'],
+    ['', ''],
+  ]);
+  expect(r.presence(db, c, '2026-08-03', '2026-11-15').recorded).toBe(3);
+});
+
+test('without a roll, a day of the daily record counts only who has something recorded', () => {
+  const { db, c, maria, juan } = room();
+  r.setDaily(db, c.id, '2026-11-18', [maria.id], 'yes');
+  r.setDaily(db, c.id, '2026-11-18', [juan.id], 'A');
+  const p = r.presence(db, c, ...TERM);
+  expect(p).toMatchObject({ recorded: 2, present: 1, percent: 50, tracked: true });
+  expect(p.rows.map(x => x.marks[0])).toEqual(['', 'A', 's/d']);
+});
+
+test('nothing recorded has no percentage', () => {
+  const { db, c } = room();
+  expect(r.presence(db, c, ...TERM)).toMatchObject({ recorded: 0, percent: null, tracked: false });
+});
+
+test('a TP counts as handed in with a mark, and only once it is being corrected', () => {
+  const { db, c, maria, juan, ana } = room(),
+    add = (name: string, date: string) => r.saveAssessment(db, null, { course: c.id, term: 1, name, date })!,
+    one = add('TP Uno', '2026-11-02');
+  add('TP Sin corregir', '2026-11-03');
+  add('Prueba', '2026-11-04');
+  const later = add('TP Futuro', '2026-12-01');
+  r.setMark(db, c.id, one, maria.id, '8');
+  r.setMark(db, c.id, one, juan.id, 'Aus');
+  r.setMark(db, c.id, later, ana.id, '8');
+  r.logEvent(db, [juan.id], 'missing', on('2026-11-09'));
+  const h = r.handIns(db, c, 1, now);
+  expect(h.list.map(x => [x.e.name, x.delivered, x.total])).toEqual([['TP Uno', 1, 3]]);
+  expect(h).toMatchObject({ delivered: 1, total: 3, notes: 1 });
+});
+
+test('contents with most pending come first, without who is not compared', () => {
+  const { db, c, maria, juan, ana } = room();
+  r.addContents(db, c.id, 'Uno\nDos\nTres', { kind: 'content' });
+  const [uno, dos] = r.contents(db, c.id);
+  r.setReached(db, uno!.id, [maria.id], 'todo', now);
+  r.setReached(db, dos!.id, [maria.id, juan.id], 'todo', now);
+  r.setReached(db, dos!.id, [ana.id], 'part', now);
+  expect(r.hardContents(db, c).map(x => [x.content.name, x.todo, x.part, x.done])).toEqual([
+    ['Dos', 2, 1, 0],
+    ['Uno', 1, 0, 0],
+  ]);
+  r.savePlan(db, ana.id, { goals: [], focus: [], adaptations: 'x' }, now);
+  expect(r.hardContents(db, c)[0]).toMatchObject({ todo: 2, part: 0 });
+});

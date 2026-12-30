@@ -8,10 +8,13 @@ import {
   fmt1,
   focus,
   fullName,
+  handIns,
+  hardContents,
   level,
   levelParts,
   notLately,
   plural,
+  presence,
   schoolOf,
   shortDate,
   stats,
@@ -24,7 +27,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { LogSheet } from '../forms/LogSheet.tsx';
 import { NoStudents } from '../forms/RosterForm.tsx';
-import { courseUrl, useApp, useDb } from '../lib/app.tsx';
+import { contentsUrl, courseUrl, useApp, useDb } from '../lib/app.tsx';
 import { Big, LEAF, Screen } from '../ui/Frame.tsx';
 import { Block, Btn, FirstStep, GUTTER, CARD, Line, Link, More, s as kit, Segmented, SIDE, Small, T } from '../ui/kit.tsx';
 import { KindMark } from '../ui/kinds.tsx';
@@ -132,7 +135,11 @@ function Report({ course: c, grow }: { course: C; grow: Animated.Value }) {
           <Hardest course={c} term={term} onOpen={nota => open({ nota })} />
         </>
       )}
+      <Attendance course={c} term={term} />
+      <HandedIn course={c} term={term} onOpen={nota => open({ nota })} />
+      <Pending course={c} />
       <Look course={c} />
+      <Small>Estas cifras orientan: la lectura del curso es tuya.</Small>
       <Btn
         text="Redactar informe del curso"
         onPress={() => router.navigate({ pathname: '/informes', params: { curso: c.id, estudiante: '' } })}
@@ -160,6 +167,8 @@ function Passing({ course: c, term }: { course: C; term: number }) {
     // Wider than between the other parts: here is the passing line
     line = shown.find(k => k === 'n3' || k === 'n4'),
     verb = x.passing === 1 ? 'Aprueba' : 'Aprueban',
+    failing = x.list.length - x.passing,
+    rest = `${failing} no ${failing === 1 ? 'aprueba' : 'aprueban'}.`,
     [open, setOpen] = useState(false),
     below = students(db, c).filter(st => x.below.some(b => b.s.id === st.id));
   return (
@@ -168,14 +177,14 @@ function Passing({ course: c, term }: { course: C; term: number }) {
         <View
           accessible
           accessibilityRole="header"
-          accessibilityLabel={`${verb} ${x.passing} de ${x.list.length}. El promedio del curso es ${fmt1(x.mean)}. Se aprueba con ${fmt(p)}.`}
+          accessibilityLabel={`${verb} ${x.passing} de ${x.list.length}. El promedio del curso es ${fmt1(x.mean)}. Se aprueba con ${fmt(p)}. ${rest}`}
         >
           <Small>{verb}</Small>
           <T wide size={56} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>
             {x.passing} de {x.list.length}
           </T>
           <T color={THEME.ink2}>
-            El promedio del curso es {fmt1(x.mean)}. Se aprueba con&nbsp;{fmt(p)}.
+            El promedio del curso es {fmt1(x.mean)}. Se aprueba con&nbsp;{fmt(p)}. {rest}
           </T>
         </View>
         <View
@@ -387,6 +396,91 @@ function Hardest({ course: c, term, onOpen }: { course: C; term: number; onOpen(
         );
       })}
       {!all && L.length > FEW && <More n={L.length - FEW} onPress={() => setAll(true)} />}
+    </Block>
+  );
+}
+
+/** A share of the whole. The words beside it say the same. */
+const Share = ({ part, of, fill }: { part: number; of: number; fill: string }) => (
+  <View style={s.track}>
+    <View style={{ height: 8, borderRadius: 4, width: `${(part / (of || 1)) * 100}%`, backgroundColor: fill }} />
+  </View>
+);
+
+function Attendance({ course: c, term }: { course: C; term: number }) {
+  const db = useDb(),
+    { name, from, to } = schoolOf(db, c).terms[term]!,
+    p = presence(db, c, from, to);
+  if (!p.tracked || p.percent == null) return null;
+  return (
+    <Block title={`Asistencia: ${p.percent}% de presencias`}>
+      <View style={kit.inside}>
+        <Share part={p.present} of={p.recorded} fill={THEME.n4} />
+        <Small>
+          Sobre lo registrado en {plural(p.sessions.length, 'clase', 'clases')} del {name}:{' '}
+          {plural(p.away, 'inasistencia', 'inasistencias')}, {plural(p.justified, 'justificada', 'justificadas')}, y{' '}
+          {plural(p.late, 'llegada tarde', 'llegadas tarde')}.
+        </Small>
+      </View>
+    </Block>
+  );
+}
+
+function HandedIn({ course: c, term, onOpen }: { course: C; term: number; onOpen(nota: string): void }) {
+  const db = useDb(),
+    { now } = useApp(),
+    [all, setAll] = useState(false),
+    h = handIns(db, c, term, now);
+  if (!h.total) return null;
+  return (
+    <Block title={`Entregas de TP: ${h.delivered} de ${h.total}`}>
+      {h.list.slice(0, all ? undefined : FEW).map((v, i) => {
+        const text = `${v.delivered} de ${v.total} con nota`;
+        return (
+          <Line key={v.e.id} top={i > 0} label={`${v.e.name}: ${text}. Ver las notas`} onPress={() => onOpen(v.e.id)}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <T w="600">{v.e.name}</T>
+              <Share part={v.delivered} of={v.total} fill={THEME.n4} />
+              <Small>{text}</Small>
+            </View>
+          </Line>
+        );
+      })}
+      {!all && h.list.length > FEW && <More n={h.list.length - FEW} onPress={() => setAll(true)} />}
+      <View style={kit.inside}>
+        <Small>
+          Cuenta como entregado el TP que tiene nota, entre los ya corregidos.
+          {h.notes > 0 && ` Aparte, anotaste «No entregó» ${plural(h.notes, 'vez', 'veces')}.`}
+        </Small>
+      </View>
+    </Block>
+  );
+}
+
+/** Where the contents stand today, whatever the term. */
+function Pending({ course: c }: { course: C }) {
+  const db = useDb(),
+    L = hardContents(db, c),
+    top = L[0];
+  if (!top) return null;
+  return (
+    <Block title={top.todo + top.part ? `Lo que más falta lograr: ${top.content.name}` : 'Nada quedó pendiente en los contenidos'}>
+      <View style={kit.inside}>
+        {L.slice(0, FEW).map(v => {
+          const open = v.todo + v.part,
+            of = open + v.done;
+          return (
+            <View key={v.content.id} style={{ gap: 4 }} accessible>
+              <T w="600">{v.content.name}</T>
+              <Share part={open} of={of} fill={THEME.n1} />
+              <Small>
+                {v.todo} sin lograr y {v.part} en proceso, de {of}
+              </Small>
+            </View>
+          );
+        })}
+        <Link text="Ver todos los contenidos" onPress={() => router.navigate(contentsUrl(c.id))} />
+      </View>
     </Block>
   );
 }

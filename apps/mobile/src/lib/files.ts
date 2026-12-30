@@ -65,6 +65,7 @@ async function writeSheet(name: string, sheets: { name: string; rows: Cell[][] }
   }
   await share(`${name}.xlsx`, EXCEL, f => f.write(new Uint8Array(X.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)));
 }
+/** One sheet with everything. Text a person typed stays text: nothing here is ever written as a formula. */
 export const docToExcel = (d: Doc) => writeSheet(d.file, [{ name: 'Hoja 1', rows: [[d.title], [d.subtitle], [], d.head, ...d.rows] }]);
 export const template = (all: boolean) => {
   const head = all ? ['Escuela', 'Curso', 'Materia', 'Apellido', 'Nombre'] : ['Apellido', 'Nombre'],
@@ -80,21 +81,27 @@ export const template = (all: boolean) => {
 };
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const CSS =
-  'body{font:11pt sans-serif;color:#15233b;margin:14mm}h1{font-size:18pt;margin:0 0 2mm}p{white-space:pre-wrap;line-height:1.45}table{border-collapse:collapse;width:100%;font-size:9pt}th{background:#15233b;color:#fff;text-align:left}th,td{padding:1.6mm 2mm;border-bottom:1px solid #cfdde6}tr{break-inside:avoid}';
-async function pdf(name: string, body: string) {
+  'body{font:11pt sans-serif;color:#15233b;margin:14mm}h1{font-size:18pt;margin:0 0 2mm}h2{font-size:12pt;margin:6mm 0 2mm;break-after:avoid}p{white-space:pre-wrap;line-height:1.45}table{border-collapse:collapse;width:100%;font-size:9pt}th{background:#15233b;color:#fff;text-align:left}th,td{padding:1.6mm 2mm;border-bottom:1px solid #cfdde6}tr{break-inside:avoid}.wide table{font-size:8pt}.wide th,.wide td{padding:1.2mm 1mm}';
+async function pdf(name: string, body: string, landscape = false) {
   const { uri } = await printToFileAsync({
-    html: `<!doctype html><meta charset="utf-8"><style>${CSS}</style>${body}`,
-    width: 595,
-    height: 842,
+    html: `<!doctype html><meta charset="utf-8"><style>${CSS}${landscape ? '@page{size:A4 landscape}' : ''}</style>${body}`,
+    // A4 in points
+    width: landscape ? 842 : 595,
+    height: landscape ? 595 : 842,
   });
   await share(`${name}.pdf`, 'application/pdf', async f => {
     await new File(uri).move(f);
   });
 }
+const table = (head: string[], rows: Doc['rows']) =>
+  `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>${rows.map(r => `<tr>${r.map(x => `<td>${esc(typeof x === 'number' ? fmt(x) : x)}</td>`).join('')}</tr>`).join('')}</table>`;
 export const docToPdf = (d: Doc) =>
   pdf(
     d.file,
-    `<h1>${esc(d.title)}</h1><p>${esc(d.subtitle)}</p><table><thead><tr>${d.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>${d.rows.map(r => `<tr>${r.map(x => `<td>${esc(typeof x === 'number' ? fmt(x) : x)}</td>`).join('')}</tr>`).join('')}</table>`,
+    `<div${d.landscape ? ' class="wide"' : ''}><h1>${esc(d.title)}</h1><p>${esc(d.subtitle)}</p>${
+      d.parts ? d.parts.map(p => `<h2>${esc(p.title)}</h2>${table(p.head, p.rows)}`).join('') : table(d.head, d.rows)
+    }</div>`,
+    d.landscape,
   );
 export const textToPdf = (file: string, title: string, subtitle: string, text: string) =>
   pdf(file, `<h1>${esc(title)}</h1><p>${esc(subtitle)}</p><p>${esc(text)}</p>`);

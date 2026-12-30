@@ -4,6 +4,7 @@ import {
   courseName,
   courses,
   currentTerm,
+  docInfo,
   DOCS,
   docsFor,
   document as makeDoc,
@@ -13,6 +14,8 @@ import {
   fmt,
   fullName,
   norm,
+  schoolOf,
+  STUDENT_DOC,
   students,
 } from '@recreo/core';
 import * as Clipboard from 'expo-clipboard';
@@ -28,13 +31,27 @@ import { THEME } from '../ui/theme.ts';
 
 const FAILED = 'No se pudo armar el archivo. Probá de nuevo.';
 /** Makes the file and opens the phone's own menu: WhatsApp, mail, Drive or the phone's folders. */
-export function DocButtons({ kind, course, term }: { kind: DocKind; course: string; term?: number }) {
+export function DocButtons({
+  kind,
+  course,
+  term,
+  student,
+  plain,
+}: {
+  kind: DocKind;
+  course: string;
+  /** Null is the whole year; without it, the current term. */
+  term?: number | null;
+  student?: string;
+  /** Where another button is the main one. */
+  plain?: boolean;
+}) {
   const { db, now, toast } = useApp(),
     [busy, setBusy] = useState(''),
-    title = DOCS.find(d => d.kind === kind)!.title;
+    { title } = docInfo(kind);
   const send = async (as: 'xlsx' | 'pdf') => {
     const c = db.get('course', course)!,
-      d = makeDoc(db, kind, c, term ?? currentTerm(db, c, now));
+      d = makeDoc(db, kind, c, term === undefined ? currentTerm(db, c, now) : term, student);
     setBusy(as);
     try {
       await (as === 'pdf' ? docToPdf(d) : docToExcel(d));
@@ -49,7 +66,7 @@ export function DocButtons({ kind, course, term }: { kind: DocKind; course: stri
       {(['xlsx', 'pdf'] as const).map(as => (
         <Btn
           key={as}
-          kind={as === 'xlsx' ? 'pri' : 'plain'}
+          kind={as === 'xlsx' && !plain ? 'pri' : 'plain'}
           icon="download"
           busy={busy === as}
           disabled={!!busy}
@@ -80,7 +97,7 @@ export function DocView({ kind, course, term }: { kind: DocKind; course: string;
   );
 }
 /** The rows of a document, as wide as they need and pushed sideways when they do not fit. */
-function Table({ of: d }: { of: Doc }) {
+function Table({ of: d }: { of: Pick<Doc, 'head' | 'rows'> }) {
   const text = (x: string | number) => (typeof x === 'number' ? fmt(x) : x),
     wide = d.head.map((h, i) => Math.min(230, Math.max(52, 22 + 9.4 * Math.max(h.length, ...d.rows.map(r => text(r[i] ?? '').length)))));
   return (
@@ -110,6 +127,17 @@ function Table({ of: d }: { of: Doc }) {
 }
 type About = 'course' | 'student' | 'notes' | DocKind;
 const TOP = <Big sub="Planillas, listas y borradores para entregar o compartir.">Informes</Big>;
+/** A wide document shows only its last dates: the whole of it would be slow on a phone, and the file has it. */
+function Preview({ of: d }: { of: Doc }) {
+  if (d.empty) return <T>{d.empty}</T>;
+  const last = d.parts?.at(-2);
+  return (
+    <>
+      {!!last && <Small>Acá se ve {last.title}. El archivo trae todas las fechas y los totales.</Small>}
+      <Table of={last ?? d} />
+    </>
+  );
+}
 /** Whose, what, and there is the page. What to do with it stays under the thumb. */
 export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre?: string } }) {
   const db = useDb(),
@@ -118,9 +146,15 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
     c = all.find(x => x.id === q.curso) ?? all[0],
     st = c ? students(db, c) : [],
     student = st.find(s => s.id === q.estudiante) ?? st[0],
-    about: About = q.estudiante ? 'student' : q.sobre === 'notas' ? 'notes' : (DOCS.find(d => d.kind === q.sobre)?.kind ?? 'course'),
-    kind = DOCS.find(d => d.kind === about)?.kind;
-  const [mine, setMine] = useState<{ of: string; text: string } | null>(null),
+    asked: About = q.estudiante ? 'student' : q.sobre === 'notas' ? 'notes' : (DOCS.find(d => d.kind === q.sobre)?.kind ?? 'course'),
+    // A document that the course just picked does not offer falls back to its report
+    listed = c ? docsFor(db, c) : [],
+    info = listed.find(d => d.kind === asked),
+    about: About = DOCS.some(d => d.kind === asked) && !info ? 'course' : asked,
+    kind = info?.kind;
+  // What the teacher wrote, by draft: it stays when the data changes and when they look at another one
+  const [edits, setEdits] = useState<Record<string, string>>({}),
+    [period, setPeriod] = useState<number | null>(),
     [busy, setBusy] = useState(false);
   if (!c)
     return (
@@ -128,17 +162,22 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
         <T>Cuando agregues un curso vas a poder armar sus informes acá.</T>
       </Screen>
     );
-  const of = `${c.id}/${about}/${about === 'student' ? student?.id : ''}`,
-    doc = kind && makeDoc(db, kind, c, currentTerm(db, c, now)),
+  const { terms } = schoolOf(db, c),
+    term = period === undefined || (period != null && period >= terms.length) ? currentTerm(db, c, now) : period,
+    dated = about !== 'listado' && about !== 'pendientes',
+    of = `${c.id}/${about}/${about === 'student' ? student?.id : ''}/${term}`,
+    doc = kind && makeDoc(db, kind, c, term),
+    mine = edits[of],
     text =
-      mine?.of === of
-        ? mine.text
-        : about === 'notes'
-          ? draftNotes(db, c)
-          : about === 'student' && student
-            ? draftStudent(db, c, student, now)
-            : draftCourse(db, c, now),
+      mine ??
+      (about === 'notes'
+        ? draftNotes(db, c, term)
+        : about === 'student' && student
+          ? draftStudent(db, c, student, now, term)
+          : draftCourse(db, c, now, term)),
+    record = about === 'student' && !!student && !makeDoc(db, 'individual', c, term, student.id).empty,
     name = about === 'student' && student ? casualName(student) : courseName(c);
+  const restore = () => setEdits(({ [of]: _, ...rest }) => rest);
   const open = (course: string, a: About = about, s?: string) =>
     router.setParams({
       curso: course,
@@ -159,10 +198,11 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
     <Screen
       field={TOP}
       foot={
-        !!st.length && (
+        !!st.length &&
+        !doc?.empty && (
           <View style={s.foot}>
             {kind ? (
-              <DocButtons key={kind} kind={kind} course={c.id} />
+              <DocButtons key={kind} kind={kind} course={c.id} term={term} />
             ) : (
               <>
                 <Btn
@@ -192,7 +232,7 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
                 ['course', 'Informe del curso'],
                 ['student', 'Informe de un estudiante'],
                 ['notes', 'Observaciones por tema'],
-                ...docsFor(db, c).map(d => [d.kind, d.title] as const),
+                ...listed.map(d => [d.kind, d.title] as const),
               ]}
               onPick={a => open(c.id, a)}
             />
@@ -208,6 +248,16 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
             />
           </Labeled>
         )}
+        {!!st.length && dated && (
+          <Labeled label="De qué período">
+            <Select
+              label="De qué período"
+              value={term ?? -1}
+              options={[...terms.map((t, i) => [i, t.name] as const), [-1, 'Todo el año'] as const]}
+              onPick={v => setPeriod(v < 0 ? null : v)}
+            />
+          </Labeled>
+        )}
       </View>
       {!st.length ? (
         <NoStudents course={c} />
@@ -220,7 +270,7 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
                   {doc.title}
                 </T>
                 <Small>{doc.subtitle}</Small>
-                <Table of={doc} />
+                <Preview of={doc} />
               </>
             ) : (
               <Input
@@ -228,19 +278,30 @@ export function Reports({ q }: { q: { curso?: string; estudiante?: string; sobre
                 scrollEnabled={false}
                 accessibilityLabel="Borrador del informe"
                 value={text}
-                onChangeText={t => setMine({ of, text: t })}
+                onChangeText={t => setEdits(all => ({ ...all, [of]: t }))}
                 autoCapitalize="sentences"
                 style={s.draft}
               />
             )}
           </View>
           {doc ? (
-            <Small>{docsFor(db, c).find(d => d.kind === kind)!.detail}.</Small>
+            <Small>{info!.detail}.</Small>
           ) : (
             <>
-              <Small>Borrador hecho con tus notas y observaciones. Tocá el texto para ajustarlo antes de entregarlo.</Small>
-              {mine?.of === of && <Link text="Volver al borrador original" onPress={() => setMine(null)} />}
+              <Small>Borrador con lo que registraste. Tocá el texto para ajustarlo antes de entregarlo.</Small>
+              {mine != null && <Link text="Volver al borrador original" onPress={restore} />}
             </>
+          )}
+          {record && (
+            <View style={{ gap: 8, marginTop: 24 }}>
+              <T w="700" accessibilityRole="header">
+                {STUDENT_DOC.title}
+              </T>
+              <Small>{STUDENT_DOC.detail}.</Small>
+              <Tools>
+                <DocButtons kind="individual" course={c.id} term={term} student={student!.id} plain />
+              </Tools>
+            </View>
           )}
         </View>
       )}
