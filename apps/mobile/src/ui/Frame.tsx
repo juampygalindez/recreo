@@ -414,7 +414,7 @@ export function TabBar({ at, onGo }: { at: string; onGo(name: string): void }) {
       TABS.findIndex(t => t[0] === at),
     ),
     // Each one takes the room its word needs
-    room = TABS.map(t => t[1].length + 3),
+    room = TABS.map(t => t[1].length + 5),
     unit = width / room.reduce((a, b) => a + b),
     x = useGlide(room.slice(0, i).reduce((a, b) => a + b, 0) * unit, 380),
     tall = insets.bottom + UNDER + BAR + 20;
@@ -503,7 +503,7 @@ const s = StyleSheet.create({
   dividers: { flexDirection: 'row', marginLeft: GUTTER - 2, marginRight: SIDE - 2 },
   divider: { position: 'absolute', left: 0, top: 0, bottom: -1, paddingHorizontal: 1.5 },
   leaf: { flex: 1, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, justifyContent: 'flex-end', alignItems: 'center' },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12, justifyContent: 'flex-end', alignItems: 'center' },
   bar: {
     width: '100%',
     maxWidth: 440,

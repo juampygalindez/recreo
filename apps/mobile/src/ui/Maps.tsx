@@ -68,7 +68,6 @@ export const Face = memo(function Face({ id, size, shirt }: { id: string; size: 
 
 const STATE = { A: 'ausente', T: 'tarde' } as const;
 export const LEVEL = { n1: THEME.n1, n2: THEME.n2, n3: THEME.n3, n4: THEME.n4, none: '#ffffff', bad: '#ffffff' };
-const NARROW = 'Archivo Condensed';
 interface Sign {
   /** Short text under the name. */
   text: string;
@@ -170,13 +169,13 @@ export function ClassMap({
               </View>
             )}
             <View style={s.card}>
-              <T size={14} w="600" center numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontFamily: NARROW, lineHeight: 17 }}>
+              <T size={14} narrow center numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ lineHeight: 21 }}>
                 {p.first || p.last}
                 {!!p.first && st.some(y => y !== p && y.first === p.first) && ` ${p.last[0]}.`}
               </T>
               {!!x.text && (
                 <View style={[s.pill, { backgroundColor: x.bg }]}>
-                  <T size={14} w="700" color={x.fg} center numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ lineHeight: 17 }}>
+                  <T size={14} w="700" color={x.fg} center numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ lineHeight: 21 }}>
                     {x.text}
                   </T>
                 </View>

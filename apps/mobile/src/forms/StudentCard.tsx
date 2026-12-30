@@ -42,7 +42,7 @@ import { useRef, useState } from 'react';
 import { Pressable, View, type TextInputInstance } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Bad, Btn, Confirm, Field, H2, IconBtn, Input, Labeled, Link, Row, Select, Small, T, Tag, Title, Tools } from '../ui/kit.tsx';
+import { Bad, Btn, Confirm, Field, FONT, H2, IconBtn, Input, Labeled, Link, Row, Select, Small, T, Tag, Title, Tools } from '../ui/kit.tsx';
 import { KIND, KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
 import { Press } from '../ui/motion.tsx';
@@ -54,7 +54,7 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
     school = schoolOf(db, c),
     all = trajectory(db, c, s);
   const ink = THEME.blue,
-    pts = all.slice(-6),
+    pts = all.slice(-5),
     w = 340,
     h = 150,
     // Only the part of the scale that is used, with the passing line always in it
@@ -78,7 +78,7 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
             // Under the mark when the line comes down to it
             y={Y(p.n) + (p.n < (pts[i - 1]?.n ?? 0) && p.n <= (pts[i + 1]?.n ?? p.n) ? 21 : -11)}
             fontSize={14}
-            fontFamily="Archivo"
+            fontFamily={FONT}
             fontWeight="700"
             fill={THEME.ink}
             textAnchor="middle"
@@ -89,7 +89,16 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
       </Svg>
       <View style={{ flexDirection: 'row' }}>
         {pts.map((p, i) => (
-          <T key={i} narrow size={14} center color={THEME.ink2} numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ flex: 1 }}>
+          <T
+            key={i}
+            narrow
+            size={14}
+            center
+            color={THEME.ink2}
+            numberOfLines={p.t.includes(' ') ? 2 : 1}
+            maxFontSizeMultiplier={1.05}
+            style={{ flex: 1 }}
+          >
             {p.t}
           </T>
         ))}

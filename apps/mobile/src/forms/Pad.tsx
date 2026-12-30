@@ -24,7 +24,7 @@ export function Pad({ course: c, pick = false, marks = false }: { course: C; pic
         down={{ backgroundColor: red ? THEME.redSoftDown : THEME.blueSoftDown }}
       >
         <Icon name={icon} color={red ? THEME.red : THEME.blue} />
-        <T narrow size={14} w="600" numberOfLines={2} maxFontSizeMultiplier={1.05}>
+        <T narrow size={14} w="600" numberOfLines={2} maxFontSizeMultiplier={1}>
           {text}
         </T>
       </Press>
@@ -50,7 +50,7 @@ export function Pad({ course: c, pick = false, marks = false }: { course: C; pic
         </View>
         <Peel />
       </Press>
-      <View style={{ flex: 1.75, gap: 10 }}>
+      <View style={{ flex: 2.1, gap: 10 }}>
         <View style={s.keys}>
           {key('No entregó', 'Anotar quién no entregó', 'noFile', 1.2, () => log('missing'))}
           {key('Conducta', 'Anotar un llamado de atención', 'alert', -1, () => log('conduct'), true)}
@@ -71,7 +71,7 @@ const s = StyleSheet.create({
     flex: 1,
     borderRadius: RADIUS,
     backgroundColor: THEME.blueSoft,
-    padding: 14,
+    padding: 12,
     justifyContent: 'space-between',
     gap: 8,
   },
@@ -82,7 +82,7 @@ const s = StyleSheet.create({
     minHeight: 76,
     borderRadius: RADIUS,
     backgroundColor: THEME.blueSoft,
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
     paddingVertical: 10,
     justifyContent: 'space-between',
     gap: 4,

@@ -82,7 +82,7 @@ export function DocView({ kind, course, term }: { kind: DocKind; course: string;
 /** The rows of a document, as wide as they need and pushed sideways when they do not fit. */
 function Table({ of: d }: { of: Doc }) {
   const text = (x: string | number) => (typeof x === 'number' ? fmt(x) : x),
-    wide = d.head.map((h, i) => Math.min(230, Math.max(52, 22 + 8.4 * Math.max(h.length, ...d.rows.map(r => text(r[i] ?? '').length)))));
+    wide = d.head.map((h, i) => Math.min(230, Math.max(52, 22 + 9.4 * Math.max(h.length, ...d.rows.map(r => text(r[i] ?? '').length)))));
   return (
     <ScrollView horizontal>
       <View>

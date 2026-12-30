@@ -150,7 +150,7 @@ function Week({ day, now, onPick }: { day: string; now: Now; onPick(d: string): 
             <T size={14} w="600" color={on ? THEME.blue : THEME.onBlue} maxFontSizeMultiplier={1.15}>
               {x.id === now.today ? 'Hoy' : first(weekdayLong(weekday(x.id)).slice(0, 3))}
             </T>
-            <T size={20} w={n || on ? '600' : '400'} color={color} maxFontSizeMultiplier={1.15} style={{ fontVariant: ['tabular-nums'] }}>
+            <T size={20} w={n || on ? '600' : '400'} color={color} maxFontSizeMultiplier={1.15}>
               {+x.id.slice(8)}
             </T>
             <View style={{ flexDirection: 'row', gap: 4, height: 5 }}>
@@ -414,7 +414,7 @@ function Square({
       </View>
       <View style={s.text}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <T w="700" color={over ? THEME.ink2 : THEME.ink} style={{ fontVariant: ['tabular-nums'] }}>
+          <T w="700" color={over ? THEME.ink2 : THEME.ink}>
             {k.from}
           </T>
           <T w="600" numberOfLines={2} color={over ? THEME.ink2 : THEME.ink} style={{ flex: 1 }}>

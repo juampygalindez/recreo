@@ -1,10 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
 import { AndroidConfig, withAndroidStyles } from 'expo/config-plugins';
 
-const cut = (file: string, weight: number) => ({ path: `./assets/fonts/${file}-${weight}.ttf`, weight }),
-  upright = [400, 500, 600, 700, 800].map(w => cut('Archivo', w)),
-  wide = [cut('ArchivoExpanded', 800)],
-  narrow = [cut('ArchivoCondensed', 600)];
+const fonts = [400, 600, 700, 800].map(weight => ({ path: `./assets/fonts/PlaypenSans-${weight}.ttf`, weight }));
 
 const microphone = 'Para anotar notas, temas y avisos hablando.';
 
@@ -52,13 +49,9 @@ const config = {
       'expo-font',
       {
         android: {
-          fonts: [
-            { fontFamily: 'Archivo', fontDefinitions: upright },
-            { fontFamily: 'Archivo Expanded', fontDefinitions: wide },
-              { fontFamily: 'Archivo Condensed', fontDefinitions: narrow },
-          ],
+          fonts: [{ fontFamily: 'Playpen Sans', fontDefinitions: fonts }],
         },
-        ios: { fonts: [...upright, ...wide, ...narrow].map(f => f.path) },
+        ios: { fonts: fonts.map(f => f.path) },
       },
     ],
     ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#2342a6' }],

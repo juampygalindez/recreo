@@ -29,8 +29,9 @@ import { useApp } from '../lib/app.tsx';
 import { Press, useGlide } from './motion.tsx';
 import { INKS, THEME } from './theme.ts';
 
-const FONT = 'Archivo',
-  nowhere = () => {};
+/** Written by hand, and still easy to read at 14. */
+export const FONT = 'Playpen Sans';
+const nowhere = () => {};
 /** How to close the sheet something is in. */
 export const SheetClose = createContext(nowhere);
 /** Buttons, fields and boxes share one corner. */
@@ -57,9 +58,9 @@ interface TProps extends TextProps {
   w?: Weight;
   color?: string;
   center?: boolean;
-  /** Course names, hours and figures. Always heavy, never for sentences. */
+  /** Course names, page titles and figures: the heaviest pen, never for sentences. */
   wide?: boolean;
-  /** Names under a face or in a table, where room is short. */
+  /** Names under a face or on a key, where room is short: the letters closer. */
   narrow?: boolean;
 }
 /** All text goes through here: one family, and the phone's own text size is respected. */
@@ -69,13 +70,14 @@ export const T = ({ size = 16, w = '400', color = THEME.ink, center, wide, narro
     {...p}
     style={[
       {
-        fontFamily: wide ? 'Archivo Expanded' : narrow ? 'Archivo Condensed' : FONT,
+        fontFamily: FONT,
         fontSize: size,
-        lineHeight: Math.round(size * (wide ? 1.12 : 1.35)),
+        // Room for its long tails. The big one is only for figures and names of courses
+        lineHeight: Math.round(size * (size === 56 ? 1.2 : 1.5)),
         fontWeight: wide ? '800' : narrow ? '600' : w,
         color,
       },
-      wide && { letterSpacing: size * -0.02, fontVariant: ['tabular-nums'] },
+      narrow && { letterSpacing: -0.3 },
       center && { textAlign: 'center' },
       style,
     ]}
