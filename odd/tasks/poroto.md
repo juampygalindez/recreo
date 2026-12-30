@@ -27,10 +27,10 @@ Not in this work: answering questions in natural language ("¿Qué alumnos tuvie
 - [x] T6 courses with search, month, reports, account, setup, forms (S1, S6), inline, 1c8aa0e
 - [x] T7 dictation (S3, S7), inline, 1c8aa0e
 - [x] T9 page turn, few colours, type scale, one line, floating bar (S9, S10), inline
-- [x] T10 the eight fixes of the design review (S9, S10), inline
-- [x] T11 ruled pages and stickers (S11), inline
-- [ ] T12 handwritten type (S12), inline; needs the user's OK to download the font
-- [ ] T8 emulator pass, reviews, DESIGN.md
+- [x] T10 the eight fixes of the design review (S9, S10), inline, 34b60e1
+- [x] T11 ruled pages and stickers (S11), inline, 34b60e1
+- [x] T12 handwritten type (S12), inline, cb5b693
+- [x] T8 emulator pass, reviews, DESIGN.md
 
 ## Log
 - L1 (2026-12-30) User: "Quiero que rediseñes la app desde cero con /impeccable:impeccable. Haz un diseño moderno, legible y comodo para una profesora que necesita ver lo importante a primera vista. No llenarla de informacion que no necesita. Una aplicacion de atajos rapidos para profesores de secundaria. [...] vos tenes que hacer que el diseno sea moderno y original, con lindas animaciones para que el profesor le encante vivir en la app. Busca ideas en internet para no crear una aplicacion generica con ia. Utiliza subagentes especializados". The product idea pasted with it is quoted in S2, S5, S6 and S7.
@@ -46,3 +46,5 @@ Not in this work: answering questions in natural language ("¿Qué alumnos tuvie
 - L8 (2026-12-30) User: "algo que me gustaria, que las cards y botones sean como stickers en las agendas. Ademas las hijas de agendas deben ser rayadas pero de forma delicada y suave"
 - L9 (2026-12-30) User: "y la fuente que sea estilo escrito a mano, pero obviamente entendible y con una letra hermosa". Six fonts compared with the app's texts: Playpen Sans is the most legible with real bold weights. In Playwrite AR the capital A of "2° A" reads as a small one.
 - T10 and T11 evidence: 235 tests, types and format clean; turns filmed between sections and from Clase to Notas; main screens seen in normal text, agenda and courses with text at 1.3 and bigger density.
+- L10 (2026-12-30) User approved downloading Playpen Sans from the Google Fonts repository: "Sí, descargala".
+- T12 evidence: 235 tests, types and format clean; Android build with the font installed on the emulator; every main screen seen in normal text, and the agenda at 360 dp with text at 1.3. Not checked: a real phone, iOS.
