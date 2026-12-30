@@ -98,7 +98,7 @@ export function SchoolMap({ list, handle, bubble, onSchool, onCourse }: SchoolsP
   );
 }
 
-const STATE = { A: 'ausente', T: 'tarde' } as const,
+const STATE = { A: 'ausente', T: 'tarde', J: 'justif.' } as const,
   LEVEL = { n1: THEME.n1, n2: THEME.n2, n3: THEME.n3, n4: THEME.n4, none: '#ffffff', bad: '#ffffff' };
 /** The class as little people. `marks` is an assessment id or 'avg'; without it, the stage shows attendance. */
 export function ClassMap({
@@ -144,7 +144,15 @@ export function ClassMap({
       {(s, at) => {
         const p = people.find(x => x.id === s.id)!,
           b = p.badge,
-          cls = b ? (b.level === 'bad' ? 'bad' : b.level) : p.state === 'A' ? 'is-absent' : p.state === 'T' ? 'is-late' : '';
+          cls = b
+            ? b.level === 'bad'
+              ? 'bad'
+              : b.level
+            : p.state === 'A' || p.state === 'J'
+              ? 'is-absent'
+              : p.state === 'T'
+                ? 'is-late'
+                : '';
         const body = (
           <>
             <Pupil id={p.id} shirt={p.shirt} state={p.state} />

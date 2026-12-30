@@ -1,4 +1,4 @@
-import type { C, E, S } from '@recreo/core';
+import type { AttendanceMark, C, E, S } from '@recreo/core';
 import { attendance, badge, courseName, coursesOf, fmt1, fullName, hash, students, studentState } from '@recreo/core';
 import { classroom, PERSON, person, school, SCHOOL, seats, type PersonSpec } from '@recreo/drawings';
 import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -66,7 +66,7 @@ export const Face = memo(function Face({ id, size, shirt }: { id: string; size: 
   );
 });
 
-const STATE = { A: 'ausente', T: 'tarde' } as const;
+const STATE = { A: 'ausente', T: 'tarde', J: 'justif.' } as const;
 export const LEVEL = { n1: THEME.n1, n2: THEME.n2, n3: THEME.n3, n4: THEME.n4, none: '#ffffff', bad: '#ffffff' };
 interface Sign {
   /** Short text under the name. */
@@ -103,14 +103,14 @@ export function ClassMap({
     { now } = useApp(),
     st = students(db, c),
     card = 42;
-  const sign = (p: S): Sign & { shirt: string; state: '' | 'A' | 'T' } => {
+  const sign = (p: S): Sign & { shirt: string; state: '' | AttendanceMark } => {
     if (show === 'roll') {
       const v = attendance(db, c.id, date, p.id, turn) ?? '';
       return {
         state: v,
         shirt: clothes(p.id),
         text: v ? STATE[v] : '',
-        said: v ? STATE[v] : 'presente',
+        said: v === 'J' ? 'ausente con justificación' : v ? STATE[v] : 'presente',
         bg: v === 'A' ? THEME.ink2 : v ? THEME.blueSoft : 'transparent',
         fg: v === 'A' ? '#ffffff' : THEME.blue,
       };

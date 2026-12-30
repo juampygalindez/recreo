@@ -1,3 +1,4 @@
+import { TABLES } from './model.ts';
 import type { Row, Store } from './store.ts';
 
 export const PUSH_LIMIT = 300;
@@ -117,15 +118,15 @@ export class Syncer {
     if (this.store.pending) this.set('syncing');
     try {
       for (let more = true; more && !this.stopped;) {
-        const rows = this.store.outbox(PUSH_LIMIT);
+        const rows = this.store.outbox(PUSH_LIMIT),
+          // An older version skipped the tables it did not know: after an update everything is asked for again, once
+          tables = String(TABLES.length),
+          cursor = this.store.meta.tables === tables ? +(this.store.meta.cursor ?? 0) : 0;
         this.abort = new AbortController();
         const limit = setTimeout(() => this.abort?.abort(), TIMEOUT);
         let res: SyncResponse;
         try {
-          res = await this.net.send(
-            { account: this.store.meta.account ?? '', cursor: +(this.store.meta.cursor ?? 0), rows },
-            this.abort.signal,
-          );
+          res = await this.net.send({ account: this.store.meta.account ?? '', cursor, rows }, this.abort.signal);
         } finally {
           clearTimeout(limit);
         }
@@ -133,7 +134,7 @@ export class Syncer {
         this.store.setClock(res.now);
         this.store.acknowledge(rows);
         for (const k of res.rejected ?? []) this.rejected.add(k);
-        this.store.applyRemote(res.rows, { cursor: String(res.cursor) });
+        this.store.applyRemote(res.rows, { cursor: String(res.cursor), tables });
         more = res.more || (rows.length > 0 && this.store.pending > 0);
       }
       this.fails = 0;

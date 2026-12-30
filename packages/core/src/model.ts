@@ -49,6 +49,8 @@ export interface Assessment {
   date: string;
   /** Without it, the name tells: see `kindOf`. */
   kind?: AssessmentKind;
+  /** The teacher's own word for it: "Oral", "Recuperatorio". Without it, "Prueba" or "TP": see `typeName`. */
+  type?: string;
   n: number;
 }
 export type AssessmentKind = 'eval' | 'tp';
@@ -70,8 +72,10 @@ export interface Attendance {
   date: string;
   turn?: number;
   student: string;
-  v: 'A' | 'T';
+  v: AttendanceMark;
 }
+/** Absent, late, and absent with a justification. */
+export type AttendanceMark = 'A' | 'T' | 'J';
 export interface Roll {
   course: string;
   date: string;
@@ -91,10 +95,99 @@ export interface Note {
 }
 export const NOTE_KINDS = ['good', 'extra', 'missing', 'conduct', 'help'] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
+/** How a student worked in one class: one sign a day, never a mark. `v` is a category id. */
+export interface Work {
+  course: string;
+  date: string;
+  student: string;
+  v: string;
+}
+export type Sign = 'plus' | 'minus' | 'part' | 'none';
+/** A sign of the daily record. The three first ones come with the app (`CATEGORIES`); a row with the same id changes one. */
+export interface Category {
+  name: string;
+  sign: Sign;
+  /** What is written in the sheet: "+", "P". */
+  mark: string;
+  /** Every `per` of these are worth `points`. Only information: it never changes a mark. */
+  per?: number;
+  points?: number;
+  /** Only in the courses of this subject. */
+  subject?: string;
+  /** Not offered any more. What was recorded with it stays. */
+  off?: boolean;
+  n: number;
+}
+export const CONTENT_KINDS = ['content', 'indicator', 'aspect'] as const;
+export type ContentKind = (typeof CONTENT_KINDS)[number];
+/** Something the students of a course have to reach. */
+export interface Content {
+  course: string;
+  name: string;
+  kind: ContentKind;
+  /** Part of the EFI follow-up. */
+  efi?: boolean;
+  n: number;
+}
+export const REACHED = ['done', 'part', 'todo'] as const;
+export type Reached = (typeof REACHED)[number];
+/** Where a student was with a content on a date. Another date is another row, so the earlier state stays. */
+export interface Progress {
+  content: string;
+  course: string;
+  student: string;
+  date: string;
+  state: Reached;
+  /** What still needs work. */
+  text?: string;
+}
+export interface Goal {
+  id: string;
+  text: string;
+  /** Content ids. */
+  contents: string[];
+  /** The day it was reached. */
+  done?: string;
+}
+/** Individual pedagogical project (PPI), by student id. Restricted: it is only shown behind the lock of the phone. */
+export interface Ppi {
+  student: string;
+  from: string;
+  goals: Goal[];
+  /** Prioritized contents, by id. */
+  focus: string[];
+  adaptations: string;
+  /** Closed on this day. The history stays. */
+  ended?: string;
+}
+export const PLAN_NOTE_KINDS = ['advance', 'difficulty', 'note'] as const;
+export type PlanNoteKind = (typeof PLAN_NOTE_KINDS)[number];
+export interface PlanNote {
+  student: string;
+  date: string;
+  kind: PlanNoteKind;
+  text: string;
+  goal?: string;
+}
+/** What a row said before it was corrected or deleted. The store writes it: see `AUDITED`. */
+export interface Change {
+  c: string;
+  row: string;
+  /** The earlier value, readable. Empty when it is restricted. */
+  was: string;
+  at: number;
+  student?: string;
+  course?: string;
+  /** The assessment of a mark, the content of a progress, the date of a daily record. */
+  of?: string;
+}
+export const REMINDER_KINDS = ['meeting', 'handin', 'retake', 'closing', 'personal'] as const;
+export type ReminderKind = (typeof REMINDER_KINDS)[number];
 export interface Reminder {
   date: string;
   title: string;
   remind: number;
+  kind?: ReminderKind;
   school?: string;
   course?: string;
   done?: boolean;
@@ -112,6 +205,13 @@ export interface Tables {
   topic: Topic;
   note: Note;
   reminder: Reminder;
+  category: Category;
+  work: Work;
+  content: Content;
+  progress: Progress;
+  plan: Ppi;
+  planNote: PlanNote;
+  change: Change;
 }
 export type Table = keyof Tables;
 export const TABLES = [
@@ -126,7 +226,16 @@ export const TABLES = [
   'topic',
   'note',
   'reminder',
+  'category',
+  'work',
+  'content',
+  'progress',
+  'plan',
+  'planNote',
+  'change',
 ] as const satisfies readonly Table[];
+/** Sensitive student information. Never in a log, a copy, a document of the course or a notice. */
+export const RESTRICTED: readonly Table[] = ['plan', 'planNote'];
 export type With<T> = T & { id: string };
 
 export const COLORS = ['rosa', 'amarillo', 'verde', 'naranja', 'lila', 'coral', 'menta', 'arena'] as const;
@@ -173,6 +282,9 @@ export const dayId = (course: string, date: string) => `${course}:${date}`;
 const nth = (turn: number) => (turn ? `:${turn + 1}` : '');
 export const rollId = (course: string, date: string, turn = 0) => dayId(course, date) + nth(turn);
 export const attendanceId = (course: string, date: string, student: string, turn = 0) => `${course}:${date}:${student}${nth(turn)}`;
+export const workId = attendanceId as (course: string, date: string, student: string) => string;
+/** One state a day for each content: correcting it the same day replaces it. */
+export const progressId = (content: string, date: string, student: string) => `${content}:${date}:${student}`;
 
 let last = 0;
 /** Sortable and unique inside one account, which is the only scope ids live in. */

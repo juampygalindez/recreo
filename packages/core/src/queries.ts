@@ -53,6 +53,8 @@ export const assessments = (db: Store, course: string, term?: number) =>
   );
 const TP = /^(t\.? ?p\.?(?![a-z])|trabajo|entrega|carpeta)/;
 export const kindOf = (a: Pick<Assessment, 'name' | 'kind'>): AssessmentKind => a.kind ?? (TP.test(norm(a.name)) ? 'tp' : 'eval');
+/** How an assessment is called: the teacher's own word, or what it is. */
+export const typeName = (a: Pick<Assessment, 'name' | 'kind' | 'type'>) => a.type || (kindOf(a) === 'tp' ? 'TP' : 'Prueba');
 export const currentTerm = (db: Store, c: C, now: Now) =>
   Math.max(
     0,
@@ -82,7 +84,7 @@ export const level = (db: Store, c: C, n: number | null): Level => {
 export function badge(db: Store, c: C, student: string, of: string | 'avg', now: Now): { level: Level | 'bad'; text: string } {
   if (of === 'avg') {
     const v = average(db, c, currentTerm(db, c, now), student);
-    return { level: level(db, c, v), text: fmt1(v) };
+    return { level: followsPlan(db, student) ? 'none' : level(db, c, v), text: fmt1(v) };
   }
   const m = readMark(db, c, of, student);
   return m.kind === 'error'
@@ -90,14 +92,15 @@ export function badge(db: Store, c: C, student: string, of: string | 'avg', now:
     : m.kind === 'absent'
       ? { level: 'none', text: 'Aus.' }
       : m.kind === 'mark'
-        ? { level: level(db, c, m.n), text: fmt1(m.n) }
+        ? { level: followsPlan(db, student) ? 'none' : level(db, c, m.n), text: fmt1(m.n) }
         : { level: 'none', text: '' };
 }
 export function legend(db: Store, c: C, of: string | 'avg', now: Now) {
   const p = schoolOf(db, c).pass,
     n: Record<Level, number> = { n1: 0, n2: 0, n3: 0, n4: 0, none: 0 },
     t = currentTerm(db, c, now);
-  for (const s of students(db, c)) n[level(db, c, of === 'avg' ? average(db, c, t, s.id) : markValue(db, c, of, s.id))]++;
+  for (const s of students(db, c))
+    if (!followsPlan(db, s.id)) n[level(db, c, of === 'avg' ? average(db, c, t, s.id) : markValue(db, c, of, s.id))]++;
   const rows: [Level, string][] = [
     ['n4', '9 a 10'],
     ['n3', `${p} a 8,99`],
@@ -128,16 +131,21 @@ export const unloaded = (db: Store, c: C, term: number, today: string) =>
 export const usesRoll = (db: Store, c: C) => c.roll ?? db.by('roll', 'course', c.id).length > 0;
 export const attendance = (db: Store, course: string, date: string, student: string, turn = 0) =>
   db.get('attendance', attendanceId(course, date, student, turn))?.v;
-/** In days: missing two classes of the same day is one absence. */
-export function absences(db: Store, s: S) {
-  const days = new Set(
+const away = (db: Store, s: S, which: string) =>
+  new Set(
     db
       .by('attendance', 'student', s.id)
-      .filter(a => a.v === 'A')
+      .filter(a => which.includes(a.v))
       .map(a => a.date),
-  );
-  return s.absences + days.size;
-}
+  ).size;
+/** In days: missing two classes of the same day is one absence. The justified ones are counted too: see `justified`. */
+export const absences = (db: Store, s: S) => s.absences + away(db, s, 'AJ');
+export const justified = (db: Store, s: S) => away(db, s, 'J');
+/** Follows a PPI: assessed by their own goals, never against the criteria of the course. */
+export const followsPlan = (db: Store, student: string) => {
+  const p = db.get('plan', student);
+  return !!p && !p.ended;
+};
 export const rollTaken = (db: Store, course: string, date: string, turn = 0) => !!db.get('roll', rollId(course, date, turn));
 export function rollCount(db: Store, c: C, date: string, turn = 0) {
   const all = students(db, c);
@@ -145,7 +153,7 @@ export function rollCount(db: Store, c: C, date: string, turn = 0) {
     late = 0;
   for (const s of all) {
     const v = attendance(db, c.id, date, s.id, turn);
-    if (v === 'A') absent++;
+    if (v === 'A' || v === 'J') absent++;
     else if (v === 'T') late++;
   }
   return { total: all.length, absent, late, present: all.length - absent };
@@ -168,7 +176,10 @@ export type Action =
   | { do: 'reminderDone'; id: string }
   | { do: 'editCourse'; course: string }
   | { do: 'voice'; course?: string }
-  | { do: 'exitDemo' };
+  | { do: 'exitDemo' }
+  /** The daily record: how each one worked today. */
+  | { do: 'daily'; course: string }
+  | { do: 'contents'; course: string };
 export type Tab = 'notas' | 'lista' | 'gente' | 'resumen';
 export interface Issue {
   kind: 'empty' | 'term' | 'date' | 'scale' | 'missing' | 'close';
@@ -445,7 +456,7 @@ export function streaks(db: Store, c: C, now: Now): S[] {
     .sort((a, b) => a.date.localeCompare(b.date) || (a.turn ?? 0) - (b.turn ?? 0))
     .slice(-3);
   if (L.length < 3 || daysBetween(L[2]!.date, now.today) > 10) return [];
-  return students(db, c).filter(s => L.every(r => attendance(db, c.id, r.date, s.id, r.turn) === 'A'));
+  return students(db, c).filter(s => L.every(r => 'AJ'.includes(attendance(db, c.id, r.date, s.id, r.turn) ?? '-')));
 }
 export const topicOf = (db: Store, course: string, date: string) => db.get('topic', dayId(course, date))?.text ?? '';
 export const lastTopic = (db: Store, course: string, date: string) =>
@@ -498,7 +509,8 @@ export const calendar = (db: Store): CalendarItem[] =>
 // ---- statistics ----
 export function stats(db: Store, c: C, term: number) {
   return db.memo(`stats/${c.id}/${term}`, () => {
-    const st = students(db, c),
+    // Whoever follows a PPI is not compared with the course
+    const st = students(db, c).filter(s => !followsPlan(db, s.id)),
       pass = schoolOf(db, c).pass;
     const list = st.flatMap(s => {
       const n = average(db, c, term, s.id);

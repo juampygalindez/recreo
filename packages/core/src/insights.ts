@@ -1,7 +1,7 @@
 import { addDays, weekday } from './dates.ts';
 import { courseNotes, isGood } from './events.ts';
 import type { C, Level, Now, S } from './queries.ts';
-import { average, level, notesOf, students } from './queries.ts';
+import { average, followsPlan, level, notesOf, students } from './queries.ts';
 import type { Store } from './store.ts';
 
 /** From Monday to Sunday, what was noted in one course. */
@@ -35,6 +35,6 @@ export const notLately = (db: Store, c: C, now: Now, days = 30): S[] => {
 /** How many students have their average of the term in each level. */
 export function levelParts(db: Store, c: C, term: number) {
   const n: Record<Level, number> = { n1: 0, n2: 0, n3: 0, n4: 0, none: 0 };
-  for (const s of students(db, c)) n[level(db, c, average(db, c, term, s.id))]++;
+  for (const s of students(db, c)) if (!followsPlan(db, s.id)) n[level(db, c, average(db, c, term, s.id))]++;
   return n;
 }

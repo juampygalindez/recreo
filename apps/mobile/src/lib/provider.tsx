@@ -5,11 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AppState } from 'react-native';
 import { AssessmentForm } from '../forms/AssessmentForm.tsx';
 import { CourseForm } from '../forms/CourseForm.tsx';
+import { DailySheet } from '../forms/DailySheet.tsx';
 import { RosterForm } from '../forms/RosterForm.tsx';
 import { StudentCard } from '../forms/StudentCard.tsx';
 import { VoiceSheet } from '../voice/VoiceSheet.tsx';
 import { Sheet, Toast, type Notice } from '../ui/overlays.tsx';
-import { Context, courseUrl, toRoom, type App } from './app.tsx';
+import { contentsUrl, Context, courseUrl, toRoom, type App } from './app.tsx';
 import { forgetSchedule, schedule } from './notify.ts';
 import { leaveDemo, session, type Session } from './session.ts';
 
@@ -109,6 +110,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return show(<CourseForm id={a.course} />);
         case 'voice':
           return show(<VoiceSheet course={a.course ?? null} />);
+        case 'daily':
+          return show(<DailySheet course={a.course} />, true);
+        case 'contents':
+          close();
+          return router.navigate(contentsUrl(a.course));
         case 'exitDemo':
           setSheet(null);
           leaveDemo();

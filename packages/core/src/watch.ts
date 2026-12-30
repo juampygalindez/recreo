@@ -13,6 +13,7 @@ import {
   courses,
   currentTerm,
   due,
+  followsPlan,
   groupName,
   issues,
   kindOf,
@@ -63,6 +64,8 @@ export interface StudentState {
   marks: { a: A; n: number }[];
   flag: 'risk' | 'watch' | 'ok' | 'new';
   why: string;
+  /** Follows a PPI: the marks are shown and never judged against the course. */
+  own: boolean;
 }
 /** "TP 2", "TP 2 y Prueba 1", "TP 2, Prueba 1 y 2 más". */
 const names = (L: A[]) => {
@@ -98,18 +101,26 @@ export function studentState(db: Store, c: C, s: S, now: Now): StudentState {
       under = marks.length >= 2 && avg! < pass,
       twoLow = low.length === 2 && low.every(m => m.n < pass),
       single = marks.length === 1 && last!.n < pass,
+      own = followsPlan(db, s.id),
       summary = avg == null ? 'Todavía sin notas' : `Promedio ${fmt1(avg)} en ${plural(marks.length, 'nota', 'notas')}`;
     const flag: StudentState['flag'] =
-      under || twoLow ? 'risk' : missing.length || absentAt.length || trend === 'down' || single ? 'watch' : marks.length ? 'ok' : 'new';
+      !own && (under || twoLow)
+        ? 'risk'
+        : missing.length || absentAt.length || (!own && (trend === 'down' || single))
+          ? 'watch'
+          : marks.length
+            ? 'ok'
+            : 'new';
     let why = summary;
     if (flag === 'risk') {
       if (!under) why = `Dos notas bajas seguidas: ${fmt(low[0]!.n)} y ${fmt(low[1]!.n)}`;
     } else if (missing.length) why = capital(lacks(missing));
     else if (absentAt.length) why = `Debe recuperar ${names(absentAt)}`;
+    else if (own) why = summary;
     else if (trend === 'down')
       why = `Bajó: venía de ${fmt1(w!.from)} y ${last!.n < w!.from ? `sacó ${fmt(last!.n)}` : `ahora promedia ${fmt1(w!.to)}`}`;
     else if (single) why = `Sacó ${fmt(last!.n)} en ${last!.a.name}`;
-    return { average: avg, level: level(db, c, avg), trend, missing, absentAt, marks, flag, why };
+    return { average: avg, level: own ? 'none' : level(db, c, avg), trend: own ? null : trend, own, missing, absentAt, marks, flag, why };
   });
 }
 export function courseMood(db: Store, c: C, now: Now) {

@@ -1,8 +1,9 @@
-import type { Color, Tables } from './model.ts';
-import { attendanceId, closeKey, dayId, markId } from './model.ts';
+import type { Color, Reached, Tables } from './model.ts';
+import { attendanceId, closeKey, dayId, markId, progressId, workId } from './model.ts';
 import { addDays, daysBetween, weekday } from './dates.ts';
 import { EVENTS, noteKind } from './events.ts';
 import { Store } from './store.ts';
+import { CATEGORIES } from './work.ts';
 import { fmt, hash, mean, parseMark } from './text.ts';
 import type { Now } from './queries.ts';
 
@@ -226,6 +227,21 @@ const COURSES: {
   },
 ];
 
+/** What each course has to reach: the name, whether it is part of the EFI, and how hard it is, from 0 to 1. */
+const CONTENTS: Record<string, [string, boolean, number][]> = {
+  '3b': [
+    ['Reconoce la estructura de la crónica', true, 0.25],
+    ['Sostiene una opinión con argumentos', true, 0.5],
+    ['Usa conectores al escribir', false, 0.35],
+    ['Lee en voz alta con fluidez', true, 0.2],
+  ],
+  '1c': [
+    ['Respeta la concordancia de género y número', true, 0.4],
+    ['Usa los signos de puntuación', true, 0.55],
+    ['Distingue sustantivos y adjetivos', false, 0.15],
+  ],
+};
+
 export function demoStore(now: Now): Store {
   const db = new Store(null),
     delta = daysBetween(DAY, now.today),
@@ -359,11 +375,55 @@ export function demoStore(now: Now): Store {
             });
         }
     });
+    w.put('category', 'yes', { ...CATEGORIES.yes, per: 5, points: 1 });
+    COURSES.forEach((c, k) => {
+      const dates = c.topics.map(([d]) => day(d));
+      dates.forEach((date, j) => {
+        for (let i = 0; i < c.n; i++) {
+          const h = hash(i, j, 140 + k),
+            student = `${c.group ?? c.id}-${i}`;
+          if (h < 0.04 && c.id !== '2a')
+            w.put('attendance', attendanceId(c.id, date, student), { course: c.id, date, student, v: h < 0.015 ? 'J' : 'A' });
+          else w.put('work', workId(c.id, date, student), { course: c.id, date, student, v: h < 0.12 ? 'no' : h < 0.26 ? 'part' : 'yes' });
+        }
+      });
+      (CONTENTS[c.id] ?? []).forEach(([name, efi, hard], n) => {
+        const content = `${c.id}-c${n}`;
+        w.put('content', content, { course: c.id, name, kind: 'content', ...(efi ? { efi } : {}), n });
+        for (let i = 0; i < c.n; i++) {
+          const h = hash(i, n, 170 + k),
+            student = `${c.id}-${i}`,
+            put = (date: string, state: Reached) =>
+              w.put('progress', progressId(content, date, student), { content, course: c.id, student, date, state });
+          if (h < hard) put(dates[0]!, 'todo');
+          // Some of those who had it pending reached it later
+          if (h > hard || h < hard / 3) put(dates.at(-2)!, 'done');
+          else if (h < hard / 1.5) put(dates.at(-2)!, 'part');
+        }
+      });
+    });
+    w.put('plan', '1c-12', {
+      student: '1c-12',
+      from: day('2026-08-10'),
+      goals: [
+        { id: 'g1', text: 'Escribir un párrafo de tres oraciones con ayuda de un esquema', contents: ['1c-c1'], done: day('2026-10-27') },
+        { id: 'g2', text: 'Revisar su texto con una lista de control', contents: ['1c-c0', '1c-c1'] },
+      ],
+      focus: ['1c-c0', '1c-c1'],
+      adaptations: 'Consignas de a una por vez, más tiempo en las pruebas y letra más grande.',
+    });
+    w.put('planNote', 'pn1', {
+      student: '1c-12',
+      date: day('2026-10-27'),
+      kind: 'advance',
+      text: 'Usó el cuaderno de palabras sin que se lo recordara.',
+      goal: 'g1',
+    });
     const rem: Tables['reminder'][] = [
-      { date: '2026-11-19', title: 'Entregar planificación a dirección', school: 'e14', remind: 3 },
+      { date: '2026-11-19', title: 'Entregar planificación a dirección', school: 'e14', kind: 'handin', remind: 3 },
       { date: '2026-11-20', title: 'Devolver los TP de 5° A', course: '5a', remind: 1 },
-      { date: '2026-11-25', title: 'Informes de trayectoria', school: 'ist', remind: 7 },
-      { date: '2026-12-03', title: 'Mesa de intensificación', school: 't3', remind: 7 },
+      { date: '2026-11-25', title: 'Informes de trayectoria', school: 'ist', kind: 'handin', remind: 7 },
+      { date: '2026-12-03', title: 'Mesa de intensificación', school: 't3', kind: 'retake', remind: 7 },
       { date: '2026-12-10', title: 'Acto de fin de año', school: 'e14', remind: 3 },
     ];
     rem.forEach((r, i) => w.put('reminder', 'r' + i, { ...r, date: day(r.date) }));

@@ -1,4 +1,4 @@
-import { COLORS, NOTE_KINDS, TABLES, type Table } from '@recreo/core';
+import { COLORS, CONTENT_KINDS, NOTE_KINDS, PLAN_NOTE_KINDS, REACHED, REMINDER_KINDS, TABLES, type Table } from '@recreo/core';
 import { z } from 'zod';
 
 // Postgres jsonb cannot store U+0000 or half an emoji, and one such character would block the whole outbox
@@ -55,11 +55,12 @@ const SHAPES: { [T in Table]: z.ZodType } = {
     name: text(120),
     date: z.union([day, z.literal('')]),
     kind: z.enum(['eval', 'tp']).optional(),
+    type: text(60).optional(),
     n: int,
   }),
   mark: z.object({ course: id, of: id, student: id, v: text(20) }),
   closure: z.object({ course: id, term: z.number().int().min(0).max(6), on: text(20) }),
-  attendance: z.object({ course: id, date: day, turn, student: id, v: z.enum(['A', 'T']) }),
+  attendance: z.object({ course: id, date: day, turn, student: id, v: z.enum(['A', 'T', 'J']) }),
   roll: z.object({ course: id, date: day, turn }),
   topic: z.object({ course: id, date: day, text: text(400) }),
   note: z.object({ student: id, date: day, text: text(1200), kind: z.enum(NOTE_KINDS).optional() }),
@@ -67,9 +68,41 @@ const SHAPES: { [T in Table]: z.ZodType } = {
     date: day,
     title: text(200),
     remind: z.number().int().min(-1).max(60),
+    kind: z.enum(REMINDER_KINDS).optional(),
     school: id.optional(),
     course: id.optional(),
     done: z.boolean().optional(),
+  }),
+  category: z.object({
+    name: text(60),
+    sign: z.enum(['plus', 'minus', 'part', 'none']),
+    mark: text(6),
+    per: z.number().int().min(1).max(1000).optional(),
+    points: z.number().min(0).max(100).optional(),
+    subject: text(80).optional(),
+    off: z.boolean().optional(),
+    n: int,
+  }),
+  work: z.object({ course: id, date: day, student: id, v: id }),
+  content: z.object({ course: id, name: text(240), kind: z.enum(CONTENT_KINDS), efi: z.boolean().optional(), n: int }),
+  progress: z.object({ content: id, course: id, student: id, date: day, state: z.enum(REACHED), text: text(1200).optional() }),
+  plan: z.object({
+    student: id,
+    from: day,
+    goals: z.array(z.object({ id, text: text(800), contents: z.array(id).max(100), done: day.optional() })).max(40),
+    focus: z.array(id).max(200),
+    adaptations: text(6000),
+    ended: day.optional(),
+  }),
+  planNote: z.object({ student: id, date: day, kind: z.enum(PLAN_NOTE_KINDS), text: text(2400), goal: id.optional() }),
+  change: z.object({
+    c: text(20),
+    row: id,
+    was: text(1200),
+    at: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    student: id.optional(),
+    course: id.optional(),
+    of: id.optional(),
   }),
 };
 const envelope = z.object({ c: z.enum(TABLES), id, d: z.unknown(), at: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });

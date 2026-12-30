@@ -1,4 +1,4 @@
-import type { Assessment, Color, Course, Reminder, School, Slot, Student } from './model.ts';
+import type { Assessment, AttendanceMark, Color, Course, Reminder, School, Slot, Student } from './model.ts';
 import { attendanceId, closeKey, COLORS, dayId, markId, newId, rollId } from './model.ts';
 import { addMinutes, defaultTerms, minutes } from './dates.ts';
 import type { Now, C } from './queries.ts';
@@ -187,7 +187,19 @@ export function setModule(db: Store, school: string, module: number) {
 export const slotError = (s: Slot) =>
   !s.from || !s.to ? 'Falta la hora' : minutes(s.to) <= minutes(s.from) ? 'Termina antes de empezar' : null;
 function dropCourse(db: Store, w: Writer, c: C) {
-  for (const t of ['mark', 'assessment', 'closure', 'attendance', 'roll', 'topic', 'reminder'] as const)
+  for (const t of [
+    'mark',
+    'assessment',
+    'closure',
+    'attendance',
+    'roll',
+    'topic',
+    'reminder',
+    'work',
+    'content',
+    'progress',
+    'change',
+  ] as const)
     for (const r of db.by(t, 'course' as never, c.id)) w.del(t, r.id);
   w.del('course', c.id);
   if (!db.by('course', 'group', c.group).length) for (const s of everyone(db, c.group)) dropStudent(db, w, s.id);
@@ -231,7 +243,9 @@ export const rejoin = (db: Store, id: string) => {
   }
 };
 function dropStudent(db: Store, w: Writer, id: string) {
-  for (const t of ['mark', 'attendance', 'note'] as const) for (const r of db.by(t, 'student' as never, id)) w.del(t, r.id);
+  for (const t of ['mark', 'attendance', 'note', 'work', 'progress', 'planNote', 'change'] as const)
+    for (const r of db.by(t, 'student' as never, id)) w.del(t, r.id);
+  w.del('plan', id);
   w.del('student', id);
 }
 export const deleteStudent = (db: Store, id: string) => db.tx(w => dropStudent(db, w, id));
@@ -355,15 +369,25 @@ export const reopenTerm = (db: Store, course: string, term: number) => db.tx(w =
 export function saveAssessment(
   db: Store,
   id: string | null,
-  d: Pick<Assessment, 'course' | 'term' | 'name' | 'date' | 'kind'>,
+  d: Pick<Assessment, 'course' | 'term' | 'name' | 'date' | 'kind' | 'type'>,
 ): string | null {
   const name = clean(d.name, 40);
   if (!name) return null;
   const key = id ?? newId();
   const old = id ? db.get('assessment', id) : undefined,
     // A screen that does not know about kinds must not erase one.
-    kind = d.kind ?? old?.kind;
-  db.tx(w => w.put('assessment', key, { ...d, ...(kind ? { kind } : {}), name, n: old?.n || nextN(assessments(db, d.course)) }));
+    kind = d.kind ?? old?.kind,
+    { type: asked = old?.type, ...rest } = d,
+    type = clean(asked, 30);
+  db.tx(w =>
+    w.put('assessment', key, {
+      ...rest,
+      ...(kind ? { kind } : {}),
+      ...(type ? { type } : {}),
+      name,
+      n: old?.n || nextN(assessments(db, d.course)),
+    }),
+  );
   return key;
 }
 export const deleteAssessment = (db: Store, id: string) =>
@@ -410,14 +434,14 @@ export function importMarks<S extends { id: string } & Name>(
 }
 
 // ---- daily work ----
-export function setAttendance(db: Store, course: string, date: string, student: string, v: 'A' | 'T' | null, turn = 0) {
+export function setAttendance(db: Store, course: string, date: string, student: string, v: AttendanceMark | null, turn = 0) {
   const id = attendanceId(course, date, student, turn);
   db.tx(w => (v ? w.put('attendance', id, { course, date, ...(turn ? { turn } : {}), student, v }) : w.del('attendance', id)));
 }
-/** Present, absent, late, present again. */
+/** Present, absent, late, absent but justified, present again. */
 export function cycleAttendance(db: Store, course: string, date: string, student: string, turn = 0) {
   const now = db.get('attendance', attendanceId(course, date, student, turn))?.v;
-  setAttendance(db, course, date, student, now === 'A' ? 'T' : now === 'T' ? null : 'A', turn);
+  setAttendance(db, course, date, student, now === 'A' ? 'T' : now === 'T' ? 'J' : now === 'J' ? null : 'A', turn);
 }
 export const saveRoll = (db: Store, course: string, date: string, turn = 0) =>
   db.tx(w => w.put('roll', rollId(course, date, turn), { course, date, ...(turn ? { turn } : {}) }));
@@ -440,6 +464,12 @@ export function saveReminder(db: Store, id: string | null, d: Reminder) {
 }
 export const deleteReminder = (db: Store, id: string) => db.tx(w => w.del('reminder', id));
 export const setReminderDone = (db: Store, id: string, done: boolean) => db.tx(w => w.patch('reminder', id, { done }));
+
+/** The course used last on this device, for when no class says which one. It is only a place to start: nothing is written in it. */
+export const rememberCourse = (db: Store, id: string) => {
+  if (db.meta.lastCourse !== id) db.setMeta({ lastCourse: id });
+};
+export const lastCourse = (db: Store) => db.get('course', db.meta.lastCourse ?? '');
 
 // ---- quick note ----
 export type Interpretation =

@@ -1,6 +1,6 @@
 import { box, flat, mix, oval, picker, poly, stroke, type Shape } from './pen.ts';
 
-export type State = '' | 'A' | 'T';
+export type State = '' | 'A' | 'T' | 'J';
 /** The part of the 100 by 100 sheet that is shown. */
 export const PERSON = { x: 8, y: 4, w: 84, h: 84 };
 /** Light, shade and lips of each skin. */
@@ -205,7 +205,7 @@ export interface PersonSpec {
 }
 /** Someone at their desk, from the chest up: real proportions, light from the left, no outline. */
 export function person({ id, shirt, state }: PersonSpec): Shape[] {
-  if (state === 'A') return emptySeat();
+  if (state === 'A' || state === 'J') return emptySeat();
   const p = picker(id),
     tone = p.of([0, 0, 1, 1, 1, 2, 2, 3, 4]),
     [skin, shade, lip] = SKIN[tone]!,

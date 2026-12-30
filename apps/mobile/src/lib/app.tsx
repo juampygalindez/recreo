@@ -30,6 +30,7 @@ export const courseUrl = (course: string, tab = 'notas', q: Record<string, strin
   pathname: '/curso/[id]' as const,
   params: { id: course, tab, ...q },
 });
+export const contentsUrl = (course: string) => ({ pathname: '/contenidos/[id]' as const, params: { id: course } });
 /** The class itself: what was seen, what is noted today, the roll. */
 export const toRoom = (course: string, ver = '', clase = '') =>
   courseUrl(course, 'clase', { ...(ver ? { ver } : {}), ...(clase ? { clase } : {}) });
