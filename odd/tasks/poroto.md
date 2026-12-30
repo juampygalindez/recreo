@@ -14,6 +14,8 @@ Scope: `apps/mobile`, `packages/core`, the note shape in `apps/server`. `apps/we
 - S6. "La navegación debe ser sencilla y consistente." One screen per course; any student reachable by name.
 - S7. "antes de modificar información académica o personal, la IA deberá mostrar qué entendió y permitir que el profesor confirme o corrija los cambios." (already true of dictation; kept)
 - S8. The student's card shows marks, observations, participation, extra points and how the year goes.
+- S11. "que las cards y botones sean como stickers en las agendas. Ademas las hijas de agendas deben ser rayadas pero de forma delicada y suave"
+- S12. "que sea estilo escrito a mano, pero obviamente entendible y con una letra hermosa"
 Not in this work: answering questions in natural language ("¿Qué alumnos tuvieron más de tres observaciones negativas este mes?") with a language model. Statistics show the same counts.
 
 ## Tasks
@@ -25,6 +27,9 @@ Not in this work: answering questions in natural language ("¿Qué alumnos tuvie
 - [x] T6 courses with search, month, reports, account, setup, forms (S1, S6), inline, 1c8aa0e
 - [x] T7 dictation (S3, S7), inline, 1c8aa0e
 - [x] T9 page turn, few colours, type scale, one line, floating bar (S9, S10), inline
+- [x] T10 the eight fixes of the design review (S9, S10), inline
+- [x] T11 ruled pages and stickers (S11), inline
+- [ ] T12 handwritten type (S12), inline; needs the user's OK to download the font
 - [ ] T8 emulator pass, reviews, DESIGN.md
 
 ## Log
@@ -37,3 +42,7 @@ Not in this work: answering questions in natural language ("¿Qué alumnos tuvie
 - L6 (2026-12-30) User, while the Apple capsule was on the emulator: "utiliza otro tipo de barra flotante". Now one blue piece with the page in use open as a white divider with its name, and the microphone inside.
 - T9 evidence: 226 tests, types and format clean; page turn filmed on the emulator between days and between sections; every main screen seen in normal text, and agenda, course, marks, courses and statistics with text at 1.3, bigger density and no animations.
 - Verification of T1 (independent, 2026-12-30): notes without a kind, old clients, bad values, undo and several students pass. One blocker, fixed: a denied sentence ("No se portó mal") was stored as the opposite kind; RED 6 cases, GREEN 235 tests. Confirmed for delivery: an old server silently drops the kind, so the server goes first.
+- L7 (2026-12-30) Design review of T9: eight fixes, all applied. The new section falls over the page that was there, swipe works on the whole agenda, names always in the bar, one quick pad, shorter agenda, names of the trend out of the drawing, texts, large text.
+- L8 (2026-12-30) User: "algo que me gustaria, que las cards y botones sean como stickers en las agendas. Ademas las hijas de agendas deben ser rayadas pero de forma delicada y suave"
+- L9 (2026-12-30) User: "y la fuente que sea estilo escrito a mano, pero obviamente entendible y con una letra hermosa". Six fonts compared with the app's texts: Playpen Sans is the most legible with real bold weights. In Playwrite AR the capital A of "2° A" reads as a small one.
+- T10 and T11 evidence: 235 tests, types and format clean; turns filmed between sections and from Clase to Notas; main screens seen in normal text, agenda and courses with text at 1.3 and bigger density.
