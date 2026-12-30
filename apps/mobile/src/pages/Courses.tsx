@@ -8,6 +8,7 @@ import {
   fmt,
   groupName,
   pendingWork,
+  plural,
   schools,
   searchAll,
   shortDate,
@@ -198,7 +199,7 @@ function Tile({ course: c, size }: { course: C; size: number }) {
     { now } = useApp(),
     empty = !students(db, c).length,
     todo = closed(db, c.id, currentTerm(db, c, now)) ? 0 : pendingWork(db, c, now),
-    word = empty ? 'Sin lista' : todo > 0 ? `${todo} por completar` : '';
+    word = empty ? 'Sin lista' : todo > 0 ? plural(todo, 'pendiente', 'pendientes') : '';
   return (
     <Press
       accessibilityLabel={`${courseName(c)}${word ? `, ${word.toLowerCase()}` : ''}`}

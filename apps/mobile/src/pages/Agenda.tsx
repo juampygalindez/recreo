@@ -79,7 +79,7 @@ export function Agenda() {
       students(db, c).length ? router.navigate(toRoom(c.id, '', turn ? String(turn) : '')) : act({ do: 'roster', course: c.id });
   return (
     <Screen
-      title={first(monthName(day).replace(` de ${now.today.slice(0, 4)}`, ''))}
+      title={first(monthName(day).split(' de ')[0]!)}
       tools={
         <>
           {!isToday && (
