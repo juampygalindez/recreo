@@ -1,22 +1,10 @@
 import type { ExpoConfig } from 'expo/config';
 import { AndroidConfig, withAndroidStyles } from 'expo/config-plugins';
 
-const fonts = '../../node_modules/@expo-google-fonts/asap',
-  weights = [
-    [400, '400Regular'],
-    [500, '500Medium'],
-    [600, '600SemiBold'],
-    [700, '700Bold'],
-    [800, '800ExtraBold'],
-  ] as const;
-const upright = weights.map(([weight, name]) => ({ path: `${fonts}/${name}/Asap_${name}.ttf`, weight }));
-const narrow = (
-  [
-    [500, '500Medium'],
-    [600, '600SemiBold'],
-  ] as const
-).map(([weight, name]) => ({ path: `${fonts}-condensed/${name}/AsapCondensed_${name}.ttf`, weight }));
-const italic = { path: `${fonts}/800ExtraBold_Italic/Asap_800ExtraBold_Italic.ttf`, weight: 800, style: 'italic' as const };
+const cut = (file: string, weight: number) => ({ path: `./assets/fonts/${file}-${weight}.ttf`, weight }),
+  upright = [400, 500, 600, 700, 800].map(w => cut('Archivo', w)),
+  wide = [cut('ArchivoExpanded', 800)],
+  narrow = [cut('ArchivoCondensed', 600)];
 
 const microphone = 'Para anotar notas, temas y avisos hablando.';
 
@@ -30,7 +18,7 @@ const light = (config: ExpoConfig) =>
       add: true,
       parent: { name: 'AppTheme', parent: app.$.parent },
       name: 'colorAccent',
-      value: '#17614f',
+      value: '#2342a6',
     });
     return c;
   });
@@ -50,7 +38,7 @@ const config = {
   },
   android: {
     package: 'app.recreo.docente',
-    adaptiveIcon: { foregroundImage: './assets/icon-front.png', backgroundColor: '#17614f' },
+    adaptiveIcon: { foregroundImage: './assets/icon-front.png', backgroundColor: '#2342a6' },
     // Students' names and marks stay out of the phone's cloud copy: the account is the backup
     allowBackup: false,
     // The gallery and camera are only opened through the system pickers. The microphone is for dictating notes.
@@ -65,15 +53,16 @@ const config = {
       {
         android: {
           fonts: [
-            { fontFamily: 'Asap', fontDefinitions: [...upright, italic] },
-            { fontFamily: 'Asap Condensed', fontDefinitions: narrow },
+            { fontFamily: 'Archivo', fontDefinitions: upright },
+            { fontFamily: 'Archivo Expanded', fontDefinitions: wide },
+              { fontFamily: 'Archivo Condensed', fontDefinitions: narrow },
           ],
         },
-        ios: { fonts: [...upright, italic, ...narrow].map(f => f.path) },
+        ios: { fonts: [...upright, ...wide, ...narrow].map(f => f.path) },
       },
     ],
-    ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#f1f5f4' }],
-    ['expo-notifications', { icon: './assets/notice.png', color: '#17614f' }],
+    ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#2342a6' }],
+    ['expo-notifications', { icon: './assets/notice.png', color: '#2342a6' }],
     // `microphonePermission: false` here would block the microphone that dictating needs
     ['expo-image-picker', { cameraPermission: 'Para sacarle una foto a la lista de estudiantes.', microphonePermission: microphone }],
     [
