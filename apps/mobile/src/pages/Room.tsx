@@ -9,7 +9,6 @@ import {
   cycleAttendance,
   EVENTS,
   groupName,
-  kindOf,
   lastClass,
   longDate,
   nextAssessments,
@@ -29,6 +28,8 @@ import {
   topicOf,
   turnAt,
   turnsOn,
+  typeName,
+  unsigned,
   watchOf,
   weekday,
   weekdayLong,
@@ -95,7 +96,7 @@ export function RollAction({ course: c, turn }: { course: C; turn: number }) {
     />
   );
 }
-/** One touch: absent. Another: late. Touching after saving opens the list again. */
+/** One touch: absent. Another: late. Another: justified. Touching after saving opens the list again. */
 export function useRollTap(c: C, turn: number) {
   const db = useDb(),
     { now } = useApp();
@@ -115,6 +116,7 @@ export function Room({ course: c }: { course: C }) {
   return (
     <>
       {!n ? <NoStudents course={c} /> : <Pad course={c} />}
+      {!!n && <Daily course={c} />}
       <Topics key={id + now.today} course={c} />
       {!!n && (
         <>
@@ -139,6 +141,26 @@ export function Room({ course: c }: { course: C }) {
         </View>
       )}
     </>
+  );
+}
+/** The daily record, one touch away, with how many already have a sign today. */
+function Daily({ course: c }: { course: C }) {
+  const db = useDb(),
+    { now, act } = useApp(),
+    all = students(db, c).length,
+    done = all - unsigned(db, c, now.today, turnAt(db, c.id, now)).length;
+  return (
+    <View style={kit.list}>
+      <Line label={`Registro del día, ${done} de ${all} con signo hoy`} onPress={() => act({ do: 'daily', course: c.id })}>
+        <Icon name="check" color={THEME.blue} />
+        <T w="600" style={{ flex: 1 }}>
+          Registro del día
+        </T>
+        <Small>
+          {done} de {all}
+        </Small>
+      </Line>
+    </View>
   );
 }
 const FEW = 4;
@@ -188,7 +210,7 @@ function Works({ course: c, due, onAdd }: { course: C; due: Watch[]; onAdd(): vo
   const rows = assessments(db, c.id).filter(a => late.has(a.id));
   return (
     <Block title="Pruebas y TP" side={<Link icon="plus" text="Agregar" onPress={onAdd} />}>
-      {next.map(({ a, kind }, i) => (
+      {next.map(({ a }, i) => (
         <Line
           key={a.id}
           top={i > 0}
@@ -198,7 +220,7 @@ function Works({ course: c, due, onAdd }: { course: C; due: Watch[]; onAdd(): vo
           <View style={{ flex: 1 }}>
             <T w="600">{a.name}</T>
             <Small>
-              {kind === 'tp' ? 'TP' : 'Prueba'}, {first(relative(a.date, now.today)).toLowerCase()} ({shortDate(a.date)})
+              {typeName(a)}, {first(relative(a.date, now.today)).toLowerCase()} ({shortDate(a.date)})
             </Small>
           </View>
         </Line>
@@ -213,7 +235,7 @@ function Works({ course: c, due, onAdd }: { course: C; due: Watch[]; onAdd(): vo
               <Small>
                 {who.length
                   ? `Falta la nota de ${who.slice(0, 3).join(', ')}${who.length > 3 ? ` y ${who.length - 3} más` : ''}`
-                  : `${kindOf(a) === 'tp' ? 'TP' : 'Prueba'}, ${shortDate(a.date)}`}
+                  : `${typeName(a)}, ${shortDate(a.date)}`}
               </Small>
             </View>
             <View>

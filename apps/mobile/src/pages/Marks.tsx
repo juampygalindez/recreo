@@ -9,9 +9,9 @@ import {
   confirmTerm,
   fmt,
   fmt1,
+  followsPlan,
   fullName,
   issues,
-  kindOf,
   markValue,
   parseMark,
   plural,
@@ -22,6 +22,7 @@ import {
   shortDate,
   stats,
   students,
+  typeName,
   useAverages as fillAverages,
 } from '@recreo/core';
 import * as Haptics from 'expo-haptics';
@@ -31,6 +32,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View, type ScrollViewInstan
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp, useDb } from '../lib/app.tsx';
 import { AssessmentForm } from '../forms/AssessmentForm.tsx';
+import { GroupMarks } from '../forms/GroupMarks.tsx';
 import { ImportMarks } from '../forms/ImportMarks.tsx';
 import { Screen, type Leaf } from '../ui/Frame.tsx';
 import {
@@ -191,7 +193,7 @@ export function Marks({
   const name = cols.find(x => x.id === of)!.text,
     chosen = evs.find(e => e.id === of),
     left = blankIn(of),
-    about = chosen ? `${kindOf(chosen) === 'tp' ? 'TP' : 'Prueba'}${chosen.date ? `, ${shortDate(chosen.date)}` : ''}` : 'Del período';
+    about = chosen ? `${typeName(chosen)}${chosen.date ? `, ${shortDate(chosen.date)}` : ''}` : 'Del período';
   return (
     <Screen
       back
@@ -226,10 +228,11 @@ export function Marks({
         <Chips label="Evaluación" value={of} items={cols} onPick={id => setPick({ of: id, who: '' })}>
           {!lock && <ChipBtn icon="plus" label="Agregar evaluación" onPress={add} />}
         </Chips>
-        <Row style={{ justifyContent: 'space-between', minHeight: 44 }}>
-          <Small style={{ flexShrink: 1 }}>
+        <Row style={{ flexWrap: 'wrap', columnGap: 16, rowGap: 0, minHeight: 44 }}>
+          <Small style={{ flexGrow: 1, flexShrink: 1 }}>
             {about}. {lock ? 'Notas confirmadas' : left ? (left === 1 ? 'Falta 1' : `Faltan ${left}`) : 'Completa'}
           </Small>
+          {!lock && <Link text="Poner a varios" onPress={() => show(<GroupMarks course={c.id} term={term} of={of} />, true)} />}
           {!!chosen && !lock && (
             <Link
               text="Editar"
@@ -250,7 +253,7 @@ export function Marks({
               name={fullName(x)}
               v={v}
               avg={fmt1(average(db, c, term, x.id)) || '–'}
-              low={n != null && n < school.pass}
+              low={n != null && n < school.pass && !followsPlan(db, x.id)}
               first={!i}
               on={x === who && !lock}
               min={school.min}

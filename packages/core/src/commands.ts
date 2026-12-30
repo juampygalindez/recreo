@@ -331,6 +331,11 @@ const writeMark = (w: Writer, course: string, of: string, student: string, v: st
 export function setMark(db: Store, course: string, of: string, student: string, v: string) {
   db.tx(w => writeMark(w, course, of, student, clean(v, 12).replace(DECIMAL, ',').toUpperCase()));
 }
+/** The same mark for several students, written once: one change, so one undo. */
+export function setMarks(db: Store, course: string, of: string, students: string[], v: string) {
+  const x = clean(v, 12).replace(DECIMAL, ',').toUpperCase();
+  db.tx(w => students.forEach(student => writeMark(w, course, of, student, x)));
+}
 /** Pastes a block copied from a spreadsheet, starting at one cell. Returns how many cells changed. */
 export function pasteMarks(db: Store, c: C, cols: string[], from: { row: number; col: number }, cells: string[][]): number {
   const st = students(db, c);

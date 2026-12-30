@@ -236,7 +236,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   card: { maxWidth: '100%', alignItems: 'center', paddingTop: 2, gap: 1 },
-  pill: { borderRadius: 7, paddingHorizontal: 7, minHeight: 18 },
+  // Narrow enough for "justif." under the smallest desk of a class of forty
+  pill: { borderRadius: 7, paddingHorizontal: 4, minHeight: 18 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 8 },
   key: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

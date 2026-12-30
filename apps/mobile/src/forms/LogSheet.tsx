@@ -12,18 +12,19 @@ import {
   kindOf,
   logEvent,
   NOTE_KINDS,
+  rememberCourse,
   addDays,
   students,
 } from '@recreo/core';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp, useDb } from '../lib/app.tsx';
 import { Btn, Chips, IconBtn, Input, Link, Row, Scroller, SIDE, T, Title } from '../ui/kit.tsx';
 import { KIND, KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
-import { go, Press, useGlide } from '../ui/motion.tsx';
+import { go, Press, useGlide, type PressProps } from '../ui/motion.tsx';
 import { Tally } from '../ui/recess.tsx';
 import { THEME } from '../ui/theme.ts';
 import { NoStudents } from './RosterForm.tsx';
@@ -51,6 +52,7 @@ export function LogSheet({ course, kind: asked = 'good', pick }: { course: strin
     words = kind === 'missing' && tp ? `No entregó ${tp.name}` : EVENTS[kind].text;
   const log = (s: S) => {
     const [note] = logEvent(db, [s.id], kind, now, words);
+    if (pick) rememberCourse(db, c.id);
     void (kind === 'conduct'
       ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
       : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
@@ -68,11 +70,24 @@ export function LogSheet({ course, kind: asked = 'good', pick }: { course: strin
             items={courses(db).map(x => ({ id: x.id, text: courseName(x), color: x.color }))}
             onPick={x => {
               setId(x);
+              rememberCourse(db, x);
               setLast(null);
             }}
           />
         )}
-        <Kinds value={kind} onPick={setKind} />
+        <Kinds<NoteKind>
+          label="Qué pasó"
+          value={kind}
+          onPick={setKind}
+          items={NOTE_KINDS.map(k => ({
+            id: k,
+            name: EVENTS[k].name,
+            short: KIND[k].short,
+            bg: KIND[k].bg,
+            fg: KIND[k].fg,
+            mark: <KindMark kind={k} size={34} />,
+          }))}
+        />
       </View>
       <Scroller style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 16 }}>
         {list.length ? <Faces course={c} kind={kind} today={today} words={words} onPick={log} /> : <NoStudents course={c} />}
@@ -89,44 +104,72 @@ export function LogSheet({ course, kind: asked = 'good', pick }: { course: strin
     </>
   );
 }
-function Kinds({ value, onPick }: { value: NoteKind; onPick(k: NoteKind): void }) {
+/** One thing to choose before touching faces. */
+export interface Choice<K> {
+  id: K;
+  /** What a screen reader says. */
+  name: string;
+  short: string;
+  bg: string;
+  fg: string;
+  mark: ReactNode;
+}
+/** The things to choose, side by side while they fit; with more, the row is dragged. */
+export function Kinds<K extends string>({
+  label,
+  items,
+  value,
+  lines = 1,
+  onPick,
+}: {
+  label: string;
+  items: Choice<K>[];
+  value: K;
+  lines?: number;
+  onPick(k: K): void;
+}) {
   const [width, setWidth] = useState(0),
-    each = width / NOTE_KINDS.length,
-    x = useGlide(NOTE_KINDS.indexOf(value) * each, 260);
+    each = width && Math.max(64, width / items.length),
+    at = items.findIndex(k => k.id === value),
+    x = useGlide(Math.max(0, at) * each, 260);
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Qué pasó" style={s.kinds} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-      {width > 0 && (
-        <Animated.View style={[s.marker, { width: each, transform: [{ translateX: x }] }]}>
-          <View style={{ flex: 1, borderRadius: 14, backgroundColor: KIND[value].bg }} />
-        </Animated.View>
-      )}
-      {NOTE_KINDS.map(k => (
-        <Pressable
-          key={k}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: k === value }}
-          accessibilityLabel={EVENTS[k].name}
-          onPress={() => {
-            void Haptics.selectionAsync();
-            onPick(k);
-          }}
-          style={s.kind}
-        >
-          <KindMark kind={k} size={34} />
-          <T
-            narrow
-            size={14}
-            center
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-            maxFontSizeMultiplier={1.15}
-            color={k === value ? KIND[k].fg : THEME.ink2}
-          >
-            {KIND[k].short}
-          </T>
-        </Pressable>
-      ))}
+    <View onLayout={e => setWidth(e.nativeEvent.layout.width)}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={each * items.length > width + 1} keyboardShouldPersistTaps="handled">
+        <View accessibilityRole="radiogroup" accessibilityLabel={label} style={s.kinds}>
+          {at >= 0 && each > 0 && (
+            <Animated.View style={[s.marker, { width: each, transform: [{ translateX: x }] }]}>
+              <View style={{ flex: 1, borderRadius: 14, backgroundColor: items[at]!.bg }} />
+            </Animated.View>
+          )}
+          {items.map(k => (
+            <Pressable
+              key={k.id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: k.id === value }}
+              accessibilityLabel={k.name}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                onPick(k.id);
+              }}
+              style={[s.kind, { width: each || 64 }]}
+            >
+              {k.mark}
+              <T
+                narrow
+                size={14}
+                center
+                numberOfLines={lines}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                maxFontSizeMultiplier={1.15}
+                color={k.id === value ? k.fg : THEME.ink2}
+              >
+                {k.short}
+              </T>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -144,36 +187,20 @@ function Faces({
   onPick(s: S): void;
 }) {
   const db = useDb(),
-    { width, fontScale } = useWindowDimensions(),
-    per = width >= 350 && fontScale < 1.2 ? 4 : 3,
     count = useMemo(() => {
       const n = new Map<string, number>();
       for (const x of today) if (x.kind === kind) n.set(x.who.id, (n.get(x.who.id) ?? 0) + 1);
       return n;
     }, [today, kind]);
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+    <View style={DESKS}>
       {students(db, course).map(p => (
-        <Pupil key={p.id} of={p} kind={kind} n={count.get(p.id) ?? 0} words={words} share={100 / per} onPick={onPick} />
+        <Pupil key={p.id} of={p} kind={kind} n={count.get(p.id) ?? 0} words={words} onPick={onPick} />
       ))}
     </View>
   );
 }
-function Pupil({
-  of: p,
-  kind,
-  n,
-  words,
-  share,
-  onPick,
-}: {
-  of: S;
-  kind: NoteKind;
-  n: number;
-  words: string;
-  share: number;
-  onPick(s: S): void;
-}) {
+function Pupil({ of: p, kind, n, words, onPick }: { of: S; kind: NoteKind; n: number; words: string; onPick(s: S): void }) {
   // Going back to a kind never draws its sticks again: only a count that grows does
   const was = useRef({ kind, n }),
     fresh = was.current.kind === kind && n > was.current.n;
@@ -181,17 +208,13 @@ function Pupil({
     was.current = { kind, n };
   }, [kind, n]);
   return (
-    <Press
+    <Desk
+      of={p}
       accessibilityLabel={`${casualName(p)}: ${words}${n ? `. Hoy ${n}` : ''}`}
       onPress={() => onPick(p)}
-      give={0.92}
-      style={[s.pupil, { width: `${share}%` }]}
-      down={{ backgroundColor: THEME.ground }}
-    >
-      <View>
-        <Face id={p.id} size={56} />
-        {n > 0 && (
-          <View key={kind} style={[s.badge, { backgroundColor: KIND[kind].bg }]} pointerEvents="none">
+      badge={
+        n > 0 && (
+          <Badge key={kind} bg={KIND[kind].bg}>
             {n > 5 ? (
               <T size={14} w="700" color={KIND[kind].fg} maxFontSizeMultiplier={1.1}>
                 {n}
@@ -199,8 +222,40 @@ function Pupil({
             ) : (
               <Tally n={n} from={fresh ? was.current.n : n} size={17} color={KIND[kind].fg} />
             )}
-          </View>
-        )}
+          </Badge>
+        )
+      }
+    />
+  );
+}
+/** The grid the desks sit in. */
+export const DESKS = { flexDirection: 'row', flexWrap: 'wrap' } as const;
+/** What is written on a face. */
+export const Badge = ({ bg, children }: { bg: string; children: ReactNode }) => (
+  <View style={[s.badge, { backgroundColor: bg }]} pointerEvents="none">
+    {children}
+  </View>
+);
+/** A face with its name, to touch: four across, three on a narrow phone or with large text. */
+export function Desk({
+  of: p,
+  badge,
+  chosen,
+  style,
+  ...press
+}: Omit<PressProps, 'children'> & { of: S; badge?: ReactNode; chosen?: boolean }) {
+  const { width, fontScale } = useWindowDimensions(),
+    per = width >= 350 && fontScale < 1.2 ? 4 : 3;
+  return (
+    <Press
+      give={0.92}
+      {...press}
+      style={[s.pupil, { width: `${100 / per}%` }, chosen && { backgroundColor: THEME.blueSoft }, style]}
+      down={{ backgroundColor: THEME.ground }}
+    >
+      <View>
+        <Face id={p.id} size={56} />
+        {badge}
       </View>
       <View style={{ alignItems: 'center' }}>
         <T narrow center numberOfLines={1} maxFontSizeMultiplier={1.25}>
@@ -276,7 +331,7 @@ function Foot({ last, hint, onUndo }: { last: Last | null; hint: string; onUndo(
 }
 const s = StyleSheet.create({
   kinds: { flexDirection: 'row' },
-  kind: { flex: 1, minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  kind: { minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 4 },
   marker: { position: 'absolute', left: 0, top: 0, bottom: 0, paddingHorizontal: 1 },
   pupil: { alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16 },
   badge: {
