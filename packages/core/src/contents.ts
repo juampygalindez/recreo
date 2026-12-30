@@ -4,7 +4,7 @@ import { planOf } from './plan.ts';
 import type { C, Now, S } from './queries.ts';
 import { students } from './queries.ts';
 import type { Store } from './store.ts';
-import { clean, norm } from './text.ts';
+import { clean, norm, plural } from './text.ts';
 
 export const REACHED_WORDS: Record<Reached, string> = { done: 'Logrado', part: 'En proceso', todo: 'Pendiente' };
 export const contents = (db: Store, course: string): With<Content>[] =>
@@ -78,6 +78,13 @@ export function setReached(db: Store, content: string, who: string[], state: Rea
     }
   });
 }
+/** One touch on a student: today gets that state, and touching the same one again takes today's away. */
+export function touchReached(db: Store, content: string, student: string, state: Reached, now: Now, text = '') {
+  const p = reached(db, content, student),
+    t = clean(text, 600),
+    again = p?.date === now.today && p.state === state && (!t || t === p.text);
+  setReached(db, content, [student], again ? null : state, now, t);
+}
 /** What this student works on: the prioritized contents of their PPI in this course, or all of them. */
 export function contentsFor(db: Store, c: C, student: string): With<Content>[] {
   const L = contents(db, c.id),
@@ -109,3 +116,20 @@ export const contentCounts = (db: Store, c: C): ContentCount[] =>
       return n;
     }),
   );
+const COUNT_WORDS = [
+  ['done', 'logró', 'lograron'],
+  ['part', 'en proceso', 'en proceso'],
+  ['todo', 'pendiente', 'pendientes'],
+  ['none', 'sin registrar', 'sin registrar'],
+] as const;
+export const countWords = (n: ContentCount): string =>
+  COUNT_WORDS.flatMap(([k, one, many]) => (n[k].length ? [plural(n[k].length, one, many)] : [])).join(', ') || 'Sin estudiantes';
+/** Who has not got there yet weighs: pending first, then in process. */
+export const mostPending = (L: ContentCount[]) =>
+  [...L].sort((a, b) => b.todo.length + b.part.length - a.todo.length - a.part.length || b.todo.length - a.todo.length);
+/** The contents a plan refers to that still exist, of any course, with where the student is. */
+export const linkedContents = (db: Store, ids: string[], student: string) =>
+  ids.flatMap(id => {
+    const c = db.get('content', id);
+    return c ? [{ content: { ...c, id }, p: reached(db, id, student) }] : [];
+  });

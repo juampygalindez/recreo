@@ -31,6 +31,8 @@ export function savePlan(db: Store, student: string, d: { goals: Goal[]; focus: 
   );
 }
 export const newGoal = (text = ''): Goal => ({ id: newId(), text, contents: [] });
+/** Adds or takes one id and leaves the rest as they are, also those this screen cannot show. */
+export const toggled = (ids: string[], id: string) => (ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]);
 export function setGoalDone(db: Store, student: string, goal: string, done: boolean, now: Now) {
   const p = db.get('plan', student);
   if (!p) return;

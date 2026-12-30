@@ -11,6 +11,7 @@ import {
   minutes,
   norm,
   relative,
+  rememberCourse,
   schoolOf,
   setRoll,
   shortDate,
@@ -21,14 +22,31 @@ import {
   usesRoll,
 } from '@recreo/core';
 import { router } from 'expo-router';
-import { useDeferredValue, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NoStudents } from '../forms/RosterForm.tsx';
 import { LeftList, StudentForm } from '../forms/StudentCard.tsx';
-import { useApp, useDb } from '../lib/app.tsx';
+import { contentsUrl, useApp, useDb } from '../lib/app.tsx';
 import { Dividers, Screen, type Leaf } from '../ui/Frame.tsx';
-import { Btn, Chips, GUTTER, IconBtn, Input, Link, Row, s as kit, Segmented, SIDE, Small, Swatch, T, Tools } from '../ui/kit.tsx';
+import {
+  Btn,
+  Chips,
+  GUTTER,
+  Icon,
+  IconBtn,
+  Input,
+  Link,
+  Row,
+  s as kit,
+  Segmented,
+  SIDE,
+  Small,
+  STICKER,
+  Swatch,
+  T,
+  Tools,
+} from '../ui/kit.tsx';
 import { ClassMap, Face, StateLegend } from '../ui/Maps.tsx';
 import { Press, useWay } from '../ui/motion.tsx';
 import { THEME } from '../ui/theme.ts';
@@ -69,6 +87,8 @@ export function Course({ course: c, q }: { course: C; q: Query }) {
     field = <CourseHead course={c} />,
     tabs = <Sections course={c} tab={tab} />,
     tools = <IconBtn icon="pencil" label="Editar el curso" color="#fff" onPress={() => act({ do: 'editCourse', course: c.id })} />;
+  // Only where to start next time: nothing is written in the course
+  useEffect(() => rememberCourse(db, c.id), [db, c.id]);
   if (tab === 'notas' && n)
     return (
       <Marks key={c.id + term} course={c} term={term} field={field} tabs={tabs} title={courseName(c)} tools={tools} leaf={leaf} q={q} />
@@ -122,7 +142,23 @@ export function CourseHead({ course: c }: { course: C }) {
       <T w="600" color="#fff">
         {c.subject}, {schoolOf(db, c).name}
       </T>
-      <T color={THEME.onBlue}>{state}</T>
+      <Row style={{ flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
+        <T color={THEME.onBlue} style={{ flexShrink: 1 }}>
+          {state}
+        </T>
+        <Press
+          accessibilityRole="button"
+          accessibilityLabel={`Contenidos de ${courseName(c)}`}
+          onPress={() => router.navigate(contentsUrl(c.id))}
+          style={s.contents}
+          down={{ backgroundColor: THEME.blueSoft }}
+        >
+          <Icon name="book" size={18} color={THEME.blue} />
+          <T w="600" color={THEME.blue}>
+            Contenidos
+          </T>
+        </Press>
+      </Row>
     </View>
   );
 }
@@ -185,7 +221,9 @@ function Roll({
         </View>
       }
     >
-      <T>{longDate(now.today).replace(/^./, x => x.toUpperCase())}. Tocá solo a quien falta. Otro toque: llegó tarde.</T>
+      <T>
+        {longDate(now.today).replace(/^./, x => x.toUpperCase())}. Tocá a quien falta. Otro toque: llegó tarde. Otro más: falta justificada.
+      </T>
       <Turns course={c} turn={turn} />
       <ClassMap course={c} date={now.today} turn={turn} show="roll" onPick={tap} />
     </Screen>
@@ -313,6 +351,16 @@ function People({ course: c }: { course: C }) {
   );
 }
 const s = StyleSheet.create({
+  contents: {
+    ...STICKER,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: '#fff',
+  },
   foot: {
     paddingLeft: GUTTER,
     paddingRight: SIDE,

@@ -107,7 +107,8 @@ test('a correction made later is kept, and not what was being written', () => {
     r.savePlan(db, ciro.id, { goals: [], focus: [], adaptations: 'Lectura en voz alta' }, now);
     vi.setSystemTime(new Date('2026-11-21T10:00:00'));
     r.savePlan(db, ciro.id, { goals: [], focus: [], adaptations: 'Otra cosa' }, now);
-    expect(r.changes(db)).toMatchObject([{ what: 'PPI', was: '', is: '' }]);
+    expect(r.changes(db)).toEqual([]);
+    expect(r.changes(db, true)).toMatchObject([{ what: 'PPI', was: '', is: '' }]);
     expect(JSON.stringify(db.all('change'))).not.toContain('Lectura');
     r.setMark(db, c.id, a, uma.id, '');
     expect(r.changes(db)[0]).toMatchObject({ was: '7', is: '' });

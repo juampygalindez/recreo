@@ -154,7 +154,9 @@ export function StudentCard({ student, course }: { student: string; course: stri
     term = currentTerm(db, c, now),
     done = closed(db, c.id, term),
     count = tally(db, s.id, school.terms[term]!.from),
-    [mood, flag] = FLAG[x.flag],
+    // Without comparing, and without a hole in the card that would say why
+    [mood, flag] =
+      !x.own || x.average == null ? FLAG[x.own ? 'new' : x.flag] : (['plain', x.trend ? TREND[x.trend] : 'Con notas'] as const),
     due = new Set([...x.missing, ...x.absentAt].map(a => a.id)),
     works = assessments(db, c.id, term),
     away = absences(db, s),
@@ -222,7 +224,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
               </T>
               <View style={{ flex: 1, gap: 4 }}>
                 <Small>Promedio</Small>
-                {!x.own && <Tag mood={mood} text={flag} />}
+                <Tag mood={mood} text={flag} />
               </View>
             </Row>
             {why ? <T>{why}.</T> : !x.own && !!x.trend && <T>{TREND[x.trend]}.</T>}

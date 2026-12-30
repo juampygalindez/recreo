@@ -1,5 +1,5 @@
-import type { AttendanceMark, Change, NoteKind, Reached, Sign, With } from './model.ts';
-import { closeKey } from './model.ts';
+import type { AttendanceMark, Change, NoteKind, Reached, Sign, Table, With } from './model.ts';
+import { closeKey, RESTRICTED } from './model.ts';
 import { REACHED_WORDS } from './contents.ts';
 import { EVENTS } from './events.ts';
 import type { C, S } from './queries.ts';
@@ -201,9 +201,12 @@ const words = (db: Store, c: string, v: string) =>
       : c === 'progress'
         ? (REACHED_WORDS[v as Reached] ?? v)
         : v;
-/** The record of corrections, the newest first. What was put back as it was is left out. */
-export const changes = (db: Store): ChangeLine[] =>
-  db.memo('changes', () => {
+/**
+ * The record of corrections, the newest first. What was put back as it was is left out. Those of a PPI already say that
+ * there is one, so they only come when `open`: when the lock is.
+ */
+export const changes = (db: Store, open = false): ChangeLine[] =>
+  db.memo(`changes/${open}`, () => {
     const next = new Map<string, string>(),
       L = db.all('change').sort((a, b) => b.at - a.at);
     const current = (x: With<Change>) => {
@@ -212,10 +215,10 @@ export const changes = (db: Store): ChangeLine[] =>
     };
     return L.flatMap(x => {
       const k = `${x.c}/${x.row}`,
-        restricted = x.c === 'plan' || x.c === 'planNote',
+        restricted = RESTRICTED.includes(x.c as Table),
         is = restricted ? '' : (next.get(k) ?? current(x));
       next.set(k, x.was);
-      if (!restricted && is === x.was) return [];
+      if (restricted ? !open : is === x.was) return [];
       const student = x.student ? db.get('student', x.student) : undefined,
         course = x.course ? db.get('course', x.course) : undefined,
         of = x.of && (db.get('assessment', x.of) ?? db.get('content', x.of))?.name,
