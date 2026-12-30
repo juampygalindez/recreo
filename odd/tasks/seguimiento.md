@@ -43,14 +43,14 @@ Assumptions: the brief does not say what EFI stands for, so the app writes only 
 | S15 | Subjects and assessments | Categories, contents, kinds of assessment |
 
 ## Tasks
-- [x] T1 shared contract: tables, store, sync, server shapes, domain, example, routes (all), inline
-- [ ] T2 daily record, categories, justified absences and marks for a selection (S2, S3, S5, S15), delegated, parallel
+- [x] T1 shared contract: tables, store, sync, server shapes, domain, example, routes (all), inline (7835af2, 4e91291)
+- [x] T2 daily record, categories, justified absences and marks for a selection (S2, S3, S5, S15), delegated, parallel (3cd04bb)
 - [ ] T3 contents, EFI and PPI (S7, S8, S15), delegated, parallel
-- [ ] T4 student card with timeline, and search with filters (S6, S11), delegated, parallel
-- [ ] T5 reports, documents and statistics (S9, S12, S13), delegated, parallel
-- [ ] T6 dictation of the daily record (S4), delegated, parallel
+- [x] T4 student card with timeline, and search with filters (S6, S11), delegated, parallel (d15ce17)
+- [x] T5 reports, documents and statistics (S9, S12, S13), delegated, parallel (6791397)
+- [x] T6 dictation of the daily record (S4), delegated, parallel (e32dbbe)
 - [ ] T7 encryption, copy file and record of changes (S14), delegated, parallel
-- [ ] T8 calendar, kinds of assessment and main page (S2, S10, S15), delegated, parallel
+- [x] T8 calendar, kinds of assessment and main page (S2, S10, S15), delegated, parallel (5736bee)
 - [ ] T9 seams, full suite, independent verification of T1 and T7, emulator pass, DESIGN.md and README (all), inline and one verifier
 
 Risk of T1: items 1 and 3 (new synced tables and the shape of attendance). The server has to be deployed before the app: an older one refuses the new rows, which then stay on the phone.
@@ -60,3 +60,7 @@ Risk of T7: items 1 and 2 (the database of the phone is rewritten encrypted; key
 - L1 (2026-12-30) User: "Quiero que revises estos puntos de lo que se quiere que haga la aplicacion: [the fifteen points, S1 to S15] Y luego revises que cubre la aplicacion y que no. A las cosas que no cubre manda a subagentes a desarrollarla siempre manteniendo la sinergia de la app y haciendo las cosas prolijamente"
 - (2026-12-30) Baseline: 235 tests, types clean. After T1: 242 tests, types clean.
 - (2026-12-30) T2 to T8 run at the same time in one tree. Reason: parallel units, asked for by the user. Each has its own files; shared files have one owner.
+- (2026-12-30) T2, T4, T5, T6 and T8 returned, read and committed. Tests of core and files: 311 passed; types of core and mobile clean. No screen seen yet.
+- (2026-12-30) Corrected on review: a past day with two classes hid the absences of the second one (`turnOf`); undo in the daily record could take back an edited sign; "Juan no trabajó, Sofía sí" is a sign, not a note; `putDaily` is shared by touch and voice.
+- (2026-12-30) Risk of T2, T6 and T8: item 6 for the screens (no UI tests; the emulator pass covers them). Risk of T4: none. Risk of T5: item 3 (`DOCS` and the drafts are also read by the web app, which has to be checked in T9).
+- Seam pending for T9: the roll text in `Course.tsx` has to name the third touch (justified).
