@@ -45,7 +45,7 @@ Assumptions: the brief does not say what EFI stands for, so the app writes only 
 ## Tasks
 - [x] T1 shared contract: tables, store, sync, server shapes, domain, example, routes (all), inline (7835af2, 4e91291)
 - [x] T2 daily record, categories, justified absences and marks for a selection (S2, S3, S5, S15), delegated, parallel (3cd04bb)
-- [ ] T3 contents, EFI and PPI (S7, S8, S15), delegated, parallel
+- [x] T3 contents, EFI and PPI (S7, S8, S15), delegated, parallel (c4d80db)
 - [x] T4 student card with timeline, and search with filters (S6, S11), delegated, parallel (d15ce17)
 - [x] T5 reports, documents and statistics (S9, S12, S13), delegated, parallel (6791397)
 - [x] T6 dictation of the daily record (S4), delegated, parallel (e32dbbe)
@@ -63,4 +63,4 @@ Risk of T7: items 1 and 2 (the database of the phone is rewritten encrypted; key
 - (2026-12-30) T2, T4, T5, T6 and T8 returned, read and committed. Tests of core and files: 311 passed; types of core and mobile clean. No screen seen yet.
 - (2026-12-30) Corrected on review: a past day with two classes hid the absences of the second one (`turnOf`); undo in the daily record could take back an edited sign; "Juan no trabajó, Sofía sí" is a sign, not a note; `putDaily` is shared by touch and voice.
 - (2026-12-30) Risk of T2, T6 and T8: item 6 for the screens (no UI tests; the emulator pass covers them). Risk of T4: none. Risk of T5: item 3 (`DOCS` and the drafts are also read by the web app, which has to be checked in T9).
-- Seam pending for T9: the roll text in `Course.tsx` has to name the third touch (justified).
+- (2026-12-30) T3 returned, read and committed. The record of changes named the PPI outside its lock, and the card of whoever has one was told apart by a missing tag: both closed. Risk of T3: item 2 (restricted data), for the independent verifier. Known limit: no blocking of screenshots.
