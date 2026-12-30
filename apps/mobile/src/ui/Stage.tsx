@@ -1,8 +1,8 @@
-import { THEME } from '@recreo/core';
 import type { Anchor, Shape } from '@recreo/drawings';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { THEME } from './theme.ts';
 
 /** Strokes on a sheet of w by h units, drawn `width` points wide. */
 export const Drawing = memo(function Drawing({
@@ -61,4 +61,4 @@ export function Stage<X extends { id: string }>({ items, height, plan, signature
     </View>
   );
 }
-const s = StyleSheet.create({ stage: { overflow: 'hidden', borderRadius: 18, backgroundColor: THEME.sea2 } });
+const s = StyleSheet.create({ stage: { overflow: 'hidden', borderRadius: 18, backgroundColor: THEME.ground2 } });

@@ -1,38 +1,33 @@
-import type { IconName, S, Store, VoiceItem, VoiceKind } from '@recreo/core';
+import type { C, S, Store, VoiceItem } from '@recreo/core';
 import {
   assessments,
   bestHeard,
   casualName,
   courses,
+  EVENTS,
   fullName,
   groupName,
+  noteKind,
   parseVoice,
   plural,
   saveVoice,
   students,
-  THEME,
   voiceHints,
 } from '@recreo/core';
 import * as Haptics from 'expo-haptics';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Keyboard, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Btn, Chips, Icon, IconBtn, Input, Labeled, Link, Select, Small, T, Title } from '../ui/kit.tsx';
+import { Btn, Chips, CourseTile, Icon, IconBtn, Input, Labeled, Link, Select, Small, T, Title, Tools } from '../ui/kit.tsx';
+import { KindMark } from '../ui/kinds.tsx';
+import { Face } from '../ui/Maps.tsx';
+import { Press, useCalm } from '../ui/motion.tsx';
+import { THEME } from '../ui/theme.ts';
 import { useSpeech } from './useSpeech.ts';
-import { markTutorialSeen, tutorialSeen, VoiceTutorial } from './VoiceTutorial.tsx';
+import { markTutorialSeen, Say, tutorialSeen, VoiceTutorial } from './VoiceTutorial.tsx';
 
-const ICON: Record<VoiceKind, IconName> = {
-  mark: 'check',
-  topic: 'list',
-  note: 'pencil',
-  absent: 'user',
-  late: 'clock',
-  present: 'check',
-  assessment: 'flag',
-  reminder: 'calendar',
-};
-const MIC = 84;
+const MIC = 88;
 /** What was said and not saved, by the course the sheet was opened on: closing it by mistake loses nothing. */
 const unsaved = new WeakMap<Store, Map<string, { text: string; chosen: string | null }>>();
 const keptIn = (db: Store) => {
@@ -43,33 +38,66 @@ const keptIn = (db: Store) => {
 /** Position and words, so that taking one away never hides a different one after an edit. */
 const same = (x: VoiceItem) => `${x.key}|${x.kind}|${x.said}`;
 
-function Item({ item, onRemove, onPick }: { item: VoiceItem; onRemove(): void; onPick(student: string): void }) {
-  const bad = item.problem;
+/** One line of what will be written, with its value large enough to check at a glance. */
+function Item({ item, course, onRemove, onPick }: { item: VoiceItem; course: C | null; onRemove(): void; onPick(student: string): void }) {
+  const { kind, student, problem } = item,
+    note = kind === 'note' ? noteKind(item.detail) : undefined,
+    // Marks and the roll come as "who: what"
+    cut = kind === 'mark' || kind === 'absent' || kind === 'late' ? item.title.lastIndexOf(': ') : -1;
+  let who = item.title,
+    value = item.detail,
+    more = '';
+  if (cut >= 0) {
+    const v = item.title.slice(cut + 2);
+    [who, value, more] = [item.title.slice(0, cut), v[0]!.toUpperCase() + v.slice(1), item.detail];
+  } else if (kind === 'note') more = note ? EVENTS[note].name : 'Observación';
+  else if (kind !== 'topic') [who, value] = [item.detail, item.title];
+  const figure = kind === 'mark' && value.length <= 4;
   return (
-    <View style={[s.item, bad ? { backgroundColor: THEME.warn } : null]}>
+    <>
       <View style={s.line}>
-        <Icon name={bad ? 'alert' : ICON[item.kind]} color={bad ? THEME.amber : THEME.water} />
-        <View style={{ flex: 1 }}>
-          <T w="600">{item.title}</T>
-          <Small color={bad ? THEME.amber : THEME.ink2}>{item.detail}</Small>
-          {!!bad && <Small color={THEME.amber}>{bad}</Small>}
+        {student ? (
+          <Face id={student.id} size={48} />
+        ) : item.options || kind === 'reminder' || !course ? (
+          <View style={s.mark}>
+            <Icon name={item.options ? 'help' : kind === 'reminder' ? 'calendar' : 'alert'} color={THEME.ink2} />
+          </View>
+        ) : (
+          <CourseTile name={groupName(course)} color={course.color} />
+        )}
+        <View style={s.words}>
+          <T size={15} w="600" color={THEME.ink2}>
+            {who}
+          </T>
+          <View style={s.value}>
+            {kind === 'note' && <KindMark kind={note} size={30} />}
+            <T size={figure ? 30 : 19} w="700" wide={figure} style={{ flexShrink: 1 }}>
+              {value}
+            </T>
+          </View>
+          {!!more && <Small color={problem ? THEME.amber : THEME.ink2}>{more}</Small>}
+          {!!problem && <Small color={THEME.amber}>{problem}</Small>}
         </View>
         <IconBtn icon="close" label={`Quitar ${item.title}`} onPress={onRemove} />
       </View>
-      {!item.student && item.options && (
+      {!student && item.options && (
         <View style={s.options}>
           {item.options.map(o => (
-            <Pressable key={o.id} accessibilityRole="button" onPress={() => onPick(o.id)} style={s.option}>
-              <T w="600" size={16}>
-                {casualName(o)}
-              </T>
-            </Pressable>
+            <Choice key={o.id} text={casualName(o)} onPress={() => onPick(o.id)} />
           ))}
         </View>
       )}
-    </View>
+    </>
   );
 }
+
+const Choice = ({ text, onPress }: { text: string; onPress(): void }) => (
+  <Press accessibilityLabel={text} onPress={onPress} style={s.option} down={{ backgroundColor: THEME.blueSoft }}>
+    <T w="700" size={18} center>
+      {text}
+    </T>
+  </Press>
+);
 
 /** What was not understood: one touch says what it is, and nothing has to be said again. */
 function Loose({
@@ -86,27 +114,19 @@ function Loose({
   onDrop(): void;
 }) {
   return (
-    <View style={s.rest}>
+    <View style={{ gap: 8 }}>
       <View style={s.line}>
-        <View style={{ flex: 1 }}>
+        <View style={s.words}>
           <Small color={THEME.amber}>¿Qué es esto?</Small>
-          <T w="600">{text}</T>
+          <T size={19} w="700">
+            {text}
+          </T>
         </View>
         <IconBtn icon="close" label={`Descartar ${text}`} onPress={onDrop} />
       </View>
       <View style={s.options}>
-        {topic && (
-          <Pressable accessibilityRole="button" onPress={() => onPick('topic')} style={s.option}>
-            <T w="600" size={16}>
-              Tema de hoy
-            </T>
-          </Pressable>
-        )}
-        <Pressable accessibilityRole="button" onPress={() => onPick('reminder')} style={s.option}>
-          <T w="600" size={16}>
-            Recordatorio
-          </T>
-        </Pressable>
+        {topic && <Choice text="Tema de hoy" onPress={() => onPick('topic')} />}
+        <Choice text="Recordatorio" onPress={() => onPick('reminder')} />
       </View>
       {list.length > 0 && (
         <Select
@@ -116,6 +136,45 @@ function Loose({
           onPick={v => v && onPick(String(v))}
         />
       )}
+    </View>
+  );
+}
+
+/** Red and round. It breathes while it listens; stopped, it is still and offers to talk. */
+function Mic({ listening, level, onPress }: { listening: boolean; level: Animated.Value; onPress(): void }) {
+  const calm = useCalm(),
+    breath = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    breath.setValue(0);
+    if (!listening || calm) return;
+    const half = (toValue: number) =>
+        Animated.timing(breath, { toValue, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      loop = Animated.loop(Animated.sequence([half(1), half(0)]));
+    loop.start();
+    return () => loop.stop();
+  }, [listening, calm, breath]);
+  return (
+    <View style={{ alignItems: 'center', gap: 4 }}>
+      <View style={s.stage}>
+        {listening && (
+          <Animated.View style={[s.ring, { transform: [{ scale: level.interpolate({ inputRange: [0, 1], outputRange: [1.1, 1.5] }) }] }]} />
+        )}
+        <Animated.View style={{ transform: [{ scale: breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.09] }) }] }}>
+          <Press
+            accessibilityLabel={listening ? 'Dejar de escuchar' : 'Hablar'}
+            onPress={onPress}
+            give={0.92}
+            style={s.mic}
+            down={{ backgroundColor: THEME.redDown }}
+          >
+            <Icon name={listening ? 'stop' : 'mic'} size={38} color="#fff" />
+          </Press>
+        </Animated.View>
+      </View>
+      <T w="700" color={listening ? THEME.red : THEME.ink2} accessibilityLiveRegion="polite">
+        {listening ? 'Te escucho' : 'Tocá para hablar'}
+      </T>
+      {listening && <Small>Tocá para terminar</Small>}
     </View>
   );
 }
@@ -197,6 +256,37 @@ export function VoiceSheet({ course }: { course: string | null }) {
     toast(plural(n, 'cosa guardada.', 'cosas guardadas.'), true);
   };
 
+  const erase = () => {
+      speech.discard();
+      setText('');
+      setPicks({});
+      setRemoved([]);
+    },
+    listen = () => {
+      Keyboard.dismiss();
+      void speech.start();
+    };
+  // Three moments: nothing said yet, the words as they are spoken, and what was understood
+  const hearing = !!shown && speech.listening,
+    understood = !!shown && !speech.listening,
+    loose = draft.loose.filter(x => !removed.includes(x.key)),
+    doubts = items.filter(x => !x.write),
+    open = doubts.length + loose.length,
+    summary = items.length
+      ? `Entendí ${plural(items.length, 'cosa', 'cosas')}${pending ? `, ${pending} sin resolver` : ''}.`
+      : loose.length
+        ? 'Decime qué es y lo guardo.'
+        : 'Todavía no entendí nada para guardar.';
+  const [a = 'Sofía', b = 'Bruno'] = c ? students(db, c).map(x => x.first || x.last) : [];
+  const line = (x: VoiceItem) => (
+    <Item
+      item={x}
+      course={c}
+      onRemove={() => setRemoved(r => [...r, same(x)])}
+      onPick={student => setPicks(p => ({ ...p, [x.key]: student }))}
+    />
+  );
+
   return (
     <View style={{ gap: 14 }}>
       <Title>Anotar</Title>
@@ -213,37 +303,26 @@ export function VoiceSheet({ course }: { course: string | null }) {
           }}
         />
       )}
-      {c && draft.items.some(x => x.kind === 'mark') && assessments(db, c.id).length > 0 && (
-        <Labeled label="Las notas van a">
-          <Select
-            label="Las notas van a"
-            value={draft.of?.id ?? ''}
-            options={assessments(db, c.id).map(a => [a.id, a.name] as const)}
-            onPick={v => setOf(String(v))}
-          />
-        </Labeled>
-      )}
 
-      <View style={{ alignItems: 'center', gap: 8 }}>
-        <View style={s.stage}>
-          {speech.listening && (
-            <Animated.View
-              style={[s.ring, { transform: [{ scale: speech.level.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1.5] }) }] }]}
-            />
-          )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={speech.listening ? 'Dejar de escuchar' : 'Hablar'}
-            onPress={() => (speech.listening ? speech.stop() : void speech.start())}
-            style={({ pressed }) => [s.mic, speech.listening && s.micOn, pressed && { opacity: 0.8 }]}
-          >
-            <Icon name={speech.listening ? 'stop' : 'mic'} size={36} color={speech.listening ? THEME.water : '#fff'} />
-          </Pressable>
+      {!shown && (
+        <View>
+          <Small style={{ paddingBottom: 6 }}>Podés decir, por ejemplo</Small>
+          <Say text={`${a} ocho, ${b} siete y medio`} />
+          <Say text={`${b} no trajo la carpeta`} />
+          <Say text="Hoy vimos el capítulo 3" />
         </View>
-        <T w="600" color={speech.listening ? THEME.water : THEME.ink2} accessibilityLiveRegion="polite">
-          {speech.listening ? 'Te escucho' : 'Tocá para hablar'}
-        </T>
-      </View>
+      )}
+      {hearing && (
+        <Pressable accessibilityRole="button" accessibilityHint="Deja de escuchar para corregir" onPress={speech.stop} style={s.live}>
+          <T size={shown.length < 90 ? 28 : 21} w="700">
+            {shown}
+          </T>
+          <Small accessibilityLiveRegion="polite">{summary}</Small>
+        </Pressable>
+      )}
+      {(!shown || speech.listening) && (
+        <Mic listening={speech.listening} level={speech.level} onPress={() => (speech.listening ? speech.stop() : listen())} />
+      )}
 
       {speech.trouble && (
         <View style={s.trouble} accessibilityLiveRegion="assertive">
@@ -252,87 +331,121 @@ export function VoiceSheet({ course }: { course: string | null }) {
         </View>
       )}
 
-      <Input
-        accessibilityLabel="Lo que dijiste. Se puede corregir o escribir"
-        placeholder="Decilo o escribilo: «Sofía siete, hoy vimos fracciones»"
-        multiline
-        value={shown}
-        onFocus={speech.stop}
-        onChangeText={v => {
-          speech.discard();
-          setText(v);
-        }}
-        style={{ minHeight: 76, textAlignVertical: 'top' }}
-      />
+      {!hearing && (
+        <Input
+          accessibilityLabel="Lo que dijiste. Se puede corregir o escribir"
+          placeholder="O escribilo acá"
+          multiline
+          value={shown}
+          onFocus={speech.stop}
+          onChangeText={v => {
+            speech.discard();
+            setText(v);
+          }}
+          style={{ textAlignVertical: 'top' }}
+        />
+      )}
 
-      {!!shown && (
-        <View style={{ alignItems: 'flex-start' }}>
+      {understood && (
+        <>
+          <View style={s.between}>
+            <Small accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>
+              {summary}
+            </Small>
+            <Link text="Borrar y empezar de nuevo" icon="close" onPress={erase} />
+          </View>
+          {c && draft.items.some(x => x.kind === 'mark') && assessments(db, c.id).length > 0 && (
+            <Labeled label="Las notas van a">
+              <Select
+                label="Las notas van a"
+                value={draft.of?.id ?? ''}
+                options={assessments(db, c.id).map(x => [x.id, x.name] as const)}
+                onPick={v => setOf(String(v))}
+              />
+            </Labeled>
+          )}
+          {open > 0 && (
+            <View style={s.doubts}>
+              {doubts.map((x, i) => (
+                <View key={same(x)} style={[s.row, i > 0 && s.ruled]}>
+                  {line(x)}
+                </View>
+              ))}
+              {loose.map((x, i) => (
+                <View key={x.key} style={[s.row, i + doubts.length > 0 && s.ruled]}>
+                  <Loose
+                    text={x.text}
+                    list={c ? students(db, c) : []}
+                    topic={!!c}
+                    onPick={what => setPicks(p => ({ ...p, [x.key]: what }))}
+                    onDrop={() => setRemoved(r => [...r, x.key])}
+                  />
+                </View>
+              ))}
+            </View>
+          )}
+          {ready.length > 0 && (
+            <View>
+              {ready.map(x => (
+                <View key={same(x)} style={[s.row, s.ruled]}>
+                  {line(x)}
+                </View>
+              ))}
+            </View>
+          )}
+          <Tools>
+            <Btn
+              kind="pri"
+              big
+              text={ready.length ? `Guardar ${plural(ready.length, 'cosa', 'cosas')}` : 'Guardar'}
+              disabled={!ready.length}
+              onPress={save}
+              style={{ flexGrow: 1 }}
+            />
+            <Btn big icon="mic" text="Seguir dictando" onPress={listen} style={{ flexGrow: 1 }} />
+          </Tools>
+        </>
+      )}
+
+      {!hearing && (
+        <View style={{ alignItems: 'center' }}>
           <Link
-            text="Borrar y empezar de nuevo"
-            icon="close"
+            text="Cómo se usa"
+            icon="help"
             onPress={() => {
-              speech.discard();
-              setText('');
-              setPicks({});
-              setRemoved([]);
+              speech.stop();
+              setTutorial(true);
             }}
           />
         </View>
       )}
-      <Small accessibilityLiveRegion="polite">
-        {!shown
-          ? ''
-          : items.length
-            ? `Entendí ${plural(items.length, 'cosa', 'cosas')}${pending ? `, ${pending} sin resolver` : ''}.`
-            : draft.loose.length
-              ? 'Decime qué es y lo guardo.'
-              : 'Todavía no entendí nada para guardar.'}
-      </Small>
-      {items.map(x => (
-        <Item
-          key={same(x)}
-          item={x}
-          onRemove={() => setRemoved(r => [...r, same(x)])}
-          onPick={student => setPicks(p => ({ ...p, [x.key]: student }))}
-        />
-      ))}
-      {draft.loose
-        .filter(x => !removed.includes(x.key))
-        .map(x => (
-          <Loose
-            key={x.key}
-            text={x.text}
-            list={c ? students(db, c) : []}
-            topic={!!c}
-            onPick={what => setPicks(p => ({ ...p, [x.key]: what }))}
-            onDrop={() => setRemoved(r => [...r, x.key])}
-          />
-        ))}
-
-      <Btn kind="pri" big text={ready.length > 1 ? `Guardar ${ready.length} cosas` : 'Guardar'} disabled={!ready.length} onPress={save} />
-      <View style={{ alignItems: 'center' }}>
-        <Link
-          text="Cómo se usa"
-          icon="help"
-          onPress={() => {
-            speech.stop();
-            setTutorial(true);
-          }}
-        />
-      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
   stage: { width: MIC * 1.5, height: MIC * 1.5, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.waterSoft },
-  mic: { width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.water, alignItems: 'center', justifyContent: 'center' },
-  micOn: { backgroundColor: '#fff', borderWidth: 3, borderColor: THEME.water },
+  ring: { position: 'absolute', width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.redSoft },
+  mic: { width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.red, alignItems: 'center', justifyContent: 'center' },
+  live: { minHeight: 120, justifyContent: 'flex-end', gap: 8 },
   trouble: { backgroundColor: THEME.redSoft, borderRadius: 14, padding: 14, gap: 10 },
-  item: { backgroundColor: THEME.paper, borderRadius: 14, padding: 12, gap: 8 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  between: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 10 },
+  doubts: { backgroundColor: THEME.warn, borderRadius: 14, paddingHorizontal: 12 },
+  row: { paddingVertical: 12, gap: 10 },
+  ruled: { borderTopWidth: 1, borderColor: THEME.line },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  words: { flex: 1, gap: 2 },
+  value: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  mark: { width: 48, height: 48, borderRadius: 24, backgroundColor: THEME.ground2, alignItems: 'center', justifyContent: 'center' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 14, backgroundColor: '#fff' },
-  rest: { backgroundColor: THEME.warn, borderRadius: 14, padding: 14, gap: 10 },
+  option: {
+    flexGrow: 1,
+    minHeight: 56,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: THEME.blue,
+    backgroundColor: '#fff',
+  },
 });

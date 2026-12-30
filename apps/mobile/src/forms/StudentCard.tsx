@@ -1,4 +1,4 @@
-import type { C, S } from '@recreo/core';
+import type { C, NoteKind, S } from '@recreo/core';
 import {
   groupName,
   absences,
@@ -12,13 +12,17 @@ import {
   currentTerm,
   deleteNote,
   deleteStudent,
+  editNote,
+  EVENTS,
   everyone,
   fmt,
   fmt1,
   fullName,
   kindOf,
   leaveCourse,
+  logEvent,
   markValue,
+  NOTE_KINDS,
   notesOf,
   plural,
   rawMark,
@@ -28,36 +32,43 @@ import {
   schoolOf,
   shortDate,
   studentState,
-  THEME,
+  tally,
   trajectory,
   usesRoll,
 } from '@recreo/core';
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, View, type TextInputInstance } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useApp, useDb } from '../lib/app.tsx';
 import { Bad, Btn, Confirm, Field, H2, IconBtn, Input, Labeled, Link, Row, Select, Small, T, Tag, Title, Tools } from '../ui/kit.tsx';
+import { KIND, KindMark } from '../ui/kinds.tsx';
 import { Face } from '../ui/Maps.tsx';
+import { Press } from '../ui/motion.tsx';
+import { Tally } from '../ui/recess.tsx';
+import { THEME, tone } from '../ui/theme.ts';
 
 function Trend({ course: c, student: s }: { course: C; student: S }) {
   const db = useDb(),
     school = schoolOf(db, c),
     all = trajectory(db, c, s);
-  if (!all.length) return <T>Todavía no tiene notas.</T>;
-  const pts = all.slice(-8),
+  const ink = tone(c.color).edge,
+    pts = all.slice(-8),
     w = 340,
     h = 164,
-    span = school.max - school.min || 1,
+    // Only the part of the scale that is used, with the passing line always in it
+    low = Math.max(school.min, Math.floor(Math.min(school.pass, ...pts.map(p => p.n))) - 1),
+    span = school.max - low || 1,
     X = (i: number) => (pts.length === 1 ? w / 2 : 26 + (i * (w - 52)) / (pts.length - 1)),
-    Y = (n: number) => 26 + ((school.max - Math.max(school.min, Math.min(school.max, n))) / span) * 98;
+    Y = (n: number) => 26 + ((school.max - Math.max(low, Math.min(school.max, n))) / span) * 98;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`Evolución: ${pts.map(p => `${p.t} ${fmt(p.n)}`).join(', ')}`}>
       <Svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`}>
         <Line x1={0} x2={w} y1={Y(school.pass)} y2={Y(school.pass)} stroke={THEME.ink2} strokeWidth={1} strokeDasharray="4 5" />
-        <Path d={`M${pts.map((p, i) => `${X(i)} ${Y(p.n)}`).join('L')}`} stroke={THEME.water} strokeWidth={2} fill="none" />
+        <Path d={`M${pts.map((p, i) => `${X(i)} ${Y(p.n)}`).join('L')}`} stroke={ink} strokeWidth={2} fill="none" />
         {pts.map((p, i) => (
-          <Circle key={`c${i}`} cx={X(i)} cy={Y(p.n)} r={5.5} fill={p.n < school.pass ? THEME.red : THEME.water} />
+          <Circle key={`c${i}`} cx={X(i)} cy={Y(p.n)} r={5.5} fill={p.n < school.pass ? THEME.red : ink} />
         ))}
         {pts.map((p, i) => (
           <SvgText
@@ -65,7 +76,7 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
             x={X(i)}
             y={Y(p.n) - 11}
             fontSize={14}
-            fontFamily="Asap"
+            fontFamily="Archivo"
             fontWeight="700"
             fill={THEME.ink}
             textAnchor="middle"
@@ -79,7 +90,7 @@ function Trend({ course: c, student: s }: { course: C; student: S }) {
             x={X(i)}
             y={h - (i % 2 ? 3 : 19)}
             fontSize={13}
-            fontFamily="Asap"
+            fontFamily="Archivo"
             fill={THEME.ink2}
             textAnchor={i === 0 && pts.length > 1 ? 'start' : i === pts.length - 1 && i ? 'end' : 'middle'}
           >
@@ -96,10 +107,13 @@ const FLAG = {
   ok: ['good', 'Va bien'],
   new: ['plain', 'Sin notas todavía'],
 } as const;
+const TREND = { up: 'Viene subiendo', down: 'Viene bajando', flat: 'Se mantiene' } as const;
 export function StudentCard({ student, course }: { student: string; course: string }) {
   const db = useDb(),
     { now, act, show, close, toast } = useApp(),
     [text, setText] = useState(''),
+    [edit, setEdit] = useState<{ id: string; text: string } | null>(null),
+    [all, setAll] = useState(false),
     s = db.get('student', student),
     c = db.get('course', course);
   if (!s || !c) return null;
@@ -108,92 +122,178 @@ export function StudentCard({ student, course }: { student: string; course: stri
     x = studentState(db, c, s, now),
     term = currentTerm(db, c, now),
     done = closed(db, c.id, term),
+    count = tally(db, s.id, school.terms[term]!.from),
     [mood, flag] = FLAG[x.flag],
     due = new Set([...x.missing, ...x.absentAt].map(a => a.id)),
     works = assessments(db, c.id, term),
     away = usesRoll(db, c) || s.absences ? absences(db, s) : 0,
+    extra = [s.pending.length && `Materias pendientes: ${s.pending.join(', ')}`, away && plural(away, 'falta', 'faltas')].filter(Boolean),
+    // The reason, unless it only says the average again
+    why = x.why.startsWith('Promedio') || x.average == null ? '' : x.why,
     add = () => {
       if (!text.trim()) return;
       addNote(db, s.id, text.trim(), now);
       setText('');
+    },
+    log = (kind: NoteKind) => {
+      logEvent(db, [s.id], kind, now);
+      void (kind === 'conduct'
+        ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
+        : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+      toast(`${casualName(s)}: ${EVENTS[kind].text}`, true);
+    },
+    save = () => {
+      if (edit) editNote(db, edit.id, edit.text);
+      setEdit(null);
     };
   return (
     <>
-      <Title>{casualName(s)}</Title>
-      <Row style={{ gap: 16 }}>
-        <Face id={s.id} size={84} />
-        <View style={{ flex: 1, gap: 4 }}>
+      <Row style={{ alignItems: 'flex-start', gap: 14 }}>
+        <Face id={s.id} size={72} />
+        <View style={{ flex: 1 }}>
+          <Title>{casualName(s)}</Title>
           <Small>
             {groupName(c)}, {c.subject}
           </Small>
-          <Row>
-            <T size={34} w="700" style={{ fontVariant: ['tabular-nums'] }}>
-              {fmt1(x.average) || '–'}
-            </T>
-            <View>
-              <Tag mood={mood} text={flag} />
-            </View>
-          </Row>
-          {!!x.why && <T>{x.why}.</T>}
         </View>
       </Row>
-      {(!!s.pending.length || !!away) && (
-        <T color={THEME.ink2}>
-          {[s.pending.length && `Materias pendientes: ${s.pending.join(', ')}`, away && plural(away, 'falta', 'faltas')]
-            .filter(Boolean)
-            .join('. ')}
-          .
-        </T>
-      )}
-      <H2>Pruebas y TP</H2>
-      {!works.length && <T color={THEME.ink2}>Todavía no hay ninguna en este período.</T>}
-      <View>
-        {works.map((a, i) => {
-          const v = rawMark(db, a.id, s.id),
-            n = markValue(db, c, a.id, s.id),
-            wrong = readMark(db, c, a.id, s.id).kind === 'error',
-            low = wrong || (n != null && n < school.pass);
-          return (
-            <Pressable
-              key={a.id}
-              disabled={!!done}
-              accessibilityRole="button"
-              accessibilityLabel={`${a.name}: ${v || 'sin nota'}. Cambiar`}
-              onPress={() => {
-                close();
-                act({ do: 'mark', course: c.id, of: a.id, student: s.id });
-              }}
-              style={({ pressed }) => [
-                { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: i ? 1 : 0, borderColor: THEME.line },
-                pressed && { opacity: 0.6 },
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <T w="600">{a.name}</T>
-                <Small>
-                  {kindOf(a) === 'tp' ? 'TP' : 'Prueba'}, {shortDate(a.date)}
-                  {wrong && '. Nota fuera de la escala'}
-                </Small>
-              </View>
-              {v ? (
-                <T size={18} w="700" color={low ? THEME.red : THEME.ink}>
-                  {v}
-                </T>
-              ) : (
-                <View>
-                  <Tag mood={due.has(a.id) ? 'warn' : 'plain'} text={due.has(a.id) ? 'Falta la nota' : 'Sin nota'} />
+      <View style={{ gap: 4 }}>
+        <Row style={{ gap: 14 }}>
+          <T wide size={46} maxFontSizeMultiplier={1.2} accessibilityLabel={`Promedio ${fmt1(x.average) || 'sin notas'}`}>
+            {fmt1(x.average) || '–'}
+          </T>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Small>Promedio</Small>
+            <Tag mood={mood} text={flag} />
+          </View>
+        </Row>
+        {why ? <T>{why}.</T> : !!x.trend && <T>{TREND[x.trend]}.</T>}
+        {!!extra.length && <Small>{extra.join('. ')}.</Small>}
+      </View>
+      <View style={{ gap: 6 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <H2>Anotar</H2>
+          {NOTE_KINDS.some(k => count[k]) && <Small>Los números son del período</Small>}
+        </Row>
+        <View style={{ flexDirection: 'row', marginHorizontal: -6 }}>
+          {NOTE_KINDS.map(k => (
+            <Kind key={k} kind={k} n={count[k]} onPress={() => log(k)} />
+          ))}
+        </View>
+      </View>
+      <H2>Notas del período</H2>
+      {!works.length && <T color={THEME.ink2}>Todavía no hay evaluaciones en este período.</T>}
+      {!!works.length && (
+        <View>
+          {works.map((a, i) => {
+            const v = rawMark(db, a.id, s.id),
+              n = markValue(db, c, a.id, s.id),
+              wrong = readMark(db, c, a.id, s.id).kind === 'error',
+              low = wrong || (n != null && n < school.pass);
+            return (
+              <Pressable
+                key={a.id}
+                disabled={!!done}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !!done }}
+                accessibilityLabel={`${a.name}: ${v || 'sin nota'}. Cambiar`}
+                onPress={() => {
+                  close();
+                  act({ do: 'mark', course: c.id, of: a.id, student: s.id });
+                }}
+                style={({ pressed }) => [
+                  {
+                    minHeight: 52,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    borderTopWidth: i ? 1 : 0,
+                    borderColor: THEME.line,
+                  },
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <T w="600">{a.name}</T>
+                  <Small>
+                    {kindOf(a) === 'tp' ? 'TP' : 'Prueba'}, {shortDate(a.date)}
+                    {wrong && '. Nota fuera de la escala'}
+                  </Small>
                 </View>
-              )}
-            </Pressable>
-          );
-        })}
-      </View>
-      <View>
-        <H2>Evolución</H2>
-        <Small>La línea punteada marca el {fmt(school.pass)}, con el que aprueba.</Small>
-      </View>
-      <Trend course={c} student={s} />
+                {v ? (
+                  <T size={20} wide color={low ? THEME.red : THEME.ink}>
+                    {v}
+                  </T>
+                ) : (
+                  <View>
+                    <Tag mood={due.has(a.id) ? 'warn' : 'plain'} text={due.has(a.id) ? 'Falta la nota' : 'Sin nota'} />
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {trajectory(db, c, s).length > 1 && (
+        <View>
+          <Trend course={c} student={s} />
+          <Small>Evolución. La línea punteada marca el {fmt(school.pass)}, con el que aprueba.</Small>
+        </View>
+      )}
       <H2>Observaciones</H2>
+      {!!notes.length && (
+        <View>
+          {(all ? notes : notes.slice(0, 4)).map((n, i) => (
+            <Row key={n.id} style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.line, paddingVertical: 6, alignItems: 'flex-start' }}>
+              <View style={{ paddingTop: 4 }}>
+                <KindMark kind={n.kind} size={30} />
+              </View>
+              {edit?.id === n.id ? (
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Input
+                    autoFocus
+                    value={edit.text}
+                    onChangeText={t => setEdit({ id: n.id, text: t })}
+                    onSubmitEditing={save}
+                    maxLength={600}
+                    returnKeyType="done"
+                    autoCapitalize="sentences"
+                    accessibilityLabel={`Observación del ${shortDate(n.date)}`}
+                  />
+                  <Row style={{ gap: 18 }}>
+                    <Link text="Guardar" onPress={save} />
+                    <Link text="Cancelar" onPress={() => setEdit(null)} />
+                  </Row>
+                </View>
+              ) : (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${shortDate(n.date)}: ${n.kind ? `${EVENTS[n.kind].name}. ` : ''}${n.text}. Editar`}
+                    onPress={() => setEdit({ id: n.id, text: n.text })}
+                    style={({ pressed }) => [{ flex: 1, minHeight: 44 }, pressed && { opacity: 0.6 }]}
+                  >
+                    <Small>{shortDate(n.date)}</Small>
+                    <T>{n.text}</T>
+                  </Pressable>
+                  <IconBtn
+                    icon="close"
+                    label={`Borrar la observación del ${shortDate(n.date)}`}
+                    color={THEME.ink2}
+                    onPress={() => {
+                      deleteNote(db, n.id);
+                      toast('Observación borrada.', true);
+                    }}
+                  />
+                </>
+              )}
+            </Row>
+          ))}
+        </View>
+      )}
+      {notes.length > 4 && (
+        <Link text={all ? 'Ver menos' : 'Ver más'} accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} />
+      )}
       <Row style={{ gap: 4 }}>
         <Input
           style={{ flex: 1 }}
@@ -209,38 +309,46 @@ export function StudentCard({ student, course }: { student: string; course: stri
         {text.trim() ? (
           <Btn text="Guardar" onPress={add} />
         ) : (
-          <IconBtn icon="mic" label="Dictar una observación" color={THEME.water} onPress={() => act({ do: 'voice', course: c.id })} />
+          <IconBtn icon="mic" label="Dictar una observación" color={THEME.red} onPress={() => act({ do: 'voice', course: c.id })} />
         )}
       </Row>
-      {notes.map(n => (
-        <Row key={n.id} style={{ borderBottomWidth: 1, borderColor: THEME.line, paddingBottom: 6 }}>
-          <View style={{ flex: 1 }}>
-            <Small>{shortDate(n.date)}</Small>
-            <T>{n.text}</T>
-          </View>
-          <IconBtn
-            icon="close"
-            label={`Borrar la observación del ${shortDate(n.date)}`}
-            onPress={() => {
-              deleteNote(db, n.id);
-              toast('Observación borrada.', true);
-            }}
-          />
-        </Row>
-      ))}
-      <Tools>
-        <Btn
-          kind="pri"
+      <Tools style={{ columnGap: 22, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 6 }}>
+        <Link
           text="Redactar su informe"
-          style={{ flexGrow: 1 }}
           onPress={() => {
             close();
             router.navigate({ pathname: '/informes', params: { curso: c.id, estudiante: s.id } });
           }}
         />
-        <Btn icon="pencil" text="Editar datos" style={{ flexGrow: 1 }} onPress={() => show(<StudentForm student={s.id} course={c.id} />)} />
+        <Link text="Editar datos" onPress={() => show(<StudentForm student={s.id} course={c.id} />)} />
       </Tools>
     </>
+  );
+}
+/** One kind of event: a touch notes it, and one more stick is drawn in the count of the term. */
+function Kind({ kind: k, n, onPress }: { kind: NoteKind; n: number; onPress(): void }) {
+  return (
+    <Press
+      accessibilityLabel={`Anotar ${EVENTS[k].name.toLowerCase()}${n ? `. ${n} en el período` : ''}`}
+      onPress={onPress}
+      give={0.92}
+      style={{ flex: 1, minHeight: 88, alignItems: 'center', gap: 4, paddingVertical: 6, borderRadius: 14 }}
+      down={{ backgroundColor: THEME.ground }}
+    >
+      <KindMark kind={k} size={40} />
+      <T narrow size={13.5} center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}>
+        {KIND[k].short}
+      </T>
+      <View style={{ minHeight: 20 }}>
+        {n > 10 ? (
+          <T size={16} w="800" maxFontSizeMultiplier={1.15}>
+            {n}
+          </T>
+        ) : (
+          <Tally n={n} size={16} color={KIND[k].fg} />
+        )}
+      </View>
+    </Press>
   );
 }
 export function StudentForm({ student, course }: { student: string | null; course: string }) {

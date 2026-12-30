@@ -1,6 +1,7 @@
-import { courseName, courses, deleteReminder, saveReminder } from '@recreo/core';
+import type { Store } from '@recreo/core';
+import { addDays, classesOn, courseName, courses, deleteReminder, saveReminder, weekday, weekdayLong } from '@recreo/core';
 import { useEffect, useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useApp } from '../lib/app.tsx';
 import { allowed, askPermission, forgetSchedule, schedule } from '../lib/notify.ts';
 import { Bad, Btn, DateField, Field, Labeled, Link, Select, Title, Tools, Warn } from '../ui/kit.tsx';
@@ -40,8 +41,23 @@ export function NoticeSwitch() {
     </>
   );
 }
+/** The dates a reminder is usually for. The next class is the chosen course's, when there is one. */
+function usual(db: Store, today: string, course: string) {
+  const L: [string, string][] = [
+    [today, 'Hoy'],
+    [addDays(today, 1), 'Mañana'],
+  ];
+  for (let i = 1; i <= 14; i++) {
+    const d = addDays(today, i);
+    if (!classesOn(db, d).some(k => !course || k.course.id === course)) continue;
+    // Tomorrow has its own button already
+    if (i > 1) L.push([d, `Clase del ${weekdayLong(weekday(d))}`]);
+    break;
+  }
+  return L;
+}
 export function ReminderForm({ id, date }: { id: string | null; date: string }) {
-  const { db, close, toast } = useApp(),
+  const { db, now, close, toast } = useApp(),
     r = id ? db.get('reminder', id) : undefined,
     [f, set] = useState({ title: r?.title ?? '', date: r?.date ?? date, course: r?.course ?? '', remind: r?.remind ?? 1 }),
     [error, setError] = useState('');
@@ -65,7 +81,21 @@ export function ReminderForm({ id, date }: { id: string | null; date: string }) 
         onSubmitEditing={save}
         returnKeyType="done"
       />
-      <DateField label="Cuándo" value={f.date} onChange={d => set({ ...f, date: d })} />
+      <View style={{ gap: 8 }}>
+        <DateField label="Cuándo" value={f.date} onChange={d => set({ ...f, date: d })} />
+        <Tools style={{ gap: 8 }}>
+          {usual(db, now.today, f.course).map(([d, text]) => (
+            <Btn
+              key={d}
+              kind={f.date === d ? 'pri' : 'soft'}
+              text={text}
+              accessibilityState={{ selected: f.date === d }}
+              onPress={() => set({ ...f, date: d })}
+              style={{ flexGrow: 1, paddingHorizontal: 12 }}
+            />
+          ))}
+        </Tools>
+      </View>
       <Labeled label="De qué curso">
         <Select
           label="De qué curso"

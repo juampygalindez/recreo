@@ -1,9 +1,10 @@
 import type { Color, IconName } from '@recreo/core';
-import { ICONS, PALETTE, THEME } from '@recreo/core';
+import { ICONS } from '@recreo/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { createContext, useContext, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Keyboard,
   Modal,
   Pressable,
@@ -25,10 +26,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { hhmm, isoDay, shortDate } from '@recreo/core';
 import { useApp } from '../lib/app.tsx';
+import { Press, useGlide } from './motion.tsx';
+import { THEME, tone } from './theme.ts';
 
-const FONT = 'Asap';
-/** Blocks and buttons share one corner; fields are a step tighter and chips are round. */
+const FONT = 'Archivo',
+  nowhere = () => {};
+/** How to close the sheet something is in. */
+export const SheetClose = createContext(nowhere);
+/** Buttons, fields and boxes share one corner. */
 export const RADIUS = 14,
+  BLOCK = 14,
   TOUCH = 48;
 export type Weight = '400' | '500' | '600' | '700' | '800';
 interface TProps extends TextProps {
@@ -36,21 +43,32 @@ interface TProps extends TextProps {
   w?: Weight;
   color?: string;
   center?: boolean;
+  /** Course names, hours and figures. Always heavy, never for sentences. */
+  wide?: boolean;
+  /** Names under a face or in a table, where room is short. */
+  narrow?: boolean;
 }
 /** All text goes through here: one family, and the phone's own text size is respected. */
-export const T = ({ size = 16, w = '400', color = THEME.ink, center, style, ...p }: TProps) => (
+export const T = ({ size = 16, w = '400', color = THEME.ink, center, wide, narrow, style, ...p }: TProps) => (
   <Text
     maxFontSizeMultiplier={1.5}
     {...p}
     style={[
-      { fontFamily: FONT, fontSize: size, lineHeight: Math.round(size * 1.35), fontWeight: w, color },
+      {
+        fontFamily: wide ? 'Archivo Expanded' : narrow ? 'Archivo Condensed' : FONT,
+        fontSize: size,
+        lineHeight: Math.round(size * (wide ? 1.12 : 1.35)),
+        fontWeight: wide ? '800' : narrow ? '600' : w,
+        color,
+      },
+      wide && { letterSpacing: size * -0.02, fontVariant: ['tabular-nums'] },
       center && { textAlign: 'center' },
       style,
     ]}
   />
 );
-export const H1 = (p: TProps) => <T size={26} w="700" accessibilityRole="header" {...p} />;
-export const H2 = (p: TProps) => <T size={19} w="700" accessibilityRole="header" {...p} />;
+export const H1 = (p: TProps) => <T size={25} wide accessibilityRole="header" {...p} />;
+export const H2 = (p: TProps) => <T size={18} w="700" accessibilityRole="header" {...p} />;
 export const Small = (p: TProps) => <T size={14} color={THEME.ink2} {...p} />;
 
 export const Icon = ({ name, size = 22, color = THEME.ink }: { name: IconName; size?: number; color?: string }) => (
@@ -61,20 +79,49 @@ export const Icon = ({ name, size = 22, color = THEME.ink }: { name: IconName; s
     xml={`<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`}
   />
 );
-export const tone = (c?: Color) => (c ? PALETTE[c] : { fill: THEME.sea2, edge: THEME.ink2 });
-export const Swatch = ({ color, size = 22 }: { color?: Color | undefined; size?: number }) => {
-  const { edge } = tone(color);
-  return <View style={{ width: size * 0.55, height: size * 0.55, borderRadius: size, backgroundColor: edge }} />;
+export const Swatch = ({ color, size = 22 }: { color?: Color | undefined; size?: number }) => (
+  <View style={{ width: size * 0.55, height: size * 0.55, borderRadius: size, backgroundColor: tone(color).field }} />
+);
+/** The label of a course: its name on its own ink. The same everywhere a course is listed. */
+export const CourseTile = ({ name, color, size = 44, dim }: { name: string; color?: Color | undefined; size?: number; dim?: boolean }) => {
+  const k = tone(color);
+  return (
+    <View
+      style={{
+        width: size,
+        height: size * 1.14,
+        borderRadius: Math.min(12, size * 0.18),
+        backgroundColor: dim ? k.fill : k.field,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 3,
+      }}
+    >
+      <T
+        narrow
+        center
+        size={size * 0.4}
+        color={dim ? k.edge : k.on}
+        numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
+        maxFontSizeMultiplier={1.1}
+        style={{ fontWeight: '600' }}
+      >
+        {name.replace(/(\d°?)\s+/, '$1 ')}
+      </T>
+    </View>
+  );
 };
 
 type Kind = 'plain' | 'pri' | 'warn' | 'danger' | 'danger-line' | 'soft';
 const FACE: Record<Kind, [bg: string, fg: string, down: string]> = {
-  plain: [THEME.waterSoft, THEME.water, '#c8e0d7'],
-  pri: [THEME.water, '#ffffff', '#104a3c'],
-  warn: [THEME.warn, THEME.amber, '#f5dfa3'],
-  danger: [THEME.red, '#ffffff', '#8f2a24'],
-  'danger-line': [THEME.redSoft, THEME.red, '#f5d2cb'],
-  soft: [THEME.sea2, THEME.ink, '#d3dedb'],
+  plain: [THEME.blueSoft, THEME.blue, '#cdd7f7'],
+  pri: [THEME.blue, '#ffffff', THEME.blueDown],
+  warn: [THEME.gold, THEME.ink, THEME.goldDown],
+  danger: [THEME.red, '#ffffff', THEME.redDown],
+  'danger-line': [THEME.redSoft, THEME.red, '#f6cdc5'],
+  soft: [THEME.ground2, THEME.ink, '#cfd4e4'],
 };
 interface BtnProps extends Omit<PressableProps, 'children' | 'style'> {
   text: string;
@@ -88,19 +135,19 @@ export function Btn({ text, kind = 'plain', icon, busy, big, disabled, style, ..
   const [bg, fg, down] = FACE[kind],
     off = !!(disabled || busy);
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Press
       accessibilityLabel={text}
       accessibilityState={{ disabled: off, busy: !!busy }}
       disabled={off}
       {...p}
-      style={({ pressed }) => [s.btn, { backgroundColor: pressed ? down : bg, opacity: off ? 0.45 : 1 }, big && { minHeight: 54 }, style]}
+      down={{ backgroundColor: down }}
+      style={[s.btn, { backgroundColor: bg, opacity: off ? 0.45 : 1 }, big && { minHeight: 54 }, style]}
     >
       {busy ? <ActivityIndicator color={fg} size="small" /> : icon && <Icon name={icon} size={20} color={fg} />}
       <T w="600" size={big ? 17 : 15.5} color={fg} style={{ flexShrink: 1 }} center>
         {text}
       </T>
-    </Pressable>
+    </Press>
   );
 }
 export const IconBtn = ({
@@ -109,25 +156,19 @@ export const IconBtn = ({
   color,
   ...p
 }: Omit<PressableProps, 'children' | 'style'> & { icon: IconName; label: string; color?: string }) => (
-  <Pressable
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    hitSlop={4}
-    {...p}
-    style={({ pressed }) => [s.icon, pressed && { backgroundColor: THEME.sea2 }]}
-  >
+  <Press accessibilityLabel={label} hitSlop={2} give={0.86} {...p} style={s.icon} down={{ backgroundColor: '#8a93b52e' }}>
     <Icon name={icon} {...(color ? { color } : {})} />
-  </Pressable>
+  </Press>
 );
 export const Link = ({ text, icon, ...p }: Omit<PressableProps, 'children' | 'style'> & { text: string; icon?: IconName }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={text} {...p} style={({ pressed }) => [s.link, pressed && { opacity: 0.6 }]}>
-    {icon && <Icon name={icon} size={18} color={THEME.water} />}
-    <T w="600" size={15.5} color={THEME.water}>
+    {icon && <Icon name={icon} size={18} color={THEME.blue} />}
+    <T w="600" size={15.5} color={THEME.blue} style={{ flexShrink: 1 }}>
       {text}
     </T>
   </Pressable>
 );
-/** A white block on the quiet ground. With `onPress`, the whole block is the button. */
+/** Something boxed on the sheet. With `onPress`, the whole box is the button. */
 export const Card = ({
   children,
   style,
@@ -140,20 +181,15 @@ export const Card = ({
   label?: string;
 }) =>
   onPress ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [s.card, pressed && { backgroundColor: '#f7faf9' }, style]}
-    >
+    <Press accessibilityLabel={label} onPress={onPress} give={0.985} down={{ backgroundColor: '#f6f7fc' }} style={[s.card, style]}>
       {children}
-    </Pressable>
+    </Press>
   ) : (
     <View style={[s.card, style]}>{children}</View>
   );
 const MOOD = {
-  plain: [THEME.sea2, THEME.ink2],
-  good: [THEME.waterSoft, THEME.water],
+  plain: [THEME.ground2, THEME.ink2],
+  good: [THEME.greenSoft, THEME.green],
   warn: [THEME.warn, THEME.amber],
   bad: [THEME.redSoft, THEME.red],
 } as const;
@@ -166,24 +202,43 @@ export const Tag = ({ text, mood = 'plain', icon }: { text: string; mood?: keyof
     </T>
   </View>
 );
+/** A title and its lines, written on the ruled sheet. */
+export const Block = ({ title, side, children }: { title: string; side?: ReactNode; children: ReactNode }) => (
+  <View style={{ gap: 6 }}>
+    <Row style={{ justifyContent: 'space-between', minHeight: 32 }}>
+      <H2 style={{ flexShrink: 1 }}>{title}</H2>
+      {side}
+    </Row>
+    <View style={s.list}>{children}</View>
+  </View>
+);
+/** One line of a `Block`, touchable as a whole. `top` draws the hairline that parts it from the one above. */
+export const Line = ({ children, label, top, onPress }: { children: ReactNode; label: string; top?: boolean; onPress(): void }) => (
+  <Press accessibilityLabel={label} onPress={onPress} give={0.985} style={s.line} down={{ backgroundColor: '#f3f5fb' }}>
+    {top && <View style={s.hair} />}
+    {children}
+    <Icon name="right" size={16} color={THEME.ink2} />
+  </Press>
+);
+/** The last line of a list that shows only its first ones. */
+export const More = ({ n, onPress }: { n: number; onPress(): void }) => (
+  <Pressable
+    accessibilityRole="button"
+    onPress={onPress}
+    style={({ pressed }) => [s.line, { minHeight: 50, justifyContent: 'center' }, pressed && { backgroundColor: '#f3f5fb' }]}
+  >
+    <View style={s.hair} />
+    <T w="600" size={15.5} color={THEME.blue}>
+      Ver {n} más
+    </T>
+  </Pressable>
+);
 export const Row = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => (
   <View style={[s.row, style]}>{children}</View>
 );
 /** Buttons side by side while they fit, then below each other. */
 export const Tools = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => (
   <View style={[s.tools, style]}>{children}</View>
-);
-export const Head = ({ title, sub, swatch, children }: { title: string; sub?: string; swatch?: Color; children?: ReactNode }) => (
-  <View style={{ gap: 10 }}>
-    <View style={{ gap: 2 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {swatch && <Swatch color={swatch} />}
-        <H1 style={{ flexShrink: 1 }}>{title}</H1>
-      </View>
-      {!!sub && <T color={THEME.ink2}>{sub}</T>}
-    </View>
-    {children}
-  </View>
 );
 export const Warn = ({ children }: { children: ReactNode }) => (
   <View style={s.warn} accessibilityLiveRegion="polite">
@@ -211,19 +266,23 @@ export function Segmented<K extends string | number>({
   options: readonly (readonly [K, string])[];
   onPick(v: K): void;
 }) {
+  const [width, setWidth] = useState(0),
+    each = (width - 8) / options.length,
+    x = useGlide(
+      Math.max(
+        0,
+        options.findIndex(o => o[0] === value),
+      ) * each,
+      240,
+    );
   return (
-    <View style={s.seg} accessibilityRole="tablist" accessibilityLabel={label}>
+    <View style={s.seg} accessibilityRole="tablist" accessibilityLabel={label} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 && <Animated.View style={[s.segOn, { width: each, transform: [{ translateX: x }] }]} />}
       {options.map(([v, text]) => {
         const on = v === value;
         return (
-          <Pressable
-            key={v}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            onPress={() => onPick(v)}
-            style={[s.segBtn, on && s.segOn]}
-          >
-            <T size={15} w="600" center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} color={on ? THEME.water : THEME.ink2}>
+          <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onPick(v)} style={s.segBtn}>
+            <T size={15} w="600" center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} color={on ? THEME.blue : THEME.ink2}>
               {text}
             </T>
           </Pressable>
@@ -268,8 +327,8 @@ export function Chips({
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={label}
       keyboardShouldPersistTaps="handled"
-      style={{ marginHorizontal: -16, flexGrow: 0 }}
-      contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
+      style={{ marginLeft: -10, marginRight: -16, flexGrow: 0 }}
+      contentContainerStyle={{ gap: 8, paddingLeft: 10, paddingRight: 16 }}
     >
       {items.map(x => {
         const on = x.id === value,
@@ -287,10 +346,10 @@ export function Chips({
               places.current[x.id] = e.nativeEvent.layout.x;
               if (on) reveal(x.id);
             }}
-            style={[s.chip, on && { backgroundColor: k ? k.fill : THEME.waterSoft }]}
+            style={[s.chip, on && { backgroundColor: k ? k.field : THEME.blue }]}
           >
-            {k && <View style={{ width: 9, height: 9, borderRadius: 9, backgroundColor: k.edge }} />}
-            <T size={15} w={on ? '700' : '500'} color={on ? (k ? THEME.ink : THEME.water) : THEME.ink2}>
+            {k && !on && <View style={{ width: 10, height: 10, borderRadius: 10, backgroundColor: k.field }} />}
+            <T size={15} w={on ? '700' : '500'} color={on ? (k ? k.on : '#fff') : THEME.ink}>
               {x.text}
             </T>
           </Pressable>
@@ -361,8 +420,8 @@ export function Input({ style, ref, autoFocus, ...p }: TextInputProps & { ref?: 
       ref={own}
       autoCorrect={false}
       maxFontSizeMultiplier={1.5}
-      placeholderTextColor="#5f7278"
-      selectionColor={THEME.water}
+      placeholderTextColor="#626880"
+      selectionColor={THEME.blue}
       {...p}
       onFocus={e => {
         set(true);
@@ -373,7 +432,7 @@ export function Input({ style, ref, autoFocus, ...p }: TextInputProps & { ref?: 
         set(false);
         p.onBlur?.(e);
       }}
-      style={[s.input, on && { borderColor: THEME.water, backgroundColor: '#fff' }, style]}
+      style={[s.input, on && { borderColor: THEME.blue, backgroundColor: '#fff' }, style]}
     />
   );
 }
@@ -404,7 +463,7 @@ const Box = ({ label, text, onPress, small }: { label: string; text: string; onP
     style={({ pressed }) => [
       s.input,
       s.box,
-      pressed && { backgroundColor: THEME.paper },
+      pressed && { backgroundColor: THEME.ground },
       small && { minHeight: 44, paddingHorizontal: 10 },
     ]}
   >
@@ -456,12 +515,12 @@ export function Select<K extends string | number>({
                     set(false);
                     if (v !== value) onPick(v);
                   }}
-                  style={({ pressed }) => [s.option, (pressed || v === value) && { backgroundColor: THEME.waterSoft }]}
+                  style={({ pressed }) => [s.option, (pressed || v === value) && { backgroundColor: THEME.blueSoft }]}
                 >
                   <T style={{ flex: 1 }} w={v === value ? '700' : '400'}>
                     {text}
                   </T>
-                  {v === value && <Icon name="check" color={THEME.water} />}
+                  {v === value && <Icon name="check" color={THEME.blue} />}
                 </Pressable>
               ))}
             </ScrollView>
@@ -531,14 +590,14 @@ export function Title({ children, swatch }: { children: ReactNode; swatch?: Colo
           <Swatch color={swatch} />
         </View>
       )}
-      <H1 size={22} style={{ flex: 1, marginTop: 6 }}>
+      <T size={22} w="800" accessibilityRole="header" style={{ flex: 1, marginTop: 6 }}>
         {children}
-      </H1>
+      </T>
       <IconBtn icon="close" label="Cerrar" onPress={close} />
     </View>
   );
 }
-export const SheetClose = createContext(() => {});
+
 export function Confirm({ title, text, button, onYes }: { title: string; text: string; button: string; onYes(): void }) {
   const { close } = useApp();
   return (
@@ -582,7 +641,7 @@ export const s = StyleSheet.create({
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 16, gap: 12 },
+  card: { backgroundColor: THEME.paper, borderRadius: BLOCK, borderWidth: 1.5, borderColor: THEME.rule, padding: 14, gap: 12 },
   tag: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -594,9 +653,21 @@ export const s = StyleSheet.create({
     maxWidth: '100%',
   },
   warn: { flexDirection: 'row', gap: 10, backgroundColor: THEME.warn, padding: 14, borderRadius: RADIUS },
-  seg: { flexDirection: 'row', borderRadius: RADIUS, padding: 4, gap: 2, backgroundColor: THEME.sea2, flexGrow: 1, flexShrink: 1 },
-  segBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, flexGrow: 1, flexShrink: 1, borderRadius: 11 },
-  segOn: { backgroundColor: '#fff' },
+  /** From the margin to the edge of the sheet. */
+  list: { marginLeft: -10, marginRight: -16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: THEME.rule },
+  line: {
+    minHeight: 62,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingLeft: 10,
+    paddingRight: 16,
+    paddingVertical: 11,
+  },
+  hair: { position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: THEME.rule },
+  seg: { flexDirection: 'row', borderRadius: RADIUS, padding: 4, backgroundColor: THEME.ground2, flexGrow: 1, flexShrink: 1 },
+  segBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, flex: 1, borderRadius: 11 },
+  segOn: { position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: 11, backgroundColor: '#fff' },
   chip: {
     minHeight: 44,
     minWidth: 44,
@@ -605,13 +676,13 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     paddingHorizontal: 15,
-    borderRadius: 22,
-    backgroundColor: THEME.sea2,
+    borderRadius: 12,
+    backgroundColor: THEME.ground,
   },
   input: {
     minHeight: 50,
     borderWidth: 1.5,
-    borderColor: '#b9c8c4',
+    borderColor: '#aab1c9',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -621,7 +692,7 @@ export const s = StyleSheet.create({
     color: THEME.ink,
   },
   box: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  shade: { flex: 1, backgroundColor: '#1b2b2f80', justifyContent: 'flex-end', paddingHorizontal: 12, paddingTop: 80 },
+  shade: { flex: 1, backgroundColor: '#12173399', justifyContent: 'flex-end', paddingHorizontal: 12, paddingTop: 80 },
   menu: { backgroundColor: '#fff', borderRadius: 20, padding: 8, flexShrink: 1 },
   option: {
     minHeight: 52,
@@ -632,5 +703,5 @@ export const s = StyleSheet.create({
     borderRadius: 12,
     gap: 10,
   },
-  first: { backgroundColor: '#fff', borderRadius: 18, padding: 18, gap: 6, alignItems: 'stretch' },
+  first: { borderRadius: BLOCK, borderWidth: 1.5, borderColor: THEME.rule, padding: 16, gap: 6, alignItems: 'stretch' },
 });

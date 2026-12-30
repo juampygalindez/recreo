@@ -1,1 +1,1 @@
-export { Today as default } from '../../src/pages/Today.tsx';
+export { Agenda as default } from '../../src/pages/Agenda.tsx';

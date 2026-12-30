@@ -12,7 +12,6 @@ import {
   modulesOf,
   onlySubject,
   removeSlot,
-  THEME,
   weekdayLong,
   markCount,
   overlap,
@@ -36,6 +35,7 @@ import {
   Bad,
   Btn,
   Confirm,
+  CourseTile,
   Field,
   H2,
   Icon,
@@ -49,9 +49,9 @@ import {
   Tag,
   TimeField,
   Title,
-  tone,
-  Tools,
 } from '../ui/kit.tsx';
+import { Press } from '../ui/motion.tsx';
+import { THEME } from '../ui/theme.ts';
 
 export function CourseForm({ id }: { id: string }) {
   const db = useDb(),
@@ -90,47 +90,43 @@ export function CourseForm({ id }: { id: string }) {
           <Field label="Materia" value={f.subject} onChangeText={subject => set({ ...f, subject })} maxLength={50} />
         </View>
       </Row>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Color" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 }}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Color" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 }}>
         {COLORS.map(k => {
           const on = k === f.color;
           return (
             // Four to a row, so no colour is left alone on the second one
             <View key={k} style={{ width: '25%', alignItems: 'center' }}>
-              <Pressable
+              <Press
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={k}
                 onPress={() => set({ ...f, color: k })}
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 24,
-                  backgroundColor: tone(k).edge,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+                style={{ padding: 3, borderRadius: 19, borderWidth: 3, borderColor: on ? THEME.ink : 'transparent' }}
               >
-                {on && <Icon name="check" color="#fff" />}
-              </Pressable>
+                <CourseTile name={f.name || c.name} color={k} size={52} />
+                {on && (
+                  <View style={{ position: 'absolute', right: -6, top: -6, borderRadius: 11, padding: 3, backgroundColor: THEME.ink }}>
+                    <Icon name="check" size={14} color="#fff" />
+                  </View>
+                )}
+              </Press>
             </View>
           );
         })}
       </View>
+      <H2 style={{ marginTop: 6 }}>Horario</H2>
+      <ModuleField school={schoolOf(db, c)} />
+      <Slots course={id} />
       <AttendanceSwitch
         title="Tomar asistencia en este curso"
         help="Si lo apagás, no aparece en la clase ni en los informes. Lo que ya cargaste no se borra."
         value={usesRoll(db, c)}
         onChange={on => setRoll(db, c.id, on)}
       />
-      <H2>Horario</H2>
-      <ModuleField school={schoolOf(db, c)} />
-      <Slots course={id} />
+      <Link icon="upload" text="Cargar estudiantes" onPress={() => act({ do: 'roster', course: id })} />
       {!!error && <Bad>{error}</Bad>}
-      <Tools>
-        <Btn kind="pri" text="Guardar curso" onPress={save} style={{ flexGrow: 1 }} />
-        <Btn text="Cargar estudiantes" onPress={() => act({ do: 'roster', course: id })} style={{ flexGrow: 1 }} />
-        <Btn kind="danger-line" text="Eliminar" onPress={remove} style={{ flexGrow: 1 }} />
-      </Tools>
+      <Btn kind="pri" big text="Guardar curso" onPress={save} />
+      <Btn kind="danger-line" text="Eliminar curso" onPress={remove} style={{ alignSelf: 'center', marginTop: 8 }} />
     </>
   );
 }
@@ -156,7 +152,7 @@ export function AttendanceSwitch({
         accessibilityLabel={title}
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: '#b9c8c4', true: THEME.water }}
+        trackColor={{ false: '#b9c8c4', true: THEME.blue }}
         thumbColor="#fff"
       />
     </Row>
@@ -185,7 +181,7 @@ export function Slots({ course }: { course: string }) {
                 borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: on ? THEME.water : THEME.sea2,
+                backgroundColor: on ? THEME.blue : THEME.ground2,
               }}
             >
               <T size={15} w={on ? '700' : '500'} color={on ? '#fff' : THEME.ink2} maxFontSizeMultiplier={1.2}>

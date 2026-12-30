@@ -1,8 +1,9 @@
-import { coursesOf, defaultTerms, deleteSchool, markCount, plural, saveSchool, THEME } from '@recreo/core';
+import { coursesOf, defaultTerms, deleteSchool, markCount, plural, saveSchool } from '@recreo/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useApp } from '../lib/app.tsx';
-import { Bad, Btn, Confirm, DateField, Field, H2, Labeled, Row, Segmented, Title, Tools } from '../ui/kit.tsx';
+import { Bad, Btn, Confirm, DateField, Field, H2, Labeled, Row, Segmented, Title } from '../ui/kit.tsx';
+import { THEME } from '../ui/theme.ts';
 
 const num = (v: string) => (v.trim() ? Number(v.replace(',', '.')) : NaN);
 export function SchoolForm({ id }: { id: string | null }) {
@@ -55,8 +56,33 @@ export function SchoolForm({ id }: { id: string | null }) {
         maxLength={60}
         autoCapitalize="words"
       />
+      <Labeled label="El año se divide en">
+        <Segmented
+          label="El año se divide en"
+          value={f.terms.length}
+          options={[
+            [2, '2 cuatrimestres'],
+            [3, '3 trimestres'],
+          ]}
+          onPick={n => edit({ terms: n === old?.terms.length ? old.terms : defaultTerms(n, now.today) })}
+        />
+      </Labeled>
+      {f.terms.map((t, i) => (
+        <View key={i} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 12 }}>
+          <H2 size={17}>{t.name}</H2>
+          {/* Side by side only while a whole date fits in each */}
+          <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <View style={{ flexGrow: 1, flexBasis: 160 }}>
+              <DateField label="Empieza" value={t.from} onChange={from => term(i, { from })} />
+            </View>
+            <View style={{ flexGrow: 1, flexBasis: 160 }}>
+              <DateField label="Cierre de notas" value={t.to} onChange={to => term(i, { to })} />
+            </View>
+          </Row>
+        </View>
+      ))}
       <H2 size={17} style={{ marginTop: 6 }}>
-        Escala de notas
+        Cómo se califica
       </H2>
       <Row style={{ alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}>
@@ -83,36 +109,9 @@ export function SchoolForm({ id }: { id: string | null }) {
           <Field label="Aprueba con" value={f.pass} onChangeText={pass => edit({ pass })} keyboardType="decimal-pad" maxLength={5} />
         </View>
       </Row>
-      <Labeled label="El año se divide en">
-        <Segmented
-          label="El año se divide en"
-          value={f.terms.length}
-          options={[
-            [2, '2 cuatrimestres'],
-            [3, '3 trimestres'],
-          ]}
-          onPick={n => edit({ terms: n === old?.terms.length ? old.terms : defaultTerms(n, now.today) })}
-        />
-      </Labeled>
-      {f.terms.map((t, i) => (
-        <View key={i} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.line, paddingTop: 12 }}>
-          <H2 size={17}>{t.name}</H2>
-          {/* Side by side only while a whole date fits in each */}
-          <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <View style={{ flexGrow: 1, flexBasis: 160 }}>
-              <DateField label="Empieza" value={t.from} onChange={from => term(i, { from })} />
-            </View>
-            <View style={{ flexGrow: 1, flexBasis: 160 }}>
-              <DateField label="Cierre de notas" value={t.to} onChange={to => term(i, { to })} />
-            </View>
-          </Row>
-        </View>
-      ))}
       {!!error && <Bad>{error}</Bad>}
-      <Tools>
-        <Btn kind="pri" text="Guardar escuela" onPress={save} style={{ flexGrow: 1 }} />
-        {id && <Btn kind="danger-line" text="Eliminar" onPress={remove} />}
-      </Tools>
+      <Btn kind="pri" big text="Guardar escuela" onPress={save} />
+      {id && <Btn kind="danger-line" text="Eliminar escuela" onPress={remove} style={{ alignSelf: 'center', marginTop: 8 }} />}
     </>
   );
 }

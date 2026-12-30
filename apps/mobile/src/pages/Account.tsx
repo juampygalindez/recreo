@@ -1,12 +1,13 @@
-import type { User } from '@recreo/core';
+import type { Store, User } from '@recreo/core';
 import { ApiError, plural } from '@recreo/core';
 import { router } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
 import { api, deleteAccount, enter, flush, leave, leaveDemo, SERVER } from '../lib/session.ts';
-import { Screen } from '../ui/Frame.tsx';
-import { Bad, Btn, Card, Confirm, Field, H2, Head, Link, Small, T, Title, Tools, Warn } from '../ui/kit.tsx';
+import { Big, Screen } from '../ui/Frame.tsx';
+import { Bad, BLOCK, Btn, Confirm, Field, Line, Link, Small, T, Title, Tools, Warn } from '../ui/kit.tsx';
+import { THEME } from '../ui/theme.ts';
 
 /** One submit at a time, with the error in words next to the button. */
 function useSubmit(run: () => Promise<void>) {
@@ -40,11 +41,15 @@ export function Account() {
     );
   if (demo)
     return (
-      <Screen back>
-        <Head
-          title="Tu cuenta"
-          sub={`Estás mirando un ejemplo con datos inventados.${SERVER ? ' Salí del ejemplo para usar tu cuenta.' : ''}`}
-        />
+      <Screen
+        back
+        field={
+          <Big sub={`Estás mirando datos inventados. Nada de esto se guarda.${SERVER ? ' Salí del ejemplo para usar tu cuenta.' : ''}`}>
+            Es un ejemplo
+          </Big>
+        }
+      >
+        <Undo />
         <Btn
           kind="pri"
           big
@@ -56,13 +61,32 @@ export function Account() {
         />
       </Screen>
     );
-  if (!SERVER)
-    return (
-      <Screen back>
-        <Head title="Tu cuenta" sub="Esta versión guarda todo solo en este teléfono." />
-      </Screen>
-    );
+  if (!SERVER) return <Local />;
   return user && status !== 'auth' ? <Mine user={user} /> : <Door old={user} />;
+}
+/** The top bar has no undo: the last change is taken back from here. */
+function Undo() {
+  const db = useDb(),
+    { undo } = useApp();
+  return db.canUndo ? <Btn kind="soft" text="Deshacer el último cambio" onPress={undo} /> : null;
+}
+const unsaved = (db: Store) => db.saveFailed || db.meta.storage === 'none';
+/** A version without accounts: all there is to know is whether the phone keeps the data. */
+function Local() {
+  const db = useDb(),
+    bad = unsaved(db);
+  return (
+    <Screen
+      back
+      field={
+        <Big sub={bad ? 'Este teléfono no deja guardar.' : 'Esta versión guarda todo en este teléfono, sin cuenta.'}>
+          {bad ? 'No se está guardando' : 'Guardado acá'}
+        </Big>
+      }
+    >
+      <Undo />
+    </Screen>
+  );
 }
 function Door({ old }: { old: User | null }) {
   const { show, toast } = useApp(),
@@ -117,13 +141,26 @@ function Door({ old }: { old: User | null }) {
     setError('');
   };
   return (
-    <Screen back>
-      <Head
-        title={old && mode === 'in' ? 'Entrá de nuevo' : title}
-        sub={
-          old && mode === 'in' ? 'Pasó mucho tiempo desde la última vez. Tus datos siguen en este teléfono y se suben cuando entres.' : sub
-        }
-      />
+    <Screen
+      back
+      field={
+        <Big
+          sub={
+            old && mode === 'in'
+              ? 'Pasó mucho tiempo desde la última vez. Tus datos siguen en este teléfono y se suben cuando entres.'
+              : sub
+          }
+        >
+          {old && mode === 'in' ? 'Entrá de nuevo' : title}
+        </Big>
+      }
+    >
+      {unsaved(db) ? (
+        <Warn>Este teléfono no deja guardar.</Warn>
+      ) : (
+        !old && <T>La cuenta es opcional. Sin ella, todo queda guardado solo en este teléfono.</T>
+      )}
+      <Undo />
       {sent ? (
         <T accessibilityLiveRegion="polite">Si ese correo tiene una cuenta, en unos minutos llega el enlace. Fijate también en spam.</T>
       ) : (
@@ -179,7 +216,6 @@ function Door({ old }: { old: User | null }) {
       {!old && mode === 'in' && db.all('school').length > 0 && (
         <Small>Lo que ya cargaste en este teléfono se suma a la cuenta con la que entres.</Small>
       )}
-      {!old && <Small>La cuenta es opcional. Sin ella, todo queda guardado solo en este teléfono.</Small>}
     </Screen>
   );
 }
@@ -189,8 +225,29 @@ function Mine({ user }: { user: User }) {
     [busy, setBusy] = useState(false);
   useSyncExternalStore(
     fn => syncer?.subscribe(fn) ?? (() => {}),
-    () => `${syncer?.lastSync}${syncer?.rejected.size}`,
+    () => `${syncer?.status}${syncer?.lastSync}${syncer?.rejected.size}`,
   );
+  const n = plural(db.pending, 'cambio', 'cambios'),
+    rejected = syncer?.rejected.size ?? 0,
+    last = syncer?.lastSync ? new Date(syncer.lastSync).toTimeString().slice(0, 5) : '';
+  // Whether the data is safe, in one sentence, and whether there is something to try again
+  const [title, line, retry]: [string, string, boolean] = unsaved(db)
+    ? ['No se está guardando', 'Este teléfono no deja guardar.', false]
+    : syncer?.status === 'offline'
+      ? [
+          'Sin internet',
+          db.pending ? `${n} a salvo en este teléfono. Se suben cuando vuelva la señal.` : 'Lo que anotes queda en este teléfono.',
+          true,
+        ]
+      : syncer?.status === 'error'
+        ? ['No se pudo subir', db.pending ? `${n} a salvo en este teléfono.` : 'El servidor no responde.', true]
+        : db.pending
+          ? ['Falta subir', `${plural(db.pending, 'cambio espera', 'cambios esperan')} para subir.`, true]
+          : rejected
+            ? ['Algo quedó sin subir', last ? `Sincronizado a las ${last}.` : 'Todavía no pudimos sincronizar.', false]
+            : last
+              ? ['Todo a salvo', `Sincronizado a las ${last}.`, false]
+              : ['Sin sincronizar', 'Todavía no pudimos sincronizar.', true];
   const out = async () => {
     setBusy(true);
     const clean = await flush(),
@@ -208,45 +265,48 @@ function Mine({ user }: { user: User }) {
     );
   };
   return (
-    <Screen back>
-      <Head title={user.name || 'Tu cuenta'} sub={user.email} />
-      <Card>
-        <T>
-          {syncer?.lastSync
-            ? `Sincronizado a las ${new Date(syncer.lastSync).toTimeString().slice(0, 5)}.`
-            : 'Todavía no pudimos sincronizar.'}
-          {db.pending > 0 && ` ${plural(db.pending, 'cambio espera', 'cambios esperan')} para subir.`}
-        </T>
-      </Card>
-      {!!syncer?.rejected.size && (
+    <Screen back title={user.name || 'Tu cuenta'} field={<Big sub={line}>{title}</Big>}>
+      {retry && <Btn kind="pri" big text="Probar de nuevo" busy={syncer?.status === 'syncing'} onPress={() => syncer?.kick()} />}
+      {!!rejected && (
         <Warn>
-          {plural(syncer.rejected.size, 'dato quedó', 'datos quedaron')} solo en este teléfono porque el servidor no{' '}
-          {syncer.rejected.size === 1 ? 'lo' : 'los'} aceptó.
+          {plural(rejected, 'dato quedó', 'datos quedaron')} solo en este teléfono porque el servidor no {rejected === 1 ? 'lo' : 'los'}{' '}
+          aceptó.
         </Warn>
       )}
-      <Card>
-        <H2>Salir de este teléfono</H2>
-        <T>Tus datos se borran de este teléfono y siguen en tu cuenta.</T>
-        <Btn text={busy ? 'Subiendo lo último…' : 'Salir'} busy={busy} onPress={() => void out()} />
-      </Card>
-      <Card>
-        <H2>Eliminar la cuenta</H2>
-        <T>Borra la cuenta y todo lo que guardaste: escuelas, cursos, estudiantes y notas. No se puede deshacer.</T>
-        <Btn
-          kind="danger-line"
-          text="Eliminar la cuenta"
-          onPress={() =>
-            show(
-              <DeleteAccount
-                onDone={() => {
-                  toast('Tu cuenta y tus datos se eliminaron.');
-                  home();
-                }}
-              />,
-            )
-          }
-        />
-      </Card>
+      <Undo />
+      {/* The ways out stay quiet, at the end */}
+      <View style={{ marginTop: 'auto', gap: 8 }}>
+        <Small>{user.email}</Small>
+        <View style={{ backgroundColor: '#fff', borderRadius: BLOCK, overflow: 'hidden' }}>
+          <Line label="Salir de este teléfono" onPress={() => !busy && void out()}>
+            <View style={{ flex: 1 }}>
+              <T w="600">{busy ? 'Subiendo lo último…' : 'Salir de este teléfono'}</T>
+              <Small>Tus datos se borran de este teléfono y siguen en tu cuenta.</Small>
+            </View>
+          </Line>
+          <Line
+            top
+            label="Eliminar la cuenta"
+            onPress={() =>
+              show(
+                <DeleteAccount
+                  onDone={() => {
+                    toast('Tu cuenta y tus datos se eliminaron.');
+                    home();
+                  }}
+                />,
+              )
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <T w="600" color={THEME.red}>
+                Eliminar la cuenta
+              </T>
+              <Small>Borra la cuenta y todo lo que guardaste: escuelas, cursos, estudiantes y notas. No se puede deshacer.</Small>
+            </View>
+          </Line>
+        </View>
+      </View>
     </Screen>
   );
 }

@@ -1,8 +1,9 @@
-import { THEME } from '@recreo/core';
-import { useEffect, useRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Scroller, SheetClose, T } from './kit.tsx';
+import { go, isCalm } from './motion.tsx';
+import { THEME } from './theme.ts';
 
 export interface Notice {
   n: number;
@@ -10,18 +11,73 @@ export interface Notice {
   label?: string;
   run?: () => void;
 }
-/** Everything that opens over a page comes from below, near the thumb. Android's back button closes it. */
-export function Sheet({ onClose, toast, children }: { onClose(): void; toast: ReactNode; children: ReactNode }) {
-  const insets = useSafeAreaInsets();
+/** Everything that opens over a page comes from below, near the thumb. Android's back button, the shade and a pull down close it. */
+export function Sheet({
+  closing,
+  bare,
+  onClose,
+  onGone,
+  toast,
+  children,
+}: {
+  /** It was asked to leave: `onGone` is called when it is out of sight. */
+  closing: boolean;
+  /** The content scrolls by itself and reaches the edges. */
+  bare: boolean;
+  onClose(): void;
+  onGone(): void;
+  toast: ReactNode;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets(),
+    { height } = useWindowDimensions(),
+    at = useRef(new Animated.Value(0)).current,
+    pulled = useRef(new Animated.Value(0)).current,
+    fn = useRef({ onClose, onGone });
+  fn.current = { onClose, onGone };
+  useEffect(() => {
+    const a = go(at, closing ? 0 : 1, closing ? 190 : 320);
+    a.start(({ finished }) => finished && closing && fn.current.onGone());
+    return () => a.stop();
+  }, [at, closing]);
+  const pull = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && g.dy > Math.abs(g.dx),
+        onPanResponderMove: (_, g) => pulled.setValue(Math.max(0, g.dy)),
+        onPanResponderRelease: (_, g) => (g.dy > 90 || g.vy > 0.8 ? fn.current.onClose() : go(pulled, 0, 220).start()),
+        onPanResponderTerminate: () => go(pulled, 0, 220).start(),
+      }),
+    [pulled],
+  );
+  const rise = at.interpolate({ inputRange: [0, 1], outputRange: [isCalm() ? 0 : height * 0.7, 0] });
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <Pressable style={[StyleSheet.absoluteFill, s.shade]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
-      <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + 44 }}>
-        <View style={s.under} pointerEvents="box-none">
+    <Modal transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <Animated.View
+        style={[StyleSheet.absoluteFill, s.shade, { opacity: at.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] }) }]}
+      >
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
+      </Animated.View>
+      <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + 36 }}>
+        <View style={s.under} pointerEvents={closing ? 'none' : 'box-none'}>
           <SheetClose value={onClose}>
-            <Scroller style={s.sheet} contentContainerStyle={[s.body, { paddingBottom: insets.bottom + 22 }]}>
-              {children}
-            </Scroller>
+            <Animated.View style={[s.sheet, { opacity: isCalm() ? at : 1, transform: [{ translateY: Animated.add(rise, pulled) }] }]}>
+              <View {...pull.panHandlers} style={s.grab}>
+                <View style={s.grip} />
+                <View style={s.holes}>
+                  {Array.from({ length: 11 }, (_, i) => (
+                    <View key={i} style={s.hole} />
+                  ))}
+                </View>
+              </View>
+              {bare ? (
+                children
+              ) : (
+                <Scroller style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={[s.body, { paddingBottom: insets.bottom + 22 }]}>
+                  {children}
+                </Scroller>
+              )}
+            </Animated.View>
           </SheetClose>
           {toast}
         </View>
@@ -33,64 +89,73 @@ export function Sheet({ onClose, toast, children }: { onClose(): void; toast: Re
 export const footer = { height: 0 };
 export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): void }) {
   const done = useRef(onDone),
-    insets = useSafeAreaInsets();
+    insets = useSafeAreaInsets(),
+    [shown, setShown] = useState(notice),
+    v = useRef(new Animated.Value(0)).current;
   done.current = onDone;
   useEffect(() => {
-    if (!notice) return;
+    if (!notice) {
+      const a = go(v, 0, 160);
+      a.start(({ finished }) => finished && setShown(null));
+      return () => a.stop();
+    }
+    setShown(notice);
+    v.setValue(0);
+    go(v, 1, 260).start();
     const t = setTimeout(() => done.current(), notice.label ? 7000 : 4500);
     return () => clearTimeout(t);
-  }, [notice]);
-  if (!notice) return null;
+  }, [notice, v]);
+  if (!shown) return null;
   return (
-    <View pointerEvents="box-none" style={[s.dock, { bottom: Math.max(insets.bottom + 78, footer.height + 12) }]}>
-      <View style={s.toast} accessibilityLiveRegion="polite">
-        <T color="#fff" size={16} style={{ flexShrink: 1 }}>
-          {notice.text}
+    <View pointerEvents={notice ? 'box-none' : 'none'} style={[s.dock, { bottom: Math.max(insets.bottom + 108, footer.height + 12) }]}>
+      <Animated.View
+        style={[
+          s.toast,
+          { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [isCalm() ? 0 : 24, 0] }) }] },
+        ]}
+        accessibilityLiveRegion="polite"
+      >
+        <T color="#fff" style={{ flexShrink: 1 }}>
+          {shown.text}
         </T>
-        {notice.label && (
+        {shown.label && (
           <Pressable
             accessibilityRole="button"
-            hitSlop={12}
+            hitSlop={14}
             onPress={() => {
-              const run = notice.run;
+              const run = shown.run;
               onDone();
               run?.();
             }}
           >
-            <T color="#fff" w="700" size={16} style={{ color: '#a9dcc9' }}>
-              {notice.label}
+            <T color={THEME.gold} w="700">
+              {shown.label}
             </T>
           </Pressable>
         )}
-      </View>
+      </Animated.View>
     </View>
   );
 }
 const s = StyleSheet.create({
-  shade: { backgroundColor: THEME.ink, opacity: 0.45 },
+  shade: { backgroundColor: '#121733' },
   under: { flex: 1, justifyContent: 'flex-end' },
-  sheet: {
-    flexGrow: 0,
-    flexShrink: 1,
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    elevation: 24,
-    shadowColor: THEME.ink,
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-  },
-  body: { padding: 18, paddingTop: 14, gap: 14 },
+  /** A leaf of a block, bound by its top. */
+  sheet: { flexShrink: 1, backgroundColor: THEME.paper, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
+  grab: { height: 38, alignItems: 'center', paddingTop: 7, gap: 9 },
+  holes: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
+  hole: { width: 9, height: 9, borderRadius: 9, backgroundColor: '#8790b0' },
+  grip: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#c3c9dc' },
+  body: { paddingHorizontal: 18, gap: 14 },
   dock: { position: 'absolute', left: 14, right: 14, alignItems: 'center' },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
     backgroundColor: THEME.ink,
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    borderRadius: 16,
+    paddingHorizontal: 18,
     paddingVertical: 12,
-    minHeight: 48,
-    elevation: 8,
+    minHeight: 50,
   },
 });

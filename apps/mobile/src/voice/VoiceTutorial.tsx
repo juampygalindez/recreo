@@ -1,17 +1,21 @@
 import type { S } from '@recreo/core';
-import { THEME } from '@recreo/core';
+
 import Storage from 'expo-sqlite/kv-store';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Btn, Link, Small, T, Title } from '../ui/kit.tsx';
+import { THEME } from '../ui/theme.ts';
 
 const SEEN = 'voice.tutorial';
 export const tutorialSeen = () => Storage.getItemSync(SEEN) === '1';
 export const markTutorialSeen = () => Storage.setItemSync(SEEN, '1');
 
-const Say = ({ text, becomes }: { text: string; becomes?: string }) => (
-  <View style={{ backgroundColor: THEME.waterSoft, borderRadius: 14, padding: 14, gap: 2 }}>
-    <T w="600">«{text}»</T>
+/** A sentence to say, as one line of a ruled list. */
+export const Say = ({ text, becomes }: { text: string; becomes?: string }) => (
+  <View style={{ borderTopWidth: 1, borderColor: THEME.line, paddingVertical: 10, gap: 2 }}>
+    <T w="600" size={17}>
+      «{text}»
+    </T>
     {!!becomes && <Small>{becomes}</Small>}
   </View>
 );
@@ -37,11 +41,13 @@ export function VoiceTutorial({ names, onTry, onSkip }: { names: S[]; onTry(): v
           <T size={19} w="700">
             Podés decir cosas así
           </T>
-          <Say text={`${a} ocho, perdón, nueve`} becomes="Una nota, corregida" />
-          <Say text="Los demás siete" becomes="Nota para quienes no tienen" />
-          <Say text="Hoy vimos fracciones" becomes="El tema de la clase" />
-          <Say text={`${c} no trajo la carpeta`} becomes="Una observación" />
-          <Say text="Recordame corregir el viernes" becomes="Un aviso" />
+          <View>
+            <Say text={`${a} ocho, perdón, nueve`} becomes="Una nota, corregida" />
+            <Say text="Los demás siete" becomes="Nota para quienes no tienen" />
+            <Say text="Hoy vimos el capítulo 3" becomes="El tema de la clase" />
+            <Say text={`${c} no trajo la carpeta`} becomes="Una observación" />
+            <Say text="Recordame corregir el viernes" becomes="Un aviso" />
+          </View>
         </>
       )}
       {step === 2 && (

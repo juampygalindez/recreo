@@ -1,22 +1,25 @@
-import { needsSetup, THEME } from '@recreo/core';
+import { needsSetup } from '@recreo/core';
 import { router, Tabs } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useApp, useDb } from '../../src/lib/app.tsx';
 import { Setup } from '../../src/pages/Setup.tsx';
+import { useCalm } from '../../src/ui/motion.tsx';
 import { Brand, TabBar } from '../../src/ui/Frame.tsx';
 import { T } from '../../src/ui/kit.tsx';
+import { THEME } from '../../src/ui/theme.ts';
 
 export default function TabsLayout() {
   const db = useDb(),
-    { user, syncer } = useApp();
+    { user, syncer } = useApp(),
+    calm = useCalm();
   const synced = useSyncExternalStore(
     fn => syncer?.subscribe(fn) ?? (() => {}),
     () => !syncer || syncer.lastSync !== null || ['error', 'offline', 'auth'].includes(syncer.status),
   );
   if (needsSetup(db))
     return user && !synced ? (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: THEME.sea }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: THEME.paper }}>
         <Brand />
         <T>Trayendo tus cursos…</T>
         <ActivityIndicator color={THEME.ink} />
@@ -26,12 +29,12 @@ export default function TabsLayout() {
     );
   return (
     <Tabs
-      screenOptions={{ headerShown: false }}
+      screenOptions={{ headerShown: false, animation: calm ? 'none' : 'shift' }}
       tabBar={({ state }) => (
         <TabBar at={state.routes[state.index]!.name} onGo={name => router.navigate(name === 'index' ? '/' : `/${name}`)} />
       )}
     >
-      {['index', 'cursos', 'calendario', 'informes'].map(name => (
+      {['index', 'cursos', 'estadisticas', 'informes'].map(name => (
         <Tabs.Screen key={name} name={name} />
       ))}
     </Tabs>

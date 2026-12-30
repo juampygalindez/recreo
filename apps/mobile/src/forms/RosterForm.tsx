@@ -12,15 +12,15 @@ import {
   reviewNames,
   runImport,
   students,
-  THEME,
 } from '@recreo/core';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
 import { pickPhoto, pickSheet, template } from '../lib/files.ts';
 import { api } from '../lib/session.ts';
-import { Btn, FirstStep, H2, Icon, IconBtn, Input, Labeled, Link, RADIUS, Row, Small, Tag, T, Title, Tools, Warn } from '../ui/kit.tsx';
+import { BLOCK, Btn, FirstStep, H2, Icon, IconBtn, Input, Labeled, Link, Row, Small, Tag, T, Title, Tools, Warn } from '../ui/kit.tsx';
 import { ClassMap } from '../ui/Maps.tsx';
+import { THEME } from '../ui/theme.ts';
 
 const FILE_ERROR = 'No pudimos leer ese archivo. Probá guardarlo como .xlsx o .csv.';
 const Way = ({
@@ -29,12 +29,15 @@ const Way = ({
   text,
   onPress,
   busy,
+  top,
 }: {
   icon: 'upload' | 'camera';
   title: string;
   text: string;
   onPress(): void;
   busy?: boolean;
+  /** Draws the hairline that parts it from the one above. */
+  top?: boolean;
 }) => (
   <Pressable
     accessibilityRole="button"
@@ -47,16 +50,21 @@ const Way = ({
       gap: 14,
       minHeight: 64,
       padding: 14,
-      borderRadius: RADIUS,
-      backgroundColor: pressed ? THEME.sea2 : THEME.sea,
+      borderTopWidth: top ? 1 : 0,
+      borderColor: THEME.line,
+      backgroundColor: pressed ? THEME.ground2 : THEME.ground,
     })}
   >
-    {busy ? <ActivityIndicator color={THEME.water} /> : <Icon name={icon} size={26} color={THEME.water} />}
+    {busy ? <ActivityIndicator color={THEME.blue} /> : <Icon name={icon} size={26} color={THEME.blue} />}
     <View style={{ flex: 1 }}>
       <T w="700">{title}</T>
       <Small>{text}</Small>
     </View>
   </Pressable>
+);
+/** One ruled block for the ways in, or for what was found. */
+const Ruled = ({ children }: { children: ReactNode }) => (
+  <View style={{ borderRadius: BLOCK, overflow: 'hidden', backgroundColor: THEME.ground }}>{children}</View>
 );
 const Template = ({ all = false }: { all?: boolean }) => {
   const { toast } = useApp();
@@ -130,10 +138,10 @@ export function RosterForm({ course }: { course: string }) {
             source={{ uri: step.photo }}
             accessibilityLabel="La foto que elegiste"
             resizeMode="contain"
-            style={{ height: 260, borderRadius: 10, backgroundColor: THEME.paper }}
+            style={{ height: 260, borderRadius: 10, backgroundColor: THEME.ground }}
           />
         )}
-        <ActivityIndicator size="large" color={THEME.water} />
+        <ActivityIndicator size="large" color={THEME.blue} />
       </>
     );
   if (step.at === 'review')
@@ -154,18 +162,26 @@ export function RosterForm({ course }: { course: string }) {
     <>
       <Title>{`Estudiantes de ${groupName(c)}`}</Title>
       {!!error && <Warn>{error}</Warn>}
-      {photos && (
-        <>
-          <Way
-            icon="camera"
-            title="Sacar una foto a la lista"
-            text="Del registro, del parte o de la pantalla"
-            onPress={() => void picture('camera')}
-          />
-          <Way icon="upload" title="Elegir una foto" text="De tu galería o de WhatsApp" onPress={() => void picture('gallery')} />
-        </>
-      )}
-      <Way icon="upload" title="Excel o plantilla" text="Como la tengas, reconocemos los nombres" onPress={() => void sheet()} />
+      <Ruled>
+        {photos && (
+          <>
+            <Way
+              icon="camera"
+              title="Sacar una foto a la lista"
+              text="Del registro, del parte o de la pantalla"
+              onPress={() => void picture('camera')}
+            />
+            <Way top icon="upload" title="Elegir una foto" text="De tu galería o de WhatsApp" onPress={() => void picture('gallery')} />
+          </>
+        )}
+        <Way
+          top={photos}
+          icon="upload"
+          title="Excel o plantilla"
+          text="Como la tengas, reconocemos los nombres"
+          onPress={() => void sheet()}
+        />
+      </Ruled>
       <Labeled label="O pegá la lista, un nombre por renglón">
         <Input
           multiline
@@ -177,10 +193,8 @@ export function RosterForm({ course }: { course: string }) {
           style={{ minHeight: 128, maxHeight: 220, textAlignVertical: 'top' }}
         />
       </Labeled>
-      <Tools>
-        <Btn kind="pri" text="Revisar lista" onPress={() => got(readRoster(text))} style={{ flexGrow: 1 }} />
-        <Template />
-      </Tools>
+      <Btn kind="pri" big text="Revisar lista" onPress={() => got(readRoster(text))} />
+      <Template />
     </>
   );
 }
@@ -219,7 +233,7 @@ function ReviewList({
           source={{ uri: step.photo }}
           accessibilityLabel="La foto de la lista"
           resizeMode="contain"
-          style={{ height: 220, borderRadius: 10, backgroundColor: THEME.paper }}
+          style={{ height: 220, borderRadius: 10, backgroundColor: THEME.ground }}
         />
       )}
       <Row>
@@ -272,10 +286,8 @@ function ReviewList({
           setNext(next + 1);
         }}
       />
-      <Tools>
-        <Btn kind="pri" text={`Guardar en ${groupName(c)}`} disabled={!real.length} onPress={() => onSave(real)} style={{ flexGrow: 1 }} />
-        <Btn text="Volver" onPress={onBack} />
-      </Tools>
+      <Btn kind="pri" big text={`Guardar en ${groupName(c)}`} disabled={!real.length} onPress={() => onSave(real)} />
+      <Link text="Volver" onPress={onBack} />
     </>
   );
 }
@@ -365,35 +377,35 @@ function PlanReview({ plan }: { plan: Plan[] }) {
     <>
       <Title>{`Encontramos ${plural(plan.length, 'escuela', 'escuelas')}, ${plural(nc, 'curso', 'cursos')} y ${plural(ns, 'estudiante', 'estudiantes')}`}</Title>
       {plan.map(p => (
-        <View key={p.name}>
-          <H2 style={{ marginBottom: 4 }}>{p.name}</H2>
-          {p.courses.map(c => (
-            <Row
-              key={c.name + c.subject}
-              style={{ justifyContent: 'space-between', borderTopWidth: 1, borderColor: THEME.line, paddingVertical: 8 }}
-            >
-              <T style={{ flex: 1 }}>
-                {groupName(c)} {c.subject}
-              </T>
-              <T w="700">{c.students.length}</T>
-            </Row>
-          ))}
+        <View key={p.name} style={{ gap: 6 }}>
+          <H2>{p.name}</H2>
+          <Ruled>
+            {p.courses.map((c, i) => (
+              <Row
+                key={c.name + c.subject}
+                style={{ justifyContent: 'space-between', borderTopWidth: i ? 1 : 0, borderColor: THEME.line, padding: 14 }}
+              >
+                <T style={{ flex: 1 }}>
+                  {groupName(c)} {c.subject}
+                </T>
+                <T wide>{c.students.length}</T>
+              </Row>
+            ))}
+          </Ruled>
         </View>
       ))}
       <Small>Nada se guarda hasta que toques «Cargar todo».</Small>
-      <Tools>
-        <Btn
-          kind="pri"
-          text="Cargar todo"
-          style={{ flexGrow: 1 }}
-          onPress={() => {
-            const n = runImport(db, plan, now);
-            close();
-            toast(`Listo: ${plural(n, 'estudiante cargado', 'estudiantes cargados')}.`, true);
-          }}
-        />
-        <Btn text="Cancelar" onPress={close} />
-      </Tools>
+      <Btn
+        kind="pri"
+        big
+        text="Cargar todo"
+        onPress={() => {
+          const n = runImport(db, plan, now);
+          close();
+          toast(`Listo: ${plural(n, 'estudiante cargado', 'estudiantes cargados')}.`, true);
+        }}
+      />
+      <Link text="Cancelar" onPress={close} />
     </>
   );
 }

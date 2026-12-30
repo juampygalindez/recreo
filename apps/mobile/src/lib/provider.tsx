@@ -7,10 +7,9 @@ import { AssessmentForm } from '../forms/AssessmentForm.tsx';
 import { CourseForm } from '../forms/CourseForm.tsx';
 import { RosterForm } from '../forms/RosterForm.tsx';
 import { StudentCard } from '../forms/StudentCard.tsx';
-import { toRoom } from '../pages/Today.tsx';
 import { VoiceSheet } from '../voice/VoiceSheet.tsx';
 import { Sheet, Toast, type Notice } from '../ui/overlays.tsx';
-import { Context, courseUrl, type App } from './app.tsx';
+import { Context, courseUrl, toRoom, type App } from './app.tsx';
 import { forgetSchedule, schedule } from './notify.ts';
 import { leaveDemo, session, type Session } from './session.ts';
 
@@ -57,11 +56,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const s = useSyncExternalStore(session.subscribe, session.get),
     now = useClock(),
     count = useRef(0);
-  const [sheet, setSheet] = useState<{ node: ReactNode; n: number } | null>(null),
+  const [sheet, setSheet] = useState<{ node: ReactNode; n: number; bare: boolean; closing?: boolean } | null>(null),
     [notice, setNotice] = useState<Notice | null>(null);
   useNotices(s, now.today);
-  const show = useCallback((node: ReactNode) => setSheet({ node, n: ++count.current }), []),
-    close = useCallback(() => setSheet(null), []),
+  const show = useCallback((node: ReactNode, bare = false) => setSheet({ node, bare, n: ++count.current }), []),
+    close = useCallback(() => setSheet(x => x && { ...x, closing: true }), []),
     { db } = s;
   const app = useMemo<App>(() => {
     const undo = () => {
@@ -71,7 +70,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const toast = (text: string, back = false) =>
       setNotice({ n: ++count.current, text, ...(back ? { label: 'Deshacer', run: undo } : {}) });
     const open = (course: string, tab?: string, q?: Record<string, string>) => {
-      setSheet(null);
+      close();
       router.navigate(courseUrl(course, tab, q));
     };
     const act = (a: Action) => {
@@ -97,7 +96,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         case 'course':
           // The topics and the roll live in the class screen
           if (a.tab === 'lista') {
-            setSheet(null);
+            close();
             return router.navigate(toRoom(a.course, a.turn == null ? '' : 'lista', a.turn == null ? '' : String(a.turn)));
           }
           return open(a.course, a.tab, a.turn == null ? {} : { clase: String(a.turn) });
@@ -126,7 +125,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <Context value={app}>
       {children}
       {sheet ? (
-        <Sheet key={sheet.n} onClose={close} toast={toast}>
+        <Sheet key={sheet.n} bare={sheet.bare} closing={!!sheet.closing} onClose={close} onGone={() => setSheet(null)} toast={toast}>
           {sheet.node}
         </Sheet>
       ) : (

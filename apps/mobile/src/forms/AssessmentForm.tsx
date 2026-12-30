@@ -1,8 +1,9 @@
 import type { AssessmentKind } from '@recreo/core';
-import { currentTerm, deleteAssessment, kindOf, saveAssessment, schoolOf, shortDate, THEME } from '@recreo/core';
+import { currentTerm, deleteAssessment, kindOf, saveAssessment, schoolOf, shortDate } from '@recreo/core';
 import { useState } from 'react';
 import { useApp } from '../lib/app.tsx';
 import { Bad, Btn, DateField, Field, Row, Segmented, Small, Title, Tools } from '../ui/kit.tsx';
+import { THEME } from '../ui/theme.ts';
 
 export function AssessmentForm({ course, id, term: asked }: { course: string; id: string | null; term?: number }) {
   const { db, now, close, toast } = useApp(),
@@ -41,7 +42,7 @@ export function AssessmentForm({ course, id, term: asked }: { course: string; id
         onChangeText={setName}
         maxLength={40}
         autoFocus={!old}
-        placeholder={kind === 'tp' ? 'Por ejemplo, TP Cuento' : 'Por ejemplo, Prueba de fracciones'}
+        placeholder={kind === 'tp' ? 'Por ejemplo, TP Cuento' : 'Por ejemplo, Prueba del capítulo 3'}
         onSubmitEditing={save}
         returnKeyType="done"
       />
@@ -53,7 +54,7 @@ export function AssessmentForm({ course, id, term: asked }: { course: string; id
       </Small>
       {!!error && <Bad>{error}</Bad>}
       <Tools>
-        <Btn kind="pri" text="Guardar" onPress={save} style={{ flexGrow: 1 }} />
+        <Btn kind="pri" big text="Guardar" onPress={save} style={{ flexGrow: 1 }} />
         {old && (
           <Btn
             kind="danger-line"

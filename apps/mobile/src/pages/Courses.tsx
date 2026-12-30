@@ -1,50 +1,43 @@
-import type { C, E } from '@recreo/core';
+import type { C, E, Hit } from '@recreo/core';
 import {
-  groupName,
+  casualName,
   closed,
   courseName,
-  courses,
   coursesOf,
   currentTerm,
   fmt,
+  groupName,
   pendingWork,
-  plural,
   schools,
+  searchAll,
   shortDate,
   students,
-  THEME,
   weekdayShort,
 } from '@recreo/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { courseUrl, useApp, useDb } from '../lib/app.tsx';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { toRoom, useApp, useDb } from '../lib/app.tsx';
 import { AddCourses, CourseForm } from '../forms/CourseForm.tsx';
 import { FullImport } from '../forms/RosterForm.tsx';
 import { SchoolForm } from '../forms/SchoolForm.tsx';
-import { Screen } from '../ui/Frame.tsx';
-import { Btn, Card, FirstStep, H2, Head, IconBtn, Link, Row, Segmented, Small, Swatch, T, Tag, Tools } from '../ui/kit.tsx';
-import { SchoolMap } from '../ui/Maps.tsx';
-import { toRoom } from './Today.tsx';
+import { Big, Screen } from '../ui/Frame.tsx';
+import { Block, Btn, CourseTile, FirstStep, IconBtn, Input, Line, Link, s as kit, Small, T, Tools } from '../ui/kit.tsx';
+import { Face, SchoolDrawing } from '../ui/Maps.tsx';
+import { Press } from '../ui/motion.tsx';
+import { THEME } from '../ui/theme.ts';
 
+/** Where is that student, or that course: typed, or found by the school it belongs to. */
 export function Courses() {
   const db = useDb(),
     { show } = useApp(),
-    [view, setView] = useState<'map' | 'list'>('map'),
+    [query, setQuery] = useState(''),
     list = schools(db),
     add = () => show(<SchoolForm id={null} />),
     excel = () => show(<FullImport />);
-  return (
-    <Screen>
-      <Head
-        title="Mis cursos"
-        sub={
-          list.length
-            ? `${plural(list.length, 'escuela', 'escuelas')}, ${plural(courses(db).length, 'curso', 'cursos')}.${view === 'list' ? ' Acá agregás, editás y das de baja.' : ''}`
-            : 'Empezá por una escuela.'
-        }
-      />
-      {!list.length ? (
+  if (!list.length)
+    return (
+      <Screen field={<Big sub="Empezá por una escuela.">Cursos</Big>}>
         <FirstStep
           title="Todavía no hay nada cargado"
           text="Agregá una escuela a mano, o traé escuelas, cursos y estudiantes juntos en un Excel."
@@ -52,118 +45,195 @@ export function Courses() {
           <Btn kind="pri" icon="plus" text="Escuela" onPress={add} />
           <Btn icon="upload" text="Todo por Excel" onPress={excel} />
         </FirstStep>
+      </Screen>
+    );
+  return (
+    <Screen
+      field={
+        <>
+          <Big>Cursos</Big>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Input
+              style={{ flex: 1 }}
+              value={query}
+              onChangeText={setQuery}
+              returnKeyType="search"
+              accessibilityLabel="Buscar estudiante o curso"
+              placeholder="Buscar estudiante o curso"
+            />
+            {!!query && <IconBtn icon="close" label="Borrar la búsqueda" color="#fff" onPress={() => setQuery('')} />}
+          </View>
+        </>
+      }
+    >
+      {query.trim() ? (
+        <Results query={query} />
       ) : (
         <>
-          <View style={{ flexDirection: 'row' }}>
-            <Segmented<'map' | 'list'>
-              label="Cómo ver tus cursos"
-              value={view}
-              options={[
-                ['map', 'Mapa'],
-                ['list', 'Lista'],
-              ]}
-              onPick={setView}
-            />
-          </View>
-          {view === 'map' ? (
-            <SchoolMap list={list} onSchool={id => show(<SchoolForm id={id} />)} onCourse={c => router.navigate(toRoom(c.id))} />
-          ) : (
-            <>
-              {list.map(s => (
-                <School key={s.id} school={s} />
-              ))}
-              <Tools>
-                <Btn kind="pri" icon="plus" text="Escuela" onPress={add} style={{ flexGrow: 1 }} />
-                <Btn icon="upload" text="Todo por Excel" onPress={excel} style={{ flexGrow: 1 }} />
-              </Tools>
-            </>
-          )}
+          {list.map(x => (
+            <School key={x.id} school={x} list={list} />
+          ))}
+          <Tools>
+            <Btn icon="plus" text="Escuela" onPress={add} style={{ flexGrow: 1 }} />
+            <Btn icon="upload" text="Todo por Excel" onPress={excel} style={{ flexGrow: 1 }} />
+          </Tools>
         </>
       )}
     </Screen>
   );
 }
-function School({ school: s }: { school: E }) {
+function Results({ query }: { query: string }) {
   const db = useDb(),
-    { show, now } = useApp();
-  let k = 0;
-  s.terms.forEach((t, i) => {
-    if (t.from <= now.today) k = i;
-  });
-  const P = s.terms[k]!;
+    { act } = useApp(),
+    L: Hit[] = searchAll(db, query);
+  if (!L.length) return <T color={THEME.ink2}>No hay estudiantes ni cursos con «{query.trim()}».</T>;
   return (
-    <Card>
-      <Row style={{ alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <H2>{s.name}</H2>
-          <Small>
-            {s.place && `${s.place}. `}Escala {s.min} a {s.max}, aprueba con {fmt(s.pass)}. El {P.name}{' '}
-            {P.to < now.today ? 'cerró' : 'cierra'} el {shortDate(P.to)}.
-          </Small>
-        </View>
-        <IconBtn icon="pencil" label={`Editar ${s.name}`} onPress={() => show(<SchoolForm id={s.id} />)} />
-      </Row>
-      <View>
-        {coursesOf(db, s.id).map(c => (
-          <CourseRow key={c.id} course={c} />
-        ))}
-      </View>
-      <Link icon="plus" text="Agregar cursos" onPress={() => show(<AddCourses school={s} />)} />
-    </Card>
+    <Block title="Resultados">
+      {L.map(({ course: c, student: p }, i) =>
+        p ? (
+          <Line
+            key={`${p.id}/${c.id}`}
+            top={i > 0}
+            label={`${casualName(p)}, ${courseName(c)}`}
+            onPress={() => act({ do: 'student', student: p.id, course: c.id })}
+          >
+            <Face id={p.id} size={40} />
+            <View style={{ flex: 1 }}>
+              <T w="600">{casualName(p)}</T>
+              <Small>{courseName(c)}</Small>
+            </View>
+          </Line>
+        ) : (
+          <Line key={c.id} top={i > 0} label={`Curso ${courseName(c)}`} onPress={() => router.navigate(toRoom(c.id))}>
+            <CourseTile name={c.name} color={c.color} size={40} />
+            <View style={{ flex: 1 }}>
+              <T w="600">{groupName(c)}</T>
+              <Small>{c.subject}</Small>
+            </View>
+          </Line>
+        ),
+      )}
+    </Block>
   );
 }
-function CourseRow({ course: c }: { course: C }) {
+/** One school: its courses as cards of the pack, or as a list to change them. */
+function School({ school: x, list }: { school: E; list: E[] }) {
   const db = useDb(),
-    { show, act, now } = useApp(),
-    n = students(db, c).length,
-    todo = pendingWork(db, c, now),
-    done = closed(db, c.id, currentTerm(db, c, now)),
-    when = c.slots.map(x => `${weekdayShort(x.day).toLowerCase()} ${x.from.replace(/^0/, '')}`).join(', '),
-    edit = () => show(<CourseForm id={c.id} />);
+    { show, now } = useApp(),
+    [editing, setEditing] = useState(false),
+    { width, fontScale } = useWindowDimensions(),
+    per = width >= 340 && fontScale < 1.4 ? 3 : 2,
+    // The page and the block leave 56 points at the sides
+    size = Math.min(88, Math.floor((width - 52) / per) - 14),
+    L = coursesOf(db, x.id);
+  let k = 0;
+  x.terms.forEach((t, i) => {
+    if (t.from <= now.today) k = i;
+  });
+  const term = x.terms[k]!;
   return (
-    <View style={{ borderTopWidth: 1, borderColor: THEME.line, paddingTop: 10 }}>
-      <Row style={{ gap: 4, alignItems: 'flex-start' }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${courseName(c)}${done ? ', notas confirmadas' : todo ? `, ${todo} por completar` : ''}`}
-          onPress={() => router.navigate(courseUrl(c.id))}
-          style={({ pressed }) => ({
-            flex: 1,
-            minHeight: 48,
-            flexDirection: 'row',
-            gap: 10,
-            borderRadius: 8,
-            backgroundColor: pressed ? THEME.sea2 : 'transparent',
-          })}
-        >
-          <View style={{ height: 24, justifyContent: 'center' }}>
-            <Swatch color={c.color} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <T size={17} w="700">
-              {groupName(c)}
-            </T>
-            <T>{c.subject}</T>
-            {!!when && <Small>{when}</Small>}
-          </View>
-        </Pressable>
-        <IconBtn icon="pencil" label={`Editar ${courseName(c)}`} onPress={edit} />
-      </Row>
-      <Row style={{ paddingLeft: 22, flexWrap: 'wrap', columnGap: 16, rowGap: 0 }}>
-        {n ? (
-          <Link text={plural(n, 'estudiante', 'estudiantes')} onPress={() => router.navigate(courseUrl(c.id, 'gente'))} />
-        ) : (
-          <Btn kind="warn" text="Cargar lista" onPress={() => act({ do: 'roster', course: c.id })} style={{ marginTop: 6 }} />
-        )}
-        {!when && <Link text="Poner horario" onPress={edit} />}
-        <View style={{ paddingVertical: 4, maxWidth: '100%' }}>
-          {done ? (
-            <Tag mood="good" icon="check" text="Notas confirmadas" />
-          ) : (
-            todo > 0 && <Tag mood="warn" icon="alert" text={`${todo} por completar`} />
-          )}
+    <View style={[kit.list, { borderTopWidth: 0 }]}>
+      <View style={s.head}>
+        <SchoolDrawing list={list} id={x.id} width={72} />
+        <View style={{ flex: 1 }}>
+          <T w="700" size={18} accessibilityRole="header">
+            {x.name}
+          </T>
+          {!!x.place && <Small>{x.place}</Small>}
         </View>
-      </Row>
+        <IconBtn icon="pencil" label={`Editar ${x.name}`} onPress={() => show(<SchoolForm id={x.id} />)} />
+      </View>
+      {editing ? (
+        <>
+          <Small style={s.side}>
+            Escala {x.min} a {x.max}, aprueba con {fmt(x.pass)}. El {term.name} {term.to < now.today ? 'cerró' : 'cierra'} el{' '}
+            {shortDate(term.to)}.
+          </Small>
+          {L.map(c => (
+            <EditLine key={c.id} course={c} />
+          ))}
+        </>
+      ) : (
+        !!L.length && (
+          <View style={s.grid}>
+            {L.map(c => (
+              <Tile key={c.id} course={c} size={size} share={100 / per} />
+            ))}
+          </View>
+        )
+      )}
+      <View style={s.foot}>
+        {(editing || !L.length) && <Link icon="plus" text="Agregar cursos" onPress={() => show(<AddCourses school={x} />)} />}
+        {!!L.length && (
+          <Link
+            text={editing ? 'Listo' : 'Editar cursos'}
+            accessibilityLabel={editing ? `Terminar de editar ${x.name}` : `Editar cursos de ${x.name}`}
+            onPress={() => setEditing(!editing)}
+          />
+        )}
+      </View>
     </View>
   );
 }
+function Tile({ course: c, size, share }: { course: C; size: number; share: number }) {
+  const db = useDb(),
+    { now } = useApp(),
+    empty = !students(db, c).length,
+    todo = closed(db, c.id, currentTerm(db, c, now)) ? 0 : pendingWork(db, c, now),
+    word = empty ? 'Sin lista' : todo > 0 ? `Falta completar ${todo}` : '';
+  return (
+    <Press
+      accessibilityLabel={`${courseName(c)}${word ? `, ${word.toLowerCase()}` : ''}`}
+      onPress={() => router.navigate(toRoom(c.id))}
+      give={0.94}
+      style={[s.tile, { width: `${share}%` }]}
+      down={{ backgroundColor: THEME.ground }}
+    >
+      <CourseTile name={c.name} color={c.color} size={size} />
+      <T narrow size={15} center numberOfLines={2} maxFontSizeMultiplier={1.3}>
+        {c.subject}
+      </T>
+      {!!word && (
+        <T narrow size={13.5} center color={THEME.amber} maxFontSizeMultiplier={1.3}>
+          {word}
+        </T>
+      )}
+    </Press>
+  );
+}
+function EditLine({ course: c }: { course: C }) {
+  const db = useDb(),
+    { show, now } = useApp(),
+    when = c.slots.map(x => `${weekdayShort(x.day).toLowerCase()} ${x.from.replace(/^0/, '')}`).join(', '),
+    state = [
+      when || 'Sin horario',
+      !students(db, c).length && 'sin estudiantes',
+      closed(db, c.id, currentTerm(db, c, now)) && 'notas confirmadas',
+    ]
+      .filter(Boolean)
+      .join(', ');
+  return (
+    <Line top label={`Editar ${courseName(c)}. ${state}`} onPress={() => show(<CourseForm id={c.id} />)}>
+      <CourseTile name={c.name} color={c.color} size={36} />
+      <View style={{ flex: 1 }}>
+        <T w="600">{c.subject}</T>
+        <Small>{state}</Small>
+      </View>
+    </Line>
+  );
+}
+const s = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8, paddingRight: 6 },
+  side: { paddingHorizontal: 10, paddingVertical: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 4, paddingTop: 8 },
+  tile: { alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 3, borderRadius: 16 },
+  foot: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: 16,
+    paddingLeft: 10,
+    paddingRight: 16,
+    paddingBottom: 6,
+  },
+});

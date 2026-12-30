@@ -1,24 +1,12 @@
 import type { C, E, S } from '@recreo/core';
-import {
-  attendance,
-  badge,
-  courseName,
-  coursesOf,
-  fmt1,
-  fullName,
-  hash,
-  legend,
-  PALETTE,
-  students,
-  studentState,
-  THEME,
-} from '@recreo/core';
-import { classroom, district, PERSON, person, school, SCHOOL, seats, type PersonSpec } from '@recreo/drawings';
+import { attendance, badge, courseName, coursesOf, fmt1, fullName, hash, students, studentState } from '@recreo/core';
+import { classroom, PERSON, person, school, SCHOOL, seats, type PersonSpec } from '@recreo/drawings';
 import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
-import { Icon, T, tone } from './kit.tsx';
+import { Icon, T } from './kit.tsx';
 import { Drawing, Stage } from './Stage.tsx';
+import { THEME, tone } from './theme.ts';
 
 export const Building = memo(function Building({
   kind,
@@ -45,7 +33,7 @@ export function SchoolDrawing({ list, id, width }: { list: E[]; id: string; widt
         list.findIndex(x => x.id === id),
       )}
       people={L.some(c => students(db, c).length > 0)}
-      colors={[...new Set(L.map(c => PALETTE[c.color].edge))].join(' ')}
+      colors={[...new Set(L.map(c => tone(c.color).edge))].join(' ')}
       width={width}
     />
   );
@@ -72,112 +60,15 @@ const clothes = (id: string) => CLOTHES[Math.floor(hash([...id].reduce((n, c) =>
 export const Face = memo(function Face({ id, size, shirt }: { id: string; size: number; shirt?: string }) {
   const of = useMemo(() => person({ id, shirt: shirt ?? clothes(id), state: '' }), [id, shirt]);
   return (
-    <View style={{ width: size, height: size, borderRadius: size, overflow: 'hidden', backgroundColor: THEME.sea2 }}>
+    <View style={{ width: size, height: size, borderRadius: size, overflow: 'hidden', backgroundColor: THEME.ground2 }}>
       <Drawing of={of} x={24} y={7} w={52} h={52} width={size} />
     </View>
   );
 });
 
-/** The schools as a neighbourhood: a building in every row, and its courses beside it. */
-export function SchoolMap({ list, onSchool, onCourse }: { list: E[]; onSchool?: (id: string) => void; onCourse(c: C): void }) {
-  const db = useDb(),
-    wide = useWindowDimensions().width >= 380,
-    // Lines of courses under a name of two lines: two side by side only where short names fit
-    lines = Math.max(
-      0,
-      ...list.map(x => {
-        const L = coursesOf(db, x.id);
-        return wide && L.every(c => c.name.length < 6 && L.filter(y => y.name === c.name).length === 1)
-          ? Math.ceil(L.length / 2)
-          : L.length;
-      }),
-    ),
-    row = Math.max(196, 114 + lines * 48),
-    places = useRef<ReturnType<typeof district>['beside']>([]);
-  return (
-    <Stage
-      items={list}
-      height={list.length ? 24 + list.length * row : 230}
-      signature={`${list.length} ${row}`}
-      plan={w => {
-        const d = district(list.length, w, row);
-        places.current = d.beside;
-        return d;
-      }}
-      label="Tus escuelas"
-      empty={
-        <View style={s.here}>
-          <T w="700" center>
-            Acá va tu primera escuela
-          </T>
-        </View>
-      }
-    >
-      {(x, at, i) => {
-        const L = coursesOf(db, x.id),
-          b = places.current[i]!;
-        return (
-          <View key={x.id} style={StyleSheet.absoluteFill} pointerEvents="box-none">
-            <Pressable
-              disabled={!onSchool}
-              onPress={() => onSchool?.(x.id)}
-              accessibilityRole="button"
-              accessibilityLabel={x.name}
-              style={({ pressed }) => [{ position: 'absolute', left: at.x, top: at.y }, pressed && { opacity: 0.75 }]}
-            >
-              <SchoolDrawing list={list} id={x.id} width={at.w} />
-            </Pressable>
-            <View
-              pointerEvents="box-none"
-              style={{ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, justifyContent: 'center', gap: 8 }}
-            >
-              <View pointerEvents="none">
-                <T w="700" numberOfLines={2} maxFontSizeMultiplier={1.2}>
-                  {x.name}
-                </T>
-                {!!x.place && (
-                  <T size={13} color={THEME.ink2} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                    {x.place}
-                  </T>
-                )}
-              </View>
-              <View style={s.rooms} pointerEvents="box-none">
-                {L.map(c => {
-                  const empty = !students(db, c).length,
-                    twin = L.some(y => y !== c && y.name === c.name);
-                  return (
-                    <Pressable
-                      key={c.id}
-                      onPress={() => onCourse(c)}
-                      accessibilityRole="button"
-                      accessibilityLabel={courseName(c) + (empty ? ', cargar lista' : '')}
-                      style={({ pressed }) => [s.room, pressed && { backgroundColor: tone(c.color).fill }]}
-                    >
-                      <View style={{ width: 8, height: 8, borderRadius: 8, backgroundColor: tone(c.color).edge }} />
-                      <T w="600" size={14} maxFontSizeMultiplier={1.15} numberOfLines={1}>
-                        {c.name}
-                        {twin ? ` ${c.subject.slice(0, 3)}.` : ''}
-                      </T>
-                      {empty && <Icon name="plus" size={14} color={THEME.ink2} />}
-                    </Pressable>
-                  );
-                })}
-                {!L.length && (
-                  <T size={14} color={THEME.ink2}>
-                    Sin cursos todavía
-                  </T>
-                )}
-              </View>
-            </View>
-          </View>
-        );
-      }}
-    </Stage>
-  );
-}
 const STATE = { A: 'ausente', T: 'tarde' } as const;
 export const LEVEL = { n1: THEME.n1, n2: THEME.n2, n3: THEME.n3, n4: THEME.n4, none: '#ffffff', bad: '#ffffff' };
-const NARROW = 'Asap Condensed';
+const NARROW = 'Archivo Condensed';
 interface Sign {
   /** Short text under the name. */
   text: string;
@@ -212,7 +103,7 @@ export function ClassMap({
   const db = useDb(),
     { now } = useApp(),
     st = students(db, c),
-    { fill, edge } = PALETTE[c.color],
+    { fill, edge } = tone(c.color),
     card = 42;
   const sign = (p: S): Sign & { shirt: string; state: '' | 'A' | 'T' } => {
     if (show === 'roll') {
@@ -298,25 +189,6 @@ export function ClassMap({
     </Stage>
   );
 }
-export function Legend({ course, marks }: { course: C; marks: string }) {
-  const db = useDb(),
-    { now } = useApp();
-  return (
-    <View style={s.legend}>
-      {legend(db, course, marks, now).map(r => (
-        <View key={r.level} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View style={{ width: 12, height: 12, borderRadius: 4, backgroundColor: LEVEL[r.level] }} />
-          <T size={14}>
-            {r.text}:{' '}
-            <T size={14} w="700">
-              {r.count}
-            </T>
-          </T>
-        </View>
-      ))}
-    </View>
-  );
-}
 /** What the signs of the 'state' view mean, only for those that are on screen. */
 export function StateLegend({ course: c }: { course: C }) {
   const db = useDb(),
@@ -355,26 +227,6 @@ export function StateLegend({ course: c }: { course: C }) {
   );
 }
 const s = StyleSheet.create({
-  here: {
-    position: 'absolute',
-    alignSelf: 'center',
-    top: '34%',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-  },
-  rooms: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  room: {
-    minHeight: 42,
-    minWidth: 62,
-    paddingHorizontal: 11,
-    borderRadius: 12,
-    backgroundColor: '#fff',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   pupil: { position: 'absolute', alignItems: 'center' },
   alert: {
     position: 'absolute',

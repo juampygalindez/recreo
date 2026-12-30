@@ -1,10 +1,8 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useDb } from '../../src/lib/app.tsx';
-import { Lost } from '../../src/pages/Lost.tsx';
-import { Room } from '../../src/pages/Today.tsx';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { toRoom } from '../../src/lib/app.tsx';
 
-export default function RoomScreen() {
-  const { id, ver, clase } = useLocalSearchParams<{ id: string; ver?: string; clase?: string }>(),
-    course = useDb().get('course', id);
-  return course ? <Room course={course} ver={ver || undefined} clase={clase} /> : <Lost />;
+/** The class used to have its own screen: old links still arrive. */
+export default function OldRoom() {
+  const { id, ver, clase } = useLocalSearchParams<{ id: string; ver?: string; clase?: string }>();
+  return <Redirect href={toRoom(id, ver, clase)} />;
 }

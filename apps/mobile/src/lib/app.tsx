@@ -4,7 +4,8 @@ import type { Session } from './session.ts';
 
 export interface App extends Session {
   now: Now;
-  show(node: ReactNode): void;
+  /** `bare` leaves the scrolling to the sheet itself. */
+  show(node: ReactNode, bare?: boolean): void;
   close(): void;
   /** `undo` offers to take the last change back. */
   toast(text: string, undo?: boolean): void;
@@ -29,3 +30,6 @@ export const courseUrl = (course: string, tab = 'notas', q: Record<string, strin
   pathname: '/curso/[id]' as const,
   params: { id: course, tab, ...q },
 });
+/** The class itself: what was seen, what is noted today, the roll. */
+export const toRoom = (course: string, ver = '', clase = '') =>
+  courseUrl(course, 'clase', { ...(ver ? { ver } : {}), ...(clase ? { clase } : {}) });
