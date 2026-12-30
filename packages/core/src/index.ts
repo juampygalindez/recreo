@@ -11,4 +11,6 @@ export * from './demo.ts';
 export * from './account.ts';
 export * from './icons.ts';
 export * from './watch.ts';
+export * from './search.ts';
 export * from './voice.ts';
+export * from './insights.ts';

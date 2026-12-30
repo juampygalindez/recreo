@@ -1,7 +1,7 @@
 import type { Color, Tables } from './model.ts';
 import { attendanceId, closeKey, dayId, markId } from './model.ts';
 import { addDays, daysBetween, weekday } from './dates.ts';
-import { noteKind } from './events.ts';
+import { EVENTS, noteKind } from './events.ts';
 import { Store } from './store.ts';
 import { fmt, hash, mean, parseMark } from './text.ts';
 import type { Now } from './queries.ts';
@@ -342,6 +342,22 @@ export function demoStore(now: Now): Store {
     notes.forEach(([student, d, text], i) => {
       const kind = noteKind(text);
       w.put('note', 'n' + i, { student, date: day(d), text, ...(kind ? { kind } : {}) });
+    });
+    // Two months of class, so that the example has what to count
+    COURSES.forEach((c, k) => {
+      if (c.group) return;
+      for (let week = 1; week < 8; week++)
+        for (let i = 0; i < c.n; i++) {
+          const h = hash(i, week, 91 + k),
+            kind = h > 0.97 ? 'extra' : h > 0.84 ? 'good' : h < 0.015 ? 'conduct' : h < 0.04 ? 'missing' : h < 0.05 ? 'help' : null;
+          if (kind)
+            w.put('note', `w${k}.${week}.${i}`, {
+              student: `${c.id}-${i}`,
+              date: addDays(now.today, -7 * week),
+              text: EVENTS[kind].text,
+              kind,
+            });
+        }
     });
     const rem: Tables['reminder'][] = [
       { date: '2026-11-19', title: 'Entregar planificación a dirección', school: 'e14', remind: 3 },

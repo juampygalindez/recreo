@@ -40,13 +40,21 @@ export function noteKind(text: string): NoteKind | undefined {
   return undefined;
 }
 /** The row of an observation, the same from a touch, a sentence or the student's card. */
-export function putNote(w: Writer, student: string, date: string, text: string, kind = noteKind(text)) {
-  w.put('note', newId(), { student, date, text: clean(text, 600), ...(kind ? { kind } : {}) });
+export function putNote(w: Writer, student: string, date: string, text: string, kind = noteKind(text)): string {
+  const id = newId();
+  w.put('note', id, { student, date, text: clean(text, 600), ...(kind ? { kind } : {}) });
+  return id;
 }
-/** The same event for one or several students, as one change. */
-export function logEvent(db: Store, who: string[], kind: NoteKind, now: Now, text = '') {
-  if (who.length) db.tx(w => who.forEach(id => putNote(w, id, now.today, clean(text, 600) || EVENTS[kind].text, kind)));
+/** The same event for one or several students, as one change. Returns the notes it wrote. */
+export function logEvent(db: Store, who: string[], kind: NoteKind, now: Now, text = ''): string[] {
+  if (!who.length) return [];
+  return db.tx(w => who.map(id => putNote(w, id, now.today, clean(text, 600) || EVENTS[kind].text, kind)));
 }
+/** Other words for a note. It stays the kind of event it was. */
+export const editNote = (db: Store, id: string, text: string) => {
+  const t = clean(text, 600);
+  if (t) db.tx(w => w.patch('note', id, { text: t }));
+};
 export type Tally = Record<NoteKind, number>;
 export function tally(db: Store, student: string, from = ''): Tally {
   const n: Tally = { good: 0, extra: 0, missing: 0, conduct: 0, help: 0 };

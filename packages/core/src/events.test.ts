@@ -59,3 +59,13 @@ test('a dictated note is saved with its kind', () => {
   r.saveVoice(db, r.parseVoice(db, 'Juan Pérez se portó mal durante la clase', c.id, now).items);
   expect(r.notesOf(db, juan.id)[0]?.kind).toBe('conduct');
 });
+
+test('a detail added later changes the words, not the kind, and is one undo', () => {
+  const { db, juan } = room(),
+    [id] = r.logEvent(db, [juan.id], 'good', now);
+  r.editNote(db, id!, 'No entregó la carpeta pero expuso muy bien');
+  expect(r.notesOf(db, juan.id)[0]).toMatchObject({ kind: 'good', text: 'No entregó la carpeta pero expuso muy bien' });
+  r.editNote(db, id!, '  ');
+  db.undo();
+  expect(r.notesOf(db, juan.id)[0]).toMatchObject({ kind: 'good', text: 'Participó en clase' });
+});
