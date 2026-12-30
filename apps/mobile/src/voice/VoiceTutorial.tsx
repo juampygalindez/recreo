@@ -43,7 +43,7 @@ export function VoiceTutorial({ names, onTry, onSkip }: { names: S[]; onTry(): v
             <Say text={`${a} ocho, perdón, nueve`} becomes="Una nota, corregida" />
             <Say text="Los demás siete" becomes="Nota para quienes no tienen" />
             <Say text="Hoy vimos el capítulo 3" becomes="El tema de la clase" />
-            <Say text={`${c} no trajo la carpeta`} becomes="Una observación" />
+            <Say text={`${b} trabajó, ${c} no trabajó`} becomes="El trabajo del día" />
             <Say text="Recordame corregir el viernes" becomes="Un aviso" />
           </View>
         </>

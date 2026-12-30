@@ -11,6 +11,7 @@ import {
   parseVoice,
   plural,
   saveVoice,
+  shortDate,
   students,
   voiceHints,
 } from '@recreo/core';
@@ -38,12 +39,41 @@ const keptIn = (db: Store) => {
 /** Position and words, so that taking one away never hides a different one after an edit. */
 const same = (x: VoiceItem) => `${x.key}|${x.kind}|${x.said}`;
 
+/** The sign of the day or the state of a content, drawn like the mark of an event. */
+function SignMark({ sign }: { sign: VoiceItem['sign'] }) {
+  const icon = ({ plus: 'plus', minus: 'minus', done: 'check', todo: 'flag', none: 'pencil' } as const)[
+    sign as 'plus' | 'minus' | 'done' | 'todo' | 'none'
+  ];
+  return (
+    <View style={s.sign}>
+      {icon ? (
+        <Icon name={icon} size={18} color={THEME.blue} />
+      ) : (
+        <T size={16} w="700" color={THEME.blue}>
+          P
+        </T>
+      )}
+    </View>
+  );
+}
+
 /** One line of what will be written, with its value large enough to check at a glance. */
-function Item({ item, course, onRemove, onPick }: { item: VoiceItem; course: C | null; onRemove(): void; onPick(student: string): void }) {
-  const { kind, student, problem } = item,
+function Item({
+  item,
+  course,
+  onRemove,
+  onPick,
+}: {
+  item: VoiceItem;
+  course: C | null;
+  onRemove(): void;
+  onPick(key: string, value: string): void;
+}) {
+  const { kind, student, problem, choices, choiceKey, date } = item,
     note = kind === 'note' ? noteKind(item.detail) : undefined,
-    // Marks and the roll come as "who: what"
-    cut = kind === 'mark' || kind === 'absent' || kind === 'late' ? item.title.lastIndexOf(': ') : -1;
+    signed = kind === 'work' || kind === 'content',
+    // Marks, the roll, the daily record and contents come as "who: what"
+    cut = signed || kind === 'mark' || kind === 'absent' || kind === 'late' ? item.title.lastIndexOf(': ') : -1;
   let who = item.title,
     value = item.detail,
     more = '';
@@ -71,11 +101,17 @@ function Item({ item, course, onRemove, onPick }: { item: VoiceItem; course: C |
           </T>
           <View style={s.value}>
             {kind === 'note' && <KindMark kind={note} size={30} />}
+            {signed && <SignMark sign={item.sign} />}
             <T size={figure ? 30 : 20} w="700" wide={figure} style={{ flexShrink: 1 }}>
               {value}
             </T>
           </View>
           {!!more && <Small color={problem ? THEME.blue : THEME.ink2}>{more}</Small>}
+          {!!date && course && (
+            <Small color={THEME.blue}>
+              {groupName(course)} {course.subject}, {shortDate(date)}
+            </Small>
+          )}
           {!!problem && <Small color={THEME.blue}>{problem}</Small>}
         </View>
         <IconBtn icon="close" label={`Quitar ${item.title}`} onPress={onRemove} />
@@ -83,7 +119,14 @@ function Item({ item, course, onRemove, onPick }: { item: VoiceItem; course: C |
       {!student && item.options && (
         <View style={s.options}>
           {item.options.map(o => (
-            <Choice key={o.id} text={casualName(o)} onPress={() => onPick(o.id)} />
+            <Choice key={o.id} text={casualName(o)} onPress={() => onPick(item.key, o.id)} />
+          ))}
+        </View>
+      )}
+      {problem && choices && choiceKey && (
+        <View style={s.options}>
+          {choices.map(([id, name]) => (
+            <Choice key={id} text={name} onPress={() => onPick(choiceKey, id)} />
           ))}
         </View>
       )}
@@ -283,7 +326,7 @@ export function VoiceSheet({ course }: { course: string | null }) {
       item={x}
       course={c}
       onRemove={() => setRemoved(r => [...r, same(x)])}
-      onPick={student => setPicks(p => ({ ...p, [x.key]: student }))}
+      onPick={(key, value) => setPicks(p => ({ ...p, [key]: value }))}
     />
   );
 
@@ -308,7 +351,7 @@ export function VoiceSheet({ course }: { course: string | null }) {
         <View>
           <Small style={{ paddingBottom: 8 }}>Podés decir, por ejemplo</Small>
           <Say text={`${a} ocho, ${b} siete y medio`} />
-          <Say text={`${b} no trajo la carpeta`} />
+          <Say text={`${a} trabajó, ${b} no trabajó`} />
           <Say text="Hoy vimos el capítulo 3" />
         </View>
       )}
@@ -436,6 +479,7 @@ const s = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   words: { flex: 1, gap: 2 },
   value: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sign: { width: 30, height: 30, borderRadius: 30, backgroundColor: THEME.blueSoft, alignItems: 'center', justifyContent: 'center' },
   mark: { width: 48, height: 48, borderRadius: 24, backgroundColor: THEME.ground2, alignItems: 'center', justifyContent: 'center' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: {

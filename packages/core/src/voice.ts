@@ -2,8 +2,9 @@
  * A spoken or typed note turned into things to save. Speech recognizers give lowercase words with little or no
  * punctuation, so the text is cut by student names and keywords. Nothing is written until `saveVoice`.
  */
-import type { AssessmentKind } from './model.ts';
-import { attendanceId, dayId, markId, newId, rollId } from './model.ts';
+import type { AssessmentKind, Content, Reached, With } from './model.ts';
+import { attendanceId, dayId, markId, newId, progressId, rollId } from './model.ts';
+import { contents, reached, REACHED_WORDS } from './contents.ts';
 import { addDays, monthDays, shortDate, weekday } from './dates.ts';
 import type { A, C, Now, S } from './queries.ts';
 import {
@@ -28,8 +29,10 @@ import type { Store, Writer } from './store.ts';
 import { clean, fmt, norm, parseMark, plural } from './text.ts';
 import { putNote } from './events.ts';
 import { previousClassDate } from './watch.ts';
+import type { Cat } from './work.ts';
+import { categories, category, CATEGORIES, dailyOf, putDaily, turnOf as dayTurn, unsigned } from './work.ts';
 
-export type VoiceKind = 'mark' | 'topic' | 'note' | 'absent' | 'late' | 'present' | 'assessment' | 'reminder';
+export type VoiceKind = 'mark' | 'topic' | 'note' | 'work' | 'absent' | 'late' | 'present' | 'content' | 'assessment' | 'reminder';
 export interface VoiceItem {
   /** Stable while the text does not change. It is what `picks` answers to. */
   key: string;
@@ -42,6 +45,13 @@ export interface VoiceItem {
   title: string;
   detail: string;
   problem?: string;
+  /** The day it is written to, when it is not today. */
+  date?: string;
+  /** What it could be, as id and name, when the words fit more than one content. `choiceKey` is what `picks` answers to. */
+  choices?: [string, string][];
+  choiceKey?: string;
+  /** How it is drawn: the sign of a category, or the state of a content. */
+  sign?: Cat['sign'] | Reached;
   /** Missing while there is a problem. */
   write?: (w: Writer) => void;
 }
@@ -237,7 +247,11 @@ function nameAt(T: Tok[], i: number, R: Who[]): Name | null {
 const named_ = new WeakMap<Tok[], Map<number, Name | null>>();
 function findName(T: Tok[], i: number, R: Who[]): Name | null {
   // "Uma" is almost always written down as "una"
-  if (T[i]?.n === 'una' && (T[i + 1]?.n === 'no' || (quantity(T, i + 1) && !['a', 'para'].includes(T[quantity(T, i + 1)!.end]?.n ?? '')))) {
+  const worked_ = T[i + 1]?.n === 'trabajo' && /ó/i.test(T[i + 1]!.raw);
+  if (
+    T[i]?.n === 'una' &&
+    (worked_ || T[i + 1]?.n === 'no' || (quantity(T, i + 1) && !['a', 'para'].includes(T[quantity(T, i + 1)!.end]?.n ?? '')))
+  ) {
     const as = [...T];
     as[i] = { ...T[i]!, n: 'uma' };
     return findName(as, i, R);
@@ -526,6 +540,143 @@ function missedAt(T: Tok[], j: number): number | null {
   return /^(vino|vinieron|estuvo|hizo|hicieron|rindio|rindieron)$/.test(n(k)) && evalAt(k + 1) ? k + 1 : null;
 }
 
+// ---- the daily record ----
+/** "bruno faltó con justificación": where the words end when the absence is a justified one. */
+function justifiedAt(T: Tok[], j: number): number | null {
+  const m =
+    /^((hoy|tambien|estuvo|estuvieron|esta) )*(((ausentes?|falto|faltaron|falta|no vino|no vinieron|no estuvo|no asistio)( hoy| a clase)?( pero| y)? (justificad[oa]s?|con (la |una )?falta justificada|(con|trajo|trajeron) (el |un |la )?(certificado|justificativo|justificacion)( medico)?))|((tiene|tienen|con) )?(la |una )?(falta|ausencia|inasistencia) justificada|justifico (la|su) (falta|inasistencia))(?= |$)/.exec(
+      T.slice(j, j + 12)
+        .map(t => t.n)
+        .join(' '),
+    );
+  return m ? j + m[0].split(' ').length : null;
+}
+/** A day that already was, said for what was done in it: "ayer", "el lunes", "la clase pasada". */
+function pastAt(T: Tok[], j: number, today: string, last: () => string | null): When | null {
+  const n = (k: number) => T[k]?.n ?? '';
+  if (n(j) === 'ayer') return { date: addDays(today, -1), end: j + 1 };
+  if (n(j) === 'anteayer') return { date: addDays(today, -2), end: j + 1 };
+  const k = j + +(n(j) === 'en');
+  if (n(k) === 'la' && n(k + 1) === 'clase' && /^(pasada|anterior)$/.test(n(k + 2))) {
+    const date = last();
+    return date ? { date, end: k + 3 } : null;
+  }
+  const day = n(j) === 'el' ? WEEKDAYS.indexOf(n(j + 1)) : -1;
+  if (day < 0 || integer(T, j + 2) || n(j + 2) === 'que') return null;
+  return { date: addDays(today, -((weekday(today) - day + 7) % 7 || 7)), end: j + (n(j + 2) === 'pasado' ? 3 : 2) };
+}
+const PART =
+    /^(a medias|medias|a media maquina|muy poco|muy poquito|un poco|un poquito|poco|poquito|mas o menos|parcialmente|a ratos)(?= |$)/,
+  PRAISE = /^(muy muy bien|muy bien|re bien|excelente|barbaro|un monton|genial|perfecto|espectacular|impecable)(?= |$)/,
+  PLAIN =
+    /^(bien|mucho|bastante|joya|(en )?(toda la (clase|hora)|todo el (modulo|rato|tiempo))|en la clase|en clase|los dos|ambos|todos|todas)(?= |$)/,
+  /** Said after the verb, these leave no sign to put. */
+  UNSURE = /^(mal|muy mal|menos|mas|casi|tanto|demasiado|lo suficiente)(?= |$)/;
+/** Said before the verb or the name, nothing was affirmed. */
+const DOUBT = /(^| )(creo|capaz|quizas?|tal vez|parece|ojala|no se si|casi)( |$)/;
+interface Done {
+  v: string;
+  end: number;
+  /** The words say more than the sign: they stay as a note as well. */
+  praise: boolean;
+  doubt: boolean;
+}
+/** "no trabajó", "trabajaron a medias", "trajo material": how somebody worked, told from `j`. */
+function workAt(T: Tok[], j: number, cats: Cat[], team = false): Done | null {
+  const n = (k: number) => T[k]?.n ?? '',
+    from = (k: number) =>
+      T.slice(k, k + 5)
+        .map(t => t.n)
+        .join(' ');
+  let k = j,
+    neg = false,
+    doubt = false;
+  for (;;) {
+    const unsure = /^(creo que|me parece que|parece que|no se si|capaz que|capaz|quizas?|tal vez|casi)(?= |$)/.exec(from(k));
+    if (unsure) {
+      doubt = true;
+      k += unsure[0].split(' ').length;
+    } else if (/^(hoy|tambien|ya|si|ayer|anteayer|estuvo|estuvieron)$/.test(n(k))) k++;
+    else break;
+  }
+  // The teacher's own words first: one may begin with "no"
+  for (const c of cats) {
+    if (CATEGORIES[c.id as keyof typeof CATEGORIES]?.name === c.name) continue;
+    const words = norm(c.name).split(/\s+/),
+      said = words.every((w, i) => {
+        const t = n(k + i);
+        return t === w || (!i && (w === 'trajo' ? t === 'trajeron' : w.endsWith('o') && t === `${w.slice(0, -1)}aron`));
+      });
+    if (said) return { v: c.id, end: k + words.length, praise: false, doubt };
+  }
+  while (/^(no|tampoco|nunca)$/.test(n(k))) [neg, k] = [true, k + 1];
+  while (/^(estuvo|estuvieron|hoy)$/.test(n(k))) k++;
+  if (!/^(trabajo|trabajaron|trabajando)$/.test(n(k))) return null;
+  // "el trabajo", "trabajo práctico", "trabajo de fábulas" are things
+  const noun =
+    n(k) === 'trabajo' && (n(k + 1) === 'practico' || (!/ó/i.test(T[k]!.raw) && (DETERMINERS.has(n(k - 1)) || n(k + 1) === 'de')));
+  if (noun) return null;
+  k++;
+  let v: keyof typeof CATEGORIES = 'yes',
+    praise = false;
+  for (;;) {
+    const rest = from(k);
+    const part = PART.exec(rest),
+      good = PRAISE.exec(rest),
+      plain = PLAIN.exec(rest),
+      nothing = /^(para )?nada(?= |$)/.exec(rest),
+      m = part ?? good ?? plain ?? nothing;
+    // "todos trabajaron menos Tomás" leaves somebody out; "trabajó menos que ayer" compares
+    if (!part && UNSURE.test(rest) && !(team && /^menos (?!que)/.test(rest))) return null;
+    if (!m) break;
+    // "no trabajó mucho" is neither a yes nor a no
+    if (neg && (part || good || (plain && !/clase|hora|dos|ambos|tod/.test(m[0])))) return null;
+    if (part) v = 'part';
+    if (good) praise = true;
+    if (nothing) neg = true;
+    k += m[0].split(' ').length;
+  }
+  if (neg) v = 'no';
+  return cats.some(c => c.id === v) ? { v, end: k, praise, doubt } : null;
+}
+type Said = { hits: With<Content>[]; end: number };
+/** The content of the course named at `j`. Every word said has to be in its name; a name said whole wins. */
+function contentNamed(T: Tok[], j: number, L: With<Content>[]): Said | null {
+  if (!L.length) return null;
+  const names = L.map(c => [c, nameWords(c.name)] as const);
+  let k = j;
+  while (/^(a|resolver|el|la|los|las|con|de|en|tema|contenido)$/.test(T[k]?.n ?? '')) k++;
+  let found = names,
+    end = k;
+  const said = new Set<string>();
+  for (; k < T.length; k++) {
+    const w = canon(T[k]!.n),
+      more = found.filter(([, words]) => words.has(w));
+    if (more.length) {
+      found = more;
+      said.add(w);
+      end = k + 1;
+    } else if (!SMALL.has(w)) break;
+  }
+  // "ecuaciones de segundo grado" is not "Ecuaciones"
+  if (!said.size || (T[end]?.n === 'de' && !/^(ayer|hoy)$/.test(T[end + 1]?.n ?? ''))) return null;
+  const whole = found.filter(([, words]) => words.size === said.size);
+  return { hits: (whole.length ? whole : found).map(x => x[0]), end };
+}
+/** "todavía no logró ecuaciones", after the name. */
+function contentAt(T: Tok[], j: number, L: With<Content>[]): (Said & { state: Reached }) | null {
+  const m =
+    /^((hoy|tambien|ya|ayer|anteayer|todavia|aun) )*((no (pudo )?)?(logro|lograron|alcanzo|alcanzaron)|(tiene|tienen|le queda|les queda|quedo con) pendientes?|(esta|estan|sigue|siguen) en proceso)(?= |$)/.exec(
+      T.slice(j, j + 8)
+        .map(t => t.n)
+        .join(' '),
+    );
+  if (!m) return null;
+  const hit = contentNamed(T, j + m[0].split(' ').length, L);
+  const state: Reached = /proceso/.test(m[3]!) ? 'part' : /pendiente|^no /.test(m[3]!) ? 'todo' : 'done';
+  return hit ? { ...hit, state } : null;
+}
+
 // ---- courses and assessments ----
 const ORDINALS: Record<string, number> = {
   primero: 1,
@@ -605,12 +756,16 @@ const latestOf = (L: A[], kind: AssessmentKind, current: number, today: string) 
 const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 interface Found {
-  kind: 'mark' | 'note' | Status;
+  kind: 'mark' | 'note' | 'work' | 'content' | Status;
   at: number;
   who: S[];
   said: string;
+  /** A mark, the text of a note, a category id, 'J', or the state of a content. */
   value: string;
   ref: A | null;
+  /** The day it happened, when another one was said. */
+  date?: string;
+  contents?: With<Content>[];
 }
 
 /**
@@ -654,6 +809,11 @@ export function parseVoice(
   const found: Found[] = [],
     others: { at: number; item: VoiceItem }[] = [];
   let named: A | null = null;
+  const cats = c ? categories(db, c.subject) : [],
+    topics = c ? contents(db, c.id) : [];
+  const lastClass = () => (c ? previousClassDate(db, c, now) : null);
+  /** The day the daily record is about, when it is not today. */
+  let day = '';
 
   /** A name that is a common word only counts when something about the student follows. */
   const person = (j: number): Name | null => {
@@ -661,7 +821,23 @@ export function parseVoice(
     if (!p || p.len > 1 || (!p.short && !COMMON.has(T[j]!.n))) return p;
     if (p.short && T[j + 1]?.n === 'y' && nameAt(T, j + 2, R)) return p;
     if (p.short && (NOTE_SIGNS.has(T[j + 1]?.n ?? '') || /^(a|para|faltaron|vinieron)$/.test(T[j - 1]?.n ?? ''))) return p;
-    return markAt(T, j + 1) || statusAt(T, j + 1, R) || missedAt(T, j + 1) || T[j - 1]?.n === 'y' ? p : null;
+    return markAt(T, j + 1) || statusAt(T, j + 1, R) || missedAt(T, j + 1) || recorded(j + 1) || T[j - 1]?.n === 'y' ? p : null;
+  };
+  /** Something of the daily record or a content is told from `j` on. */
+  const recorded = (j: number) => justifiedAt(T, j) != null || !!workAt(T, j, cats) || !!contentAt(T, j, topics);
+  /** "todos trabajaron", "el resto no trabajó", "trabajaron todos". */
+  const everyWork = (j: number): (Done & { start: number }) | null => {
+    const m = /^((todos|todas)( (los|las) (demas|otros|otras))?|el resto|(los|las) (demas|otros|otras))(?= |$)/.exec(
+      T.slice(j, j + 3)
+        .map(t => t.n)
+        .join(' '),
+    );
+    if (m) {
+      const w = workAt(T, j + m[0].split(' ').length, cats, true);
+      return w && { ...w, start: j };
+    }
+    const w = /^(no )?trabajaron$/.test(T[j]?.n === 'no' ? `no ${T[j + 1]?.n}` : (T[j]?.n ?? '')) ? workAt(T, j, cats, true) : null;
+    return w && /^tod[oa]s$/.test(T[w.end - 1]!.n) && !nameAt(T, w.end, R) ? { ...w, start: j } : null;
   };
   const list = (j: number, loose: boolean) => {
     const L: { name: Name; at: number }[] = [];
@@ -679,21 +855,32 @@ export function parseVoice(
     }
     return { L, end };
   };
+  /** "menos Tomás María estuvo ausente": the last name begins what comes next, unless an "y" ties it. */
+  const popNext = (names: { L: { name: Name; at: number }[]; end: number }) => {
+    const last = names.L.at(-1);
+    if (names.L.length > 1 && T[last!.at - 1]?.n !== 'y' && (recorded(names.end) || statusAt(T, names.end, R) || markAt(T, names.end)))
+      names.end = names.L.pop()!.at;
+  };
   /** "faltaron Bruno y Sofía", "llegó tarde Bruno". */
   const callOut = (start: number) => {
     // "ponele ausente a Bruno"
     const j =
       start +
-      +(/^(ponele|poneles|pone|marca|marcale|marcar|anota)$/.test(T[start]?.n ?? '') && /^(ausentes?|tarde)$/.test(T[start + 1]?.n ?? ''));
-    const s = statusAt(T, j, R);
-    if (!s || !/^(no|falto|faltaron|falta|ausentes?|llego|llegaron|tarde|vino|vinieron)$/.test(T[j]!.n)) return null;
+      +(
+        /^(ponele|poneles|pone|marca|marcale|marcar|anota)$/.test(T[start]?.n ?? '') &&
+        /^(ausentes?|tarde|falta)$/.test(T[start + 1]?.n ?? '')
+      );
+    const just = T[j - 1]?.n === 'no' || T[j - 1]?.n === 'tiene' ? null : justifiedAt(T, j);
+    const s = just != null ? { kind: 'absent' as const, end: just } : statusAt(T, j, R);
+    if (!s || !/^(no|falto|faltaron|falta|ausentes?|ausencia|inasistencia|llego|llegaron|tarde|vino|vinieron)$/.test(T[j]!.n)) return null;
     // "faltaron tres: Sofía...", "no vinieron ni Sofía ni Bruno"
     let from = s.end;
     while (/^(ni|a|hoy|fueron|los|alumnos|chicos|estudiantes)$/.test(T[from]?.n ?? '') || integer(T, from)) from++;
+    if (just != null && /^(de|para)$/.test(T[from]?.n ?? '')) from++;
     const names = list(from, true);
     // "faltó Bruno, Sofía llegó tarde": the last name begins what comes next
     if (names.L.length > 1 && (statusAt(T, names.end, R) || markAt(T, names.end))) names.end = names.L.pop()!.at;
-    return names.L.length ? { kind: s.kind, names } : null;
+    return names.L.length ? { kind: s.kind, names, justified: just != null } : null;
   };
   /** "un ocho para Sofía", "ponele siete a Bruno" and, when the whole list goes that way, "ocho Sofía siete Bruno". */
   const numberFirst = (j: number, plain: boolean) => {
@@ -777,6 +964,12 @@ export function parseVoice(
     const prev = T[j - 1]?.n ?? '';
     const t = topicAt(T, j);
     if (t?.strong) return true;
+    if (within !== 'reminder') {
+      if (everyWork(j)) return true;
+      const past = pastAt(T, j, today, lastClass);
+      if (past && (justifiedAt(T, past.end) != null || statusAt(T, past.end, R) || (person(past.end) && recorded(past.end + 1))))
+        return true;
+    }
     const rem = reminderAt(T, j);
     if (rem && prev !== 'que' && (!rem.soft || (within === 'topic' && T[j + 1]?.n === 'que'))) return true;
     if (within !== 'reminder' && (numberFirst(j, false) || everyone(j))) return true;
@@ -809,7 +1002,7 @@ export function parseVoice(
     }
     const names = list(j, false);
     if (!names.L.length) return false;
-    const signal = !!(markAt(T, names.end) || statusAt(T, names.end, R) || missedAt(T, names.end));
+    const signal = !!(markAt(T, names.end) || statusAt(T, names.end, R) || missedAt(T, names.end)) || recorded(names.end);
     if (within !== 'note') return (signal || ABOUT.has(T[names.end]?.n ?? '')) && !OBJECT_OF.has(prev);
     return signal || NOTE_SIGNS.has(T[names.end]?.n ?? '') || (!OBJECT_OF.has(prev) && !COMMON.has(T[j]!.n));
   };
@@ -892,16 +1085,43 @@ export function parseVoice(
     return x;
   };
 
-  const students_ = (kind: Found['kind'], L: { name: Name; at: number }[], said: string, value: string) => {
-    for (const x of L) found.push({ kind, at: x.at, who: x.name.who, said, value, ref: named });
+  const students_ = (kind: Found['kind'], L: { name: Name; at: number }[], said: string, value: string, date = day) => {
+    for (const x of L) found.push({ kind, at: x.at, who: x.name.who, said, value, ref: named, ...(date ? { date } : {}) });
+  };
+  /** "ayer" said after the name or after what was done. */
+  const trailing = (end: number) =>
+    T[end]?.n === 'ayer' && !nameAt(T, end + 1, R) ? { date: addDays(today, -1), end: end + 1 } : { date: day, end };
+  /** A sign for these, and whatever the words add to it as a note. Returns where it ends. */
+  const worked = (L: { name: Name; at: number }[], j: number, w: Done) => {
+    const said = T.slice(j, w.end).some(t => t.n === 'ayer') ? addDays(today, -1) : '';
+    let { date, end } = trailing(w.end);
+    date = said || date;
+    students_('work', L, words(L[0]!.at, end), w.v, date);
+    take(L[0]!.at, end);
+    const next = T[end]?.n ?? '',
+      why = /^(porque|pero|aunque)$/.test(next),
+      more =
+        (why || GOES_ON.has(next) || /^(en|con|sin|de|sobre|haciendo|explicando|ayudando|solo|sola)$/.test(next)) &&
+        !quantity(T, end) &&
+        !stops(end, 'note') &&
+        !reference(end);
+    const body = more ? free(end, 'note').body : end;
+    if (more || w.praise) {
+      const text = why ? words(end, body).replace(/^(porque|pero|aunque) (?=.)/i, '') : words(j, body);
+      students_('note', L, words(j, body), cap(text), date);
+      take(end, body);
+    }
+    const after = trailing(body);
+    take(body, after.end);
+    return after.end;
   };
 
   /** What goes on about the student after a mark or an absence. Returns where it ends. */
-  const goesOn = (L: { name: Name; at: number }[], from: number, status = '') => {
+  const goesOn = (L: { name: Name; at: number }[], from: number, status = '', date = day) => {
     if (L.length !== 1 || !GOES_ON.has(T[from]?.n ?? '') || quantity(T, from) || stops(from, 'note') || reference(from)) return from;
     const { body } = free(from, 'note'),
       text = words(from, body);
-    students_('note', L, text, cap(status ? `${status} ${text}` : text.replace(/^(porque|pero|aunque) (?=.)/i, '')));
+    students_('note', L, text, cap(status ? `${status} ${text}` : text.replace(/^(porque|pero|aunque) (?=.)/i, '')), date);
     take(from, body);
     return body;
   };
@@ -968,8 +1188,56 @@ export function parseVoice(
   /** When the topic was seen, if it was not today. */
   let seen = '';
   const everyones: { at: number; said: string; v: string; ref: A | null; except: Set<string> }[] = [];
+  const allWorked: { at: number; said: string; v: string; date: string; except: Set<string> }[] = [];
 
   while (i < T.length) {
+    if (T[i]!.n === 'hoy') day = '';
+    const past = pastAt(T, i, today, lastClass);
+    if (past) {
+      const e = past.end;
+      if (
+        everyWork(e) ||
+        workAt(T, e, cats) ||
+        callOut(e) ||
+        (person(e) && (recorded(e + person(e)!.len) || statusAt(T, e + person(e)!.len, R) || T[e + person(e)!.len]?.n === 'y'))
+      ) {
+        day = past.date;
+        take(i, e);
+        i = e;
+        continue;
+      }
+    }
+    const team = everyWork(i);
+    if (team && !team.doubt) {
+      const except = new Set<string>();
+      let { date, end } = trailing(team.end);
+      if (/^(menos|salvo|excepto)$/.test(T[end]?.n ?? '')) {
+        const names = list(end + 1, true);
+        // "menos Tomás, Juan no trabajó": the last one begins what comes next
+        popNext(names);
+        if (names.L.length) {
+          for (const x of names.L) for (const s of x.name.who) except.add(s.id);
+          // What is said of the ones left out is read next
+          const next = names.end + +(T[names.end]?.n === 'que'),
+            more = recorded(next) || !!statusAt(T, next, R) || !!markAt(T, next);
+          end = more ? end + 1 : names.end;
+          if (more) take(team.end, end);
+        }
+      }
+      allWorked.push({ at: i, said: words(i, end), v: team.v, date, except });
+      take(i, end);
+      // "todos trabajaron en grupo": what they did is about the class
+      if (/^(en|con|sobre|haciendo)$/.test(T[end]?.n ?? '')) {
+        const { body } = free(end, 'topic');
+        if (body > end) {
+          addTopic(i, cap(words(i, body)), date || today);
+          take(end, body);
+          end = body;
+        }
+      }
+      i = end;
+      continue;
+    }
     const all_ = everyone(i);
     if (all_) {
       const mark = settled(all_),
@@ -1041,6 +1309,30 @@ export function parseVoice(
       take(i, ref.end);
       i = ref.end;
       continue;
+    }
+    // "ecuaciones pendiente para Ana y Bruno"
+    const about = opens(i) && !person(i) ? contentNamed(T, i, topics) : null,
+      is = about && /^(pendientes?|logrado|logrados|en)$/.test(T[about.end]?.n ?? '') ? T[about.end]!.n : '';
+    if (about && is && (is !== 'en' || T[about.end + 1]?.n === 'proceso')) {
+      let k = about.end + (is === 'en' ? 2 : 1);
+      if (/^(para|de|por|a)$/.test(T[k]?.n ?? '')) k++;
+      const names = list(k, true);
+      if (names.L.length) {
+        const state: Reached = is === 'en' ? 'part' : is.startsWith('pendiente') ? 'todo' : 'done';
+        for (const x of names.L)
+          found.push({
+            kind: 'content',
+            at: x.at,
+            who: x.name.who,
+            said: words(i, names.end),
+            value: state,
+            ref: named,
+            contents: about.hits,
+          });
+        take(i, names.end);
+        i = names.end;
+        continue;
+      }
     }
     const rem = reminderAt(T, i);
     if (rem && (!rem.soft || opens(i))) {
@@ -1141,12 +1433,26 @@ export function parseVoice(
     }
     const call = callOut(i);
     if (call) {
-      const at = found.length;
-      students_(call.kind, call.names.L, words(i, call.names.end), '');
-      take(i, call.names.end);
-      i = goesOn(call.names.L, call.names.end, call.kind === 'late' ? 'llegó tarde' : 'faltó');
-      if (found.length > at + 1 && found.at(-1)!.kind === 'note' && c && !usesRoll(db, c)) found.splice(at, 1);
+      const at = found.length,
+        { date, end } = trailing(call.names.end);
+      students_(call.kind, call.names.L, words(i, end), call.justified ? 'J' : '', date);
+      take(i, end);
+      i = goesOn(call.names.L, end, call.kind === 'late' ? 'llegó tarde' : 'faltó', date);
+      if (!call.justified && found.length > at + 1 && found.at(-1)!.kind === 'note' && c && !usesRoll(db, c)) found.splice(at, 1);
       continue;
+    }
+    // "trabajó Sofía", "no trabajaron Bruno ni Uma"
+    const did = opens(i) || T[i - 1]?.n === 'hoy' ? workAt(T, i, cats) : null;
+    if (did && !did.doubt) {
+      const names = list(did.end, true);
+      popNext(names);
+      if (names.L.length && !recorded(names.end) && !statusAt(T, names.end, R) && !markAt(T, names.end)) {
+        students_('work', names.L, words(i, names.end), did.v);
+        if (did.praise) students_('note', names.L, words(i, did.end), cap(words(i, did.end)));
+        take(i, names.end);
+        i = names.end;
+        continue;
+      }
     }
     const put = putAt(i),
       whom = found.at(-1);
@@ -1189,6 +1495,74 @@ export function parseVoice(
         take(j, inline.end);
         j = inline.end;
       }
+      // "menos Tomás que no trabajó"
+      if (T[j]?.n === 'que' && (recorded(j + 1) || statusAt(T, j + 1, R))) take(j, ++j);
+      // "creo que Juan trabajó": nothing is affirmed, so it stays as it was said
+      let doubted = i;
+      while (doubted > 0 && !used[doubted - 1] && i - doubted < 4) doubted--;
+      while (
+        doubted < i &&
+        !DOUBT.test(
+          `${T[doubted]!.raw.toLowerCase() === 'si' ? 'no se si' : T[doubted]!.n} ${doubted + 1 < i ? T[doubted + 1]!.n : ''} ${
+            doubted + 2 < i ? T[doubted + 2]!.n : ''
+          }`,
+        )
+      )
+        doubted++;
+      // "Juan, Uma y Sofía no trabajaron" said without the comma: a plural verb is about all of them
+      const all = list(i, true),
+        theirs = all.end > names.end ? workAt(T, all.end, cats) : null;
+      if (theirs && !theirs.doubt && T.slice(all.end, theirs.end).some(t => /^(trabajaron|trajeron)$/.test(t.n))) {
+        i = worked(all.L, all.end, theirs);
+        continue;
+      }
+      const w = workAt(T, j, cats),
+        cont = contentAt(T, j, topics);
+      if (w?.doubt || (doubted < i && (w || cont))) {
+        const { body, next } = free(j, 'note'),
+          end = Math.max(body, w?.end ?? cont!.end);
+        const text = cap([words(doubted, i), words(j, end)].filter(Boolean).join(' '));
+        students_('note', names.L, words(doubted, end), text);
+        take(doubted, end);
+        i = Math.max(next, end);
+        continue;
+      }
+      const just = justifiedAt(T, j);
+      if (just != null) {
+        const { date, end } = trailing(just);
+        students_('absent', names.L, words(i, end), 'J', date);
+        take(i, end);
+        i = goesOn(names.L, end, 'faltó', date);
+        continue;
+      }
+      if (w) {
+        i = worked(names.L, j, w);
+        continue;
+      }
+      if (cont) {
+        const date = T.slice(j, cont.end).some(t => t.n === 'ayer') ? addDays(today, -1) : day;
+        let more: Said | null = cont,
+          end = cont.end;
+        // "logró ecuaciones y funciones"
+        while (more) {
+          for (const x of names.L)
+            found.push({
+              kind: 'content',
+              at: x.at,
+              who: x.name.who,
+              said: words(i, more.end),
+              value: cont.state,
+              ref: named,
+              contents: more.hits,
+              ...(date ? { date } : {}),
+            });
+          end = more.end;
+          more = T[end]?.n === 'y' && !person(end + 1) ? contentNamed(T, end + 1, topics) : null;
+        }
+        take(i, end);
+        i = goesOn(names.L, end);
+        continue;
+      }
       const missed = missedAt(T, j);
       if (missed != null) {
         const which = reference(missed);
@@ -1203,9 +1577,18 @@ export function parseVoice(
       const same = /^(tambien|tampoco|igual|idem)$/.test(T[j]?.n ?? '') ? j + 1 : T[j]?.n === 'lo' && T[j + 1]?.n === 'mismo' ? j + 2 : 0,
         prior = found.at(-1);
       if (same && prior && (same >= T.length || T[same - 1]!.comma || T[same]!.n === 'y' || person(same))) {
-        students_(prior.kind, names.L, words(i, same), prior.value);
+        students_(prior.kind, names.L, words(i, same), prior.value, prior.date);
+        if (prior.contents) for (const x of found.slice(-names.L.length)) x.contents = prior.contents;
         take(i, same);
         i = same;
+        continue;
+      }
+      // "Juan no trabajó, Sofía sí": the opposite of the one before
+      const turned = prior?.kind === 'work' && (T[j]?.n === 'si' ? prior.value === 'no' : T[j]?.n === 'no' && prior.value !== 'no');
+      if (turned && (j + 1 >= T.length || T[j]!.comma || T[j + 1]!.n === 'y' || person(j + 1))) {
+        students_('work', names.L, words(i, j + 1), T[j]!.n === 'si' ? 'yes' : 'no', prior.date);
+        take(i, j + 1);
+        i = j + 1;
         continue;
       }
       const status = statusAt(T, j, R),
@@ -1213,6 +1596,9 @@ export function parseVoice(
         mark = plain && settled(plain);
       if (status || mark) {
         let end = (status ?? mark)!.end;
+        // "sin justificar" is the plain A
+        if (status && T[end]?.n === 'sin' && /^justific/.test(T[end + 1]?.n ?? '')) end += 2;
+        else if (status && /^injustificad/.test(T[end]?.n ?? '')) end++;
         // "llegó tarde diez minutos"
         const late = status ? integer(T, end) : null;
         if (late && T[late.end]?.n === 'minutos') end = late.end + 1;
@@ -1230,7 +1616,9 @@ export function parseVoice(
           named = where.a;
           end = where.end;
         }
-        students_(status ? status.kind : 'mark', names.L, words(i, end), mark?.v ?? '');
+        const then = status ? trailing(end) : { date: '', end };
+        end = then.end;
+        students_(status ? status.kind : 'mark', names.L, words(i, end), mark?.v ?? '', then.date);
         take(i, end);
         // "ocho en el TP y siete en la prueba"
         while (where) {
@@ -1244,7 +1632,7 @@ export function parseVoice(
           take(end, there.end);
           end = there.end;
         }
-        i = goesOn(names.L, end, status ? (status.kind === 'late' ? 'llegó tarde' : 'faltó') : '');
+        i = goesOn(names.L, end, status ? (status.kind === 'late' ? 'llegó tarde' : 'faltó') : '', then.date);
         // Without a roll both would be notes: the longer one says it all
         if (status && i > end && c && !usesRoll(db, c)) found.splice(at, 1);
         continue;
@@ -1296,7 +1684,23 @@ export function parseVoice(
   const first = marks.find(f => f.ref)?.ref ?? named;
   const assessmentOf = (f: Found) => chosen ?? f.ref ?? first ?? auto;
 
-  const given = new Map<string, string>();
+  const given = new Map<string, string>(),
+    /** What this same note already said of a student's day. */
+    daily = new Map<string, string>();
+  const turnOf = (date: string) => (c ? dayTurn(db, c.id, date, now) : 0);
+  const dayWords = (date: string) => (date === today ? 'de hoy' : date === addDays(today, -1) ? 'de ayer' : `del ${shortDate(date)}`);
+  const signOf = (v: string) => (v === 'A' || v === 'J' ? v : (category(db, v)?.mark ?? ''));
+  /** The sign of the day, with what it takes the place of. */
+  const sheet = (s: S, date: string, v: string) => {
+    const turn = turnOf(date),
+      id = `${date}:${s.id}`,
+      old = daily.get(id) ?? dailyOf(db, c!.id, date, s.id, turn);
+    daily.set(id, v);
+    return {
+      instead: old && old !== v ? `, en lugar de ${signOf(old)}` : '',
+      write: (w: Writer) => putDaily(db, w, c!.id, date, s.id, v, turn),
+    };
+  };
   const items = found.map((f): { at: number; item: VoiceItem } => {
     const s = picked(f),
       key = `s${f.at}`;
@@ -1304,7 +1708,48 @@ export function parseVoice(
     const name = s ? fullName(s) : cap(heard);
     const ambiguous = f.who.length > 1 ? { options: f.who } : {};
     const who = s ? {} : { problem: `¿Quién es? «${heard}» puede ser ${f.who.map(casualName).join(' o ')}.` };
-    const base = { key, said: f.said, ...(s ? { student: s } : {}), ...ambiguous };
+    const date = f.date ?? today;
+    const base = { key, said: f.said, ...(s ? { student: s } : {}), ...ambiguous, ...(date === today ? {} : { date }) };
+    if (f.kind === 'work') {
+      const cat = category(db, f.value)!,
+        row = s && sheet(s, date, f.value);
+      return {
+        at: f.at,
+        item: {
+          ...base,
+          kind: 'work',
+          sign: cat.sign,
+          title: `${name}: ${cat.name[0]!.toLowerCase()}${cat.name.slice(1)}`,
+          detail: `Trabajo ${dayWords(date)}${row?.instead ?? ''}`,
+          ...who,
+          ...(row ? { write: row.write } : {}),
+        },
+      };
+    }
+    if (f.kind === 'content') {
+      const state = f.value as Reached,
+        choiceKey = `c${f.at}`,
+        hit = f.contents!.length === 1 ? f.contents![0] : f.contents!.find(x => x.id === picks[choiceKey]),
+        old = s && hit ? reached(db, hit.id, s.id) : null,
+        problem = who.problem ?? (hit ? undefined : '¿Cuál de estos contenidos es?'),
+        id = s && hit ? progressId(hit.id, date, s.id) : '';
+      return {
+        at: f.at,
+        item: {
+          ...base,
+          kind: 'content',
+          sign: state,
+          title: `${name}: ${REACHED_WORDS[state].toLowerCase()}`,
+          detail: hit
+            ? hit.name + (old && old.date === date && old.state !== state ? `, en lugar de ${REACHED_WORDS[old.state]}` : '')
+            : f.said,
+          ...(f.contents!.length > 1 ? { choices: f.contents!.map((x): [string, string] => [x.id, x.name]), choiceKey } : {}),
+          ...(problem
+            ? { problem }
+            : { write: (w: Writer) => w.put('progress', id, { content: hit!.id, course: c!.id, student: s!.id, date, state }) }),
+        },
+      };
+    }
     if (f.kind === 'note') {
       const long = f.value.length > 600 ? { problem: 'La observación pasa de 600 letras: acortala.' } : {};
       const problem = { ...long, ...who };
@@ -1316,14 +1761,14 @@ export function parseVoice(
           title: name,
           detail: f.value,
           ...problem,
-          ...(!s || 'problem' in problem ? {} : { write: (w: Writer) => putNote(w, s.id, today, f.value) }),
+          ...(!s || 'problem' in problem ? {} : { write: (w: Writer) => putNote(w, s.id, date, f.value) }),
         },
       };
     }
     if (f.kind === 'absent' || f.kind === 'late') {
-      const v = f.kind === 'absent' ? 'A' : 'T';
-      // Without a roll nobody would see it again: it stays with the student as a note
-      if (!usesRoll(db, c!)) {
+      const v = f.kind === 'late' ? 'T' : f.value === 'J' ? 'J' : 'A';
+      // Without a roll nobody would see it again: it stays with the student as a note. A justified absence goes to the daily record
+      if (v !== 'J' && !usesRoll(db, c!)) {
         const text = v === 'A' ? 'Faltó a clase' : 'Llegó tarde';
         return {
           at: f.at,
@@ -1333,31 +1778,34 @@ export function parseVoice(
             title: name,
             detail: text,
             ...who,
-            ...(s ? { write: (w: Writer) => putNote(w, s.id, today, text) } : {}),
+            ...(s ? { write: (w: Writer) => putNote(w, s.id, date, text) } : {}),
           },
         };
       }
-      const turn = c ? turnAt(db, c.id, now) : 0;
+      const turn = turnOf(date),
+        row = s && v !== 'T' ? sheet(s, date, v) : null;
       return {
         at: f.at,
         item: {
           ...base,
           kind: f.kind,
-          title: `${name}: ${v === 'A' ? 'ausente' : 'tarde'}`,
-          detail: 'Asistencia de hoy',
+          title: `${name}: ${v === 'A' ? 'ausente' : v === 'J' ? 'ausente justificada' : 'tarde'}`,
+          detail: `Asistencia ${dayWords(date)}${row?.instead ?? ''}`,
           ...who,
-          ...(s
-            ? {
-                write: (w: Writer) =>
-                  w.put('attendance', attendanceId(c!.id, today, s.id, turn), {
-                    course: c!.id,
-                    date: today,
-                    ...(turn ? { turn } : {}),
-                    student: s.id,
-                    v,
-                  }),
-              }
-            : {}),
+          ...(row
+            ? { write: row.write }
+            : s
+              ? {
+                  write: (w: Writer) =>
+                    w.put('attendance', attendanceId(c!.id, date, s.id, turn), {
+                      course: c!.id,
+                      date,
+                      ...(turn ? { turn } : {}),
+                      student: s.id,
+                      v: 'T',
+                    }),
+                }
+              : {}),
         },
       };
     }
@@ -1426,6 +1874,32 @@ export function parseVoice(
         : {
             write: (w: Writer) => {
               for (const s of who) w.put('mark', markId(e!.id, s.id), { course: c!.id, of: e!.id, student: s.id, v: x.v });
+            },
+          }),
+    });
+  }
+
+  // ---- everybody worked ----
+  // Only who has nothing that day and was not spoken of: one sentence never replaces what was recorded
+  for (const x of allWorked) {
+    const date = x.date || today,
+      turn = turnOf(date),
+      cat = category(db, x.v)!,
+      spoken = new Set(found.flatMap(f => (f.kind === 'work' || f.kind === 'absent' ? f.who.map(s => s.id) : []))),
+      who = c ? unsigned(db, c, date, turn).filter(s => !x.except.has(s.id) && !spoken.has(s.id)) : [],
+      problem = !c ? noCourse : !who.length ? 'No queda nadie sin registro.' : undefined;
+    other(x.at, {
+      kind: 'work',
+      sign: cat.sign,
+      said: x.said,
+      title: `Todos: ${cat.name[0]!.toLowerCase()}${cat.name.slice(1)}`,
+      detail: `Trabajo ${dayWords(date)}, ${plural(who.length, 'estudiante', 'estudiantes')} sin registro`,
+      ...(date === today ? {} : { date }),
+      ...(problem
+        ? { problem }
+        : {
+            write: (w: Writer) => {
+              for (const s of who) putDaily(db, w, c!.id, date, s.id, x.v, turn);
             },
           }),
     });
@@ -1525,5 +1999,8 @@ export function saveVoice(db: Store, items: VoiceItem[]): number {
 /** Words the recognizer should expect: the class list and the keywords. */
 export function voiceHints(db: Store, c: C | null): string[] {
   const list = c ? students(db, c) : [];
-  return [...new Set(['tema', 'ausente', 'TP', ...list.map(s => s.last), ...list.map(s => s.first)])].filter(Boolean).slice(0, 100);
+  const signs = ['trabajó', 'no trabajó', 'a medias', 'justificada', ...categories(db, c?.subject).map(x => x.name)];
+  return [...new Set(['tema', 'ausente', 'TP', ...signs, ...list.map(s => s.last), ...list.map(s => s.first)])]
+    .filter(Boolean)
+    .slice(0, 100);
 }

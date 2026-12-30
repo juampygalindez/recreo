@@ -408,3 +408,187 @@ test('of what the recognizer heard, the one that makes sense', () => {
   expect(best(['siente y medio', 'siete y medio'], 'bruno')).toBe('siete y medio');
   expect(best([])).toBe('');
 });
+
+// ---- the daily record, justified absences and contents ----
+function daily() {
+  const db = new r.Store();
+  const school = r.addSchool(db, 'IPEM 1', now)!;
+  r.addCourses(db, school, '3B Matemática');
+  const c = r.courses(db)[0]!;
+  r.addStudents(db, c.group, [
+    { last: 'Pérez', first: 'Juan' },
+    { last: 'Gómez', first: 'María' },
+    { last: 'Ríos', first: 'Pedro' },
+    { last: 'Sosa', first: 'Tomás' },
+    { last: 'Luna', first: 'Ana' },
+    { last: 'Díaz', first: 'Uma' },
+    { last: 'Vera', first: 'Sofía' },
+    { last: 'Coria', first: 'Bruno' },
+  ]);
+  r.saveAssessment(db, null, { course: c.id, term: 1, name: 'Prueba 1', date: '2026-11-10', kind: 'eval' });
+  r.setRoll(db, c.id, true);
+  r.saveCategory(db, null, { name: 'Trajo material', sign: 'plus', mark: 'M', subject: 'Matemática' });
+  r.addContents(db, c.id, 'Ecuaciones\nFunciones lineales\nFunciones cuadráticas', { kind: 'content' });
+  db.forgetUndo();
+  const id = (first: string) => r.students(db, c).find(s => s.first === first)!.id;
+  const say = (text: string, picks = {}) => r.parseVoice(db, text, c.id, now, null, picks);
+  const on = (first: string, date = now.today) => r.dailyOf(db, c.id, date, id(first), date === now.today ? r.turnAt(db, c.id, now) : 0);
+  return { db, c, id, say, on };
+}
+const kinds = (d: r.VoiceDraft) => d.items.map(x => `${x.kind} ${x.title}${x.problem ? ' !' : ''}`);
+const JP = 'Pérez, Juan',
+  MG = 'Gómez, María',
+  PR = 'Ríos, Pedro',
+  TS = 'Sosa, Tomás',
+  AL = 'Luna, Ana',
+  UD = 'Díaz, Uma',
+  SV = 'Vera, Sofía',
+  BC = 'Coria, Bruno';
+
+const work: [string, string[]][] = [
+  [
+    'Juan Pérez trabajó María estuvo ausente Pedro obtuvo un ocho Tomás interrumpió la clase',
+    [`work ${JP}: trabajó`, `absent ${MG}: ausente`, `mark ${PR}: 8`, `note ${TS}`],
+  ],
+  ['juan trabajó maría no trabajó', [`work ${JP}: trabajó`, `work ${MG}: no trabajó`]],
+  ['juan no trabajó sofía sí', [`work ${JP}: no trabajó`, `work ${SV}: trabajó`]],
+  ['juan trabajó sofía no y pedro sí', [`work ${JP}: trabajó`, `work ${SV}: no trabajó`, `work ${PR}: trabajó`]],
+  ['juan trabajó sofía no entregó el tp', [`work ${JP}: trabajó`, `note ${SV}`]],
+  ['pedro trabajó a medias', [`work ${PR}: trabajó a medias`]],
+  ['pedro trabajó poco', [`work ${PR}: trabajó a medias`]],
+  ['pedro trabajó más o menos', [`work ${PR}: trabajó a medias`]],
+  ['sofía y bruno trabajaron', [`work ${SV}: trabajó`, `work ${BC}: trabajó`]],
+  ['no trabajaron sofía ni bruno', [`work ${SV}: no trabajó`, `work ${BC}: no trabajó`]],
+  ['hoy trabajó bien sofía', [`work ${SV}: trabajó`]],
+  ['juan trabajó muy bien', [`work ${JP}: trabajó`, `note ${JP}`]],
+  ['juan no trabajó porque charló toda la hora', [`work ${JP}: no trabajó`, `note ${JP}`]],
+  ['ana trajo material', [`work ${AL}: trajo material`]],
+  ['ana y uma trajeron material', [`work ${AL}: trajo material`, `work ${UD}: trajo material`]],
+  ['ana no trajo material', [`note ${AL}`]],
+  ['juan trabajó en grupo con uma', [`work ${JP}: trabajó`, `note ${JP}`]],
+  ['juan no trabajó mucho', [`note ${JP}`]],
+  ['juan trabajó mal', [`note ${JP}`]],
+  ['creo que juan trabajó', [`note ${JP}`]],
+  ['juan casi no trabajó', [`note ${JP}`]],
+  ['juan no sé si trabajó', [`note ${JP}`]],
+  ['juan hizo el trabajo', [`note ${JP}`]],
+  ['juan entregó el trabajo', [`note ${JP}`]],
+  ['juan no entregó el trabajo', [`note ${JP}`]],
+  ['juan no trajo la carpeta', [`note ${JP}`]],
+  ['trabajamos con ecuaciones', ['topic Tema de hoy']],
+  ['hoy vimos fracciones juan trabajó', ['topic Tema de hoy', `work ${JP}: trabajó`]],
+  ['maría faltó con justificación', [`absent ${MG}: ausente justificada`]],
+  ['maría ausente justificada', [`absent ${MG}: ausente justificada`]],
+  ['maría faltó pero trajo certificado', [`absent ${MG}: ausente justificada`]],
+  ['falta justificada de juan', [`absent ${JP}: ausente justificada`]],
+  ['faltaron con justificación sofía y bruno', [`absent ${SV}: ausente justificada`, `absent ${BC}: ausente justificada`]],
+  ['maría faltó sin justificación', [`absent ${MG}: ausente`]],
+  ['maría no tiene falta justificada', [`note ${MG}`]],
+  ['ana logró ecuaciones', [`content ${AL}: logrado`]],
+  ['pedro todavía no logró ecuaciones', [`content ${PR}: pendiente`]],
+  ['ecuaciones pendiente para ana y bruno', [`content ${AL}: pendiente`, `content ${BC}: pendiente`]],
+  ['ana logró atarse los cordones', [`note ${AL}`]],
+  ['ana casi logró ecuaciones', [`note ${AL}`]],
+  ['trabajaron todos menos juan y maría', ['work Todos: trabajó']],
+  ['juan uma y sofía no trabajaron', [`work ${JP}: no trabajó`, `work ${UD}: no trabajó`, `work ${SV}: no trabajó`]],
+  ['una trabajó todo el módulo', [`work ${UD}: trabajó`]],
+  ['ana logró ecuaciones y funciones lineales', [`content ${AL}: logrado`, `content ${AL}: logrado`]],
+];
+test.each(work)('the day: %s', (text, expected) => {
+  const d = daily().say(text);
+  expect(kinds(d)).toEqual(expected);
+  expect(d.rest).toBe('');
+});
+
+test('what a note keeps beyond the sign', () => {
+  const w = daily();
+  const notes = (text: string) =>
+    w
+      .say(text)
+      .items.filter(x => x.kind === 'note')
+      .map(x => x.detail);
+  expect(notes('juan trabajó muy bien')).toEqual(['Trabajó muy bien']);
+  expect(notes('juan no trabajó porque charló toda la hora')).toEqual(['Charló toda la hora']);
+  expect(notes('juan trabajó en grupo con uma')).toEqual(['Trabajó en grupo con uma']);
+  expect(notes('creo que juan trabajó')).toEqual(['Creo que trabajó']);
+  expect(notes('juan trabajó bien')).toEqual([]);
+});
+
+test('everyone who has nothing yet, but who was away or left out', () => {
+  const w = daily();
+  r.setDaily(w.db, w.c.id, now.today, [w.id('Ana')], 'part', r.turnAt(w.db, w.c.id, now));
+  w.db.forgetUndo();
+  const d = w.say('todos trabajaron menos tomás maría estuvo ausente');
+  expect(kinds(d)).toEqual(['work Todos: trabajó', `absent ${MG}: ausente`]);
+  expect(d.items[0]!.detail).toBe('Trabajo de hoy, 5 estudiantes sin registro');
+  r.saveVoice(w.db, d.items);
+  expect(['Juan', 'María', 'Tomás', 'Ana', 'Bruno'].map(n => w.on(n))).toEqual(['yes', 'A', null, 'part', 'yes']);
+  w.db.undo();
+  expect(w.db.all('work')).toHaveLength(1);
+  const other = w.say('todos trabajaron menos tomás que no trabajó');
+  expect(kinds(other)).toEqual(['work Todos: trabajó', `work ${TS}: no trabajó`]);
+});
+
+test('being away takes the work of the day, having worked takes the absence, and the preview says what is replaced', () => {
+  const w = daily();
+  r.saveVoice(w.db, w.say('juan trabajó a medias maría faltó con certificado').items);
+  expect([w.on('Juan'), w.on('María')]).toEqual(['part', 'J']);
+  const d = w.say('juan estuvo ausente maría trabajó');
+  expect(d.items.map(x => x.detail)).toEqual(['Asistencia de hoy, en lugar de P', 'Trabajo de hoy, en lugar de J']);
+  r.saveVoice(w.db, d.items);
+  expect([w.on('Juan'), w.on('María')]).toEqual(['A', 'yes']);
+  expect(w.db.all('work')).toHaveLength(1);
+});
+
+test('a day that already was', () => {
+  const w = daily();
+  for (const text of ['ayer juan no trabajó', 'juan ayer no trabajó', 'juan no trabajó ayer']) {
+    const d = w.say(text);
+    expect([text, kinds(d), d.items[0]!.date, d.rest]).toEqual([text, [`work ${JP}: no trabajó`], '2026-11-18', '']);
+  }
+  const d = w.say('el lunes maría faltó con justificación juan trabajó hoy ana trabajó');
+  expect(d.items.map(x => x.date)).toEqual(['2026-11-16', '2026-11-16', undefined]);
+  expect(d.items[1]!.detail).toBe('Trabajo del 16 nov');
+  r.saveVoice(w.db, d.items);
+  expect([w.on('María', '2026-11-16'), w.on('Juan', '2026-11-16'), w.on('Ana')]).toEqual(['J', 'yes', 'yes']);
+});
+
+test('without a roll, work and a justified absence still go to the daily record', () => {
+  const w = daily();
+  r.setRoll(w.db, w.c.id, false);
+  const d = w.say('juan trabajó maría faltó con justificación pedro faltó');
+  expect(kinds(d)).toEqual([`work ${JP}: trabajó`, `absent ${MG}: ausente justificada`, `note ${PR}`]);
+  r.saveVoice(w.db, d.items);
+  expect([w.on('Juan'), w.on('María'), w.on('Pedro')]).toEqual(['yes', 'J', null]);
+});
+
+test('two Juan are asked about, and the choice writes', () => {
+  const w = daily();
+  r.addStudents(w.db, w.c.group, [{ last: 'Arias', first: 'Juan' }]);
+  const d = w.say('juan trabajó');
+  expect(d.items[0]!.problem).toContain('¿Quién es?');
+  const chosen = d.items[0]!.options!.find(s => s.last === 'Arias')!;
+  const picked = w.say('juan trabajó', { [d.items[0]!.key]: chosen.id });
+  r.saveVoice(w.db, picked.items);
+  expect(w.db.all('work').map(x => x.student)).toEqual([chosen.id]);
+});
+
+test('a content is written like a touch, and several that fit are asked about', () => {
+  const w = daily();
+  r.saveVoice(w.db, w.say('pedro todavía no logró ecuaciones').items);
+  const [eq, lin] = r.contents(w.db, w.c.id);
+  expect(r.reached(w.db, eq!.id, w.id('Pedro'))).toMatchObject({ date: now.today, state: 'todo', course: w.c.id });
+  expect(w.say('pedro logró ecuaciones').items[0]!.detail).toBe('Ecuaciones, en lugar de Pendiente');
+  const d = w.say('ana logró funciones');
+  expect(d.items[0]!.problem).toBeTruthy();
+  expect(d.items[0]!.write).toBeUndefined();
+  expect(d.items[0]!.choices!.map(x => x[1])).toEqual(['Funciones lineales', 'Funciones cuadráticas']);
+  r.saveVoice(w.db, w.say('ana logró funciones', { [d.items[0]!.choiceKey!]: lin!.id }).items);
+  expect(r.reached(w.db, lin!.id, w.id('Ana'))).toMatchObject({ state: 'done' });
+  expect(kinds(w.say('ana logró funciones lineales'))).toEqual([`content ${AL}: logrado`]);
+});
+
+test('the recognizer is told about the signs', () => {
+  const w = daily();
+  expect(r.voiceHints(w.db, w.c)).toEqual(expect.arrayContaining(['trabajó', 'a medias', 'Trajo material']));
+});
