@@ -25,6 +25,7 @@ import {
 import type { Store, Writer } from './store.ts';
 import type { FullRow, Name, SheetMatch } from './text.ts';
 import { clean, fmt, norm, parseCourses, parseMark, parseQuick } from './text.ts';
+import { putNote } from './events.ts';
 
 const nextN = (L: { n: number }[]) => Math.max(0, ...L.map(x => x.n)) + 1;
 const same = (a: string, b: string) => norm(a) === norm(b);
@@ -428,7 +429,7 @@ export function setTopic(db: Store, course: string, date: string, text: string) 
 }
 export function addNote(db: Store, student: string, text: string, now: Now) {
   const t = clean(text, 600);
-  if (t) db.tx(w => w.put('note', newId(), { student, date: now.today, text: t }));
+  if (t) db.tx(w => putNote(w, student, now.today, t));
 }
 export const deleteNote = (db: Store, id: string) => db.tx(w => w.del('note', id));
 export function saveReminder(db: Store, id: string | null, d: Reminder) {

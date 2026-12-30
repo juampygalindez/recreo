@@ -1,6 +1,7 @@
 import type { Color, Tables } from './model.ts';
 import { attendanceId, closeKey, dayId, markId } from './model.ts';
 import { addDays, daysBetween, weekday } from './dates.ts';
+import { noteKind } from './events.ts';
 import { Store } from './store.ts';
 import { fmt, hash, mean, parseMark } from './text.ts';
 import type { Now } from './queries.ts';
@@ -338,7 +339,10 @@ export function demoStore(now: Now): Store {
       ['5a-7', '2026-11-05', 'Excelente exposición oral, muy buen manejo de fuentes.'],
       ['1c-12', '2026-10-27', 'Mejoró la ortografía desde que usa el cuaderno de palabras.'],
     ];
-    notes.forEach(([student, d, text], i) => w.put('note', 'n' + i, { student, date: day(d), text }));
+    notes.forEach(([student, d, text], i) => {
+      const kind = noteKind(text);
+      w.put('note', 'n' + i, { student, date: day(d), text, ...(kind ? { kind } : {}) });
+    });
     const rem: Tables['reminder'][] = [
       { date: '2026-11-19', title: 'Entregar planificación a dirección', school: 'e14', remind: 3 },
       { date: '2026-11-20', title: 'Devolver los TP de 5° A', course: '5a', remind: 1 },

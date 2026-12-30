@@ -4,6 +4,7 @@ export * from './dates.ts';
 export * from './store.ts';
 export * from './sync.ts';
 export * from './queries.ts';
+export * from './events.ts';
 export * from './commands.ts';
 export * from './reports.ts';
 export * from './demo.ts';

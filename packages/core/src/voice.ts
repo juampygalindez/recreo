@@ -26,6 +26,7 @@ import {
 } from './queries.ts';
 import type { Store, Writer } from './store.ts';
 import { clean, fmt, norm, parseMark, plural } from './text.ts';
+import { putNote } from './events.ts';
 import { previousClassDate } from './watch.ts';
 
 export type VoiceKind = 'mark' | 'topic' | 'note' | 'absent' | 'late' | 'present' | 'assessment' | 'reminder';
@@ -1315,9 +1316,7 @@ export function parseVoice(
           title: name,
           detail: f.value,
           ...problem,
-          ...(!s || 'problem' in problem
-            ? {}
-            : { write: (w: Writer) => w.put('note', newId(), { student: s.id, date: today, text: clean(f.value, 600) }) }),
+          ...(!s || 'problem' in problem ? {} : { write: (w: Writer) => putNote(w, s.id, today, f.value) }),
         },
       };
     }
@@ -1334,7 +1333,7 @@ export function parseVoice(
             title: name,
             detail: text,
             ...who,
-            ...(s ? { write: (w: Writer) => w.put('note', newId(), { student: s.id, date: today, text }) } : {}),
+            ...(s ? { write: (w: Writer) => putNote(w, s.id, today, text) } : {}),
           },
         };
       }
@@ -1480,7 +1479,7 @@ export function parseVoice(
             said: text,
             title: fullName(s),
             detail: cap(text),
-            write: (w: Writer) => w.put('note', newId(), { student: s.id, date: today, text: clean(cap(text), 600) }),
+            write: (w: Writer) => putNote(w, s.id, today, cap(text)),
           },
         });
       else loose.push({ key, text });

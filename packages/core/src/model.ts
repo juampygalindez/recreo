@@ -86,7 +86,11 @@ export interface Note {
   student: string;
   date: string;
   text: string;
+  /** What happened, when it was noted with one touch or the words make it clear. Without it, a plain observation. */
+  kind?: NoteKind;
 }
+export const NOTE_KINDS = ['good', 'extra', 'missing', 'conduct', 'help'] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
 export interface Reminder {
   date: string;
   title: string;

@@ -232,6 +232,12 @@ describe('sync', () => {
     await t.push(0, [{ ...topic('extra', 'ok', T0), d: { course: 'c1', date: '2026-05-05', text: 'ok', junk: 'x'.repeat(5000) } }]);
     expect((await t.push(0, [])).rows.find(x => x.id === 'extra')!.d).not.toHaveProperty('junk');
   });
+  test('what kind of event a note is reaches the other devices, and only the known ones', () => {
+    const note = (kind?: string) => checkRow({ c: 'note', id: 'n', d: { student: 's', date: '2026-05-05', text: 'ok', kind }, at: 1 });
+    expect(note('conduct')?.d).toHaveProperty('kind', 'conduct');
+    expect(note()?.d).toEqual({ student: 's', date: '2026-05-05', text: 'ok' });
+    expect(note('other')).toBeNull();
+  });
   test('a malformed request is refused', async () => {
     const t = await teacher();
     for (const body of [

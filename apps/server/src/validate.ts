@@ -1,4 +1,4 @@
-import { COLORS, TABLES, type Table } from '@recreo/core';
+import { COLORS, NOTE_KINDS, TABLES, type Table } from '@recreo/core';
 import { z } from 'zod';
 
 // Postgres jsonb cannot store U+0000 or half an emoji, and one such character would block the whole outbox
@@ -62,7 +62,7 @@ const SHAPES: { [T in Table]: z.ZodType } = {
   attendance: z.object({ course: id, date: day, turn, student: id, v: z.enum(['A', 'T']) }),
   roll: z.object({ course: id, date: day, turn }),
   topic: z.object({ course: id, date: day, text: text(400) }),
-  note: z.object({ student: id, date: day, text: text(1200) }),
+  note: z.object({ student: id, date: day, text: text(1200), kind: z.enum(NOTE_KINDS).optional() }),
   reminder: z.object({
     date: day,
     title: text(200),
