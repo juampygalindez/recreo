@@ -1,17 +1,28 @@
-import type { Store } from '@recreo/core';
-import { addDays, classesOn, courseName, courses, deleteReminder, saveReminder, weekday, weekdayLong } from '@recreo/core';
+import type { ReminderKind, Store } from '@recreo/core';
+import { addDays, classesOn, courseName, courses, deleteReminder, REMINDER_KINDS, saveReminder, weekday, weekdayLong } from '@recreo/core';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useApp } from '../lib/app.tsx';
 import { allowed, askPermission, forgetSchedule, schedule } from '../lib/notify.ts';
-import { Bad, Btn, DateField, Field, Labeled, Link, Select, Title, Tools, Warn } from '../ui/kit.tsx';
+import { Bad, Btn, Chips, DateField, Field, Labeled, Link, Select, Small, Title, Tools, Warn } from '../ui/kit.tsx';
+import { AssessmentForm } from './AssessmentForm.tsx';
 
 export const REMIND = [
   [0, 'Avisar ese día'],
   [1, '1 día antes'],
   [3, '3 días antes'],
   [7, '1 semana antes'],
+  [14, '2 semanas antes'],
 ] as const;
+export const REMINDER_WORDS: Record<ReminderKind, string> = {
+  meeting: 'Reunión',
+  handin: 'Entrega',
+  retake: 'Recuperatorio',
+  closing: 'Cierre',
+  personal: 'Personal',
+};
+/** What an empty title gets when the kind is chosen first. "Personal" says nothing as a title. */
+const proposed = (k: ReminderKind | '') => (k && k !== 'personal' ? REMINDER_WORDS[k] : '');
 /** Asks for the phone's permission next to the thing that needs it, never on the first screen. */
 export function NoticeSwitch() {
   const { db, demo } = useApp(),
@@ -57,20 +68,66 @@ function usual(db: Store, today: string, course: string) {
   return L;
 }
 export function ReminderForm({ id, date }: { id: string | null; date: string }) {
-  const { db, now, close, toast } = useApp(),
+  const { db, now, show, close, toast } = useApp(),
     r = id ? db.get('reminder', id) : undefined,
-    [f, set] = useState({ title: r?.title ?? '', date: r?.date ?? date, course: r?.course ?? '', remind: r?.remind ?? 1 }),
+    [f, set] = useState({
+      title: r?.title ?? '',
+      date: r?.date ?? date,
+      course: r?.course ?? '',
+      remind: r?.remind ?? 1,
+      kind: (r?.kind ?? '') as ReminderKind | '',
+    }),
+    [which, setWhich] = useState(false),
     [error, setError] = useState('');
+  const pickKind = (k: ReminderKind) => {
+    const kind = f.kind === k ? '' : k,
+      title = !f.title || f.title === proposed(f.kind) ? proposed(kind) : f.title;
+    set({ ...f, kind, title, ...(kind === 'personal' ? { course: '' } : {}) });
+  };
+  const assess = (course: string) => show(<AssessmentForm course={course} id={null} date={f.date} />);
   const save = () => {
-    const { id: _, course: __, ...old } = r ?? { id: '', course: '' },
-      { course, ...rest } = f;
-    if (!saveReminder(db, id, { ...old, ...rest, ...(course ? { course } : {}) })) return setError('Escribí qué querés recordar.');
+    const { id: _, course: __, kind: ___, ...old } = r ?? { id: '', course: '', kind: undefined },
+      { course, kind, ...rest } = f;
+    if (!saveReminder(db, id, { ...old, ...rest, ...(course ? { course } : {}), ...(kind ? { kind } : {}) }))
+      return setError('Escribí qué querés recordar.');
     close();
     toast('Recordatorio guardado.', true);
   };
   return (
     <>
       <Title>{r ? 'Editar recordatorio' : 'Nuevo recordatorio'}</Title>
+      <Labeled label="Qué tipo de fecha (opcional)">
+        <Chips
+          label="Qué tipo de fecha"
+          value={f.kind}
+          items={REMINDER_KINDS.map(k => ({ id: k, text: REMINDER_WORDS[k] }))}
+          onPick={k => pickKind(k as ReminderKind)}
+        />
+      </Labeled>
+      {!r && courses(db).length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Link
+            icon="pencil"
+            text="¿Es una prueba o un TP? Cargalo en el curso"
+            accessibilityState={{ expanded: which }}
+            onPress={() => {
+              const only = f.course || (courses(db).length === 1 ? courses(db)[0]!.id : '');
+              if (only) return assess(only);
+              setWhich(!which);
+            }}
+          />
+          {which && (
+            <>
+              <Small>¿De qué curso?</Small>
+              <Tools style={{ gap: 8 }}>
+                {courses(db).map(c => (
+                  <Btn key={c.id} kind="soft" text={courseName(c)} onPress={() => assess(c.id)} style={{ flexGrow: 1 }} />
+                ))}
+              </Tools>
+            </>
+          )}
+        </View>
+      )}
       <Field
         label="Qué"
         value={f.title}
@@ -100,7 +157,7 @@ export function ReminderForm({ id, date }: { id: string | null; date: string }) 
         <Select
           label="De qué curso"
           value={f.course}
-          options={[['', 'De ninguno en particular'] as const, ...courses(db).map(c => [c.id, courseName(c)] as const)]}
+          options={[['', 'Personal, sin curso'] as const, ...courses(db).map(c => [c.id, courseName(c)] as const)]}
           onPick={course => set({ ...f, course })}
         />
       </Labeled>

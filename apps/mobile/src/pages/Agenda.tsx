@@ -4,6 +4,8 @@ import {
   calendar,
   casualName,
   classesOn,
+  comingUp,
+  courseName,
   courseNotes,
   courses,
   digest,
@@ -13,28 +15,33 @@ import {
   isGood,
   kindOf,
   lastClass,
+  lastCourse,
   longDate,
   minutes,
   monthName,
   nextAssessments,
   plural,
   relative,
+  rememberCourse,
   schoolOf,
   setReminderDone,
+  shortDate,
   students,
   tasks,
   topicOf,
   weekday,
   weekdayLong,
+  weekdayShort,
 } from '@recreo/core';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ReminderForm } from '../forms/ReminderForm.tsx';
-import { courseUrl, toRoom, useApp, useDb } from '../lib/app.tsx';
+import { markOf, useOpenDate } from './Calendar.tsx';
+import { toRoom, useApp, useDb } from '../lib/app.tsx';
 import { Dividers, Screen } from '../ui/Frame.tsx';
-import { Block, Btn, CourseTile, H2, Icon, IconBtn, Line, Link, More, Peel, s as kit, Small, STICKER, T } from '../ui/kit.tsx';
+import { Block, Btn, CourseTile, H2, Icon, IconBtn, INSET, Line, Link, More, Peel, s as kit, SIDE, Small, STICKER, T } from '../ui/kit.tsx';
 import { Face } from '../ui/Maps.tsx';
 import { Pad } from '../forms/Pad.tsx';
 import { Press, useGlide, useWay } from '../ui/motion.tsx';
@@ -75,8 +82,12 @@ export function Agenda() {
     list = classesOn(db, day),
     all = courses(db),
     slot = isToday ? f?.slot : undefined,
-    enter = (c: C, turn?: number) =>
-      students(db, c).length ? router.navigate(toRoom(c.id, '', turn ? String(turn) : '')) : act({ do: 'roster', course: c.id });
+    enter = (c: C, turn?: number) => {
+      rememberCourse(db, c.id);
+      if (students(db, c).length) router.navigate(toRoom(c.id, '', turn ? String(turn) : ''));
+      else act({ do: 'roster', course: c.id });
+    },
+    used = lastCourse(db);
   return (
     <Screen
       title={first(monthName(day).split(' de ')[0]!)}
@@ -106,27 +117,41 @@ export function Agenda() {
           <Btn kind="pri" big text="Ir a mis cursos" onPress={() => router.navigate('/cursos')} />
         </>
       ) : (
-        <View {...swipe.panHandlers} style={{ flexGrow: 1, gap: 32 }}>
-          {slot ? (
-            <Moment slot={slot} running={f!.when === 'now'} onEnter={() => enter(slot.course, slot.turn)} />
-          ) : (
-            <Quiet day={day} list={list} />
-          )}
-          {isToday && (
-            <View style={{ gap: 12 }}>
-              <H2>{slot ? `Anotar en ${slot.course.name}` : 'Anotar'}</H2>
-              <Pad course={slot?.course ?? list.at(-1)?.course ?? all[0]!} pick={!slot} marks />
-            </View>
-          )}
-          <Hours day={day} list={list} current={slot} onEnter={enter} />
-          {isToday && (
-            <>
-              <Pending />
-              <Watching list={digest(db, now)} />
-            </>
-          )}
-          {!isToday && <Link icon="plus" text="Recordatorio para este día" onPress={() => show(<ReminderForm id={null} date={day} />)} />}
-        </View>
+        <>
+          <View {...swipe.panHandlers} style={{ flexGrow: 1, gap: 32 }}>
+            {slot ? (
+              <Moment
+                slot={slot}
+                running={f!.when === 'now'}
+                onEnter={() => enter(slot.course, slot.turn)}
+                onDaily={() => {
+                  rememberCourse(db, slot.course.id);
+                  act({ do: 'daily', course: slot.course.id });
+                }}
+              />
+            ) : (
+              <Quiet day={day} list={list} />
+            )}
+            {isToday && (
+              <View style={{ gap: 12 }}>
+                <H2>{slot ? `Anotar en ${slot.course.name}` : 'Anotar'}</H2>
+                <Pad course={slot?.course ?? used ?? list.at(-1)?.course ?? all[0]!} pick={!slot} marks />
+              </View>
+            )}
+            <Hours day={day} list={list} current={slot} onEnter={enter} />
+            {isToday && (
+              <>
+                <Pending />
+                {/* Assessments to come are told below, by date */}
+                <Watching list={digest(db, now).filter(w => w.kind !== 'soon')} />
+                <Coming />
+              </>
+            )}
+            {!isToday && <Link icon="plus" text="Recordatorio para este día" onPress={() => show(<ReminderForm id={null} date={day} />)} />}
+          </View>
+          {/* Outside the swipe: sliding the row moves the courses, not the day */}
+          {isToday && <MyCourses list={used ? [used, ...all.filter(c => c.id !== used.id)] : all} onEnter={enter} />}
+        </>
       )}
     </Screen>
   );
@@ -165,7 +190,7 @@ function Week({ day, now, onPick }: { day: string; now: Now; onPick(d: string): 
   );
 }
 /** The class of the moment, with what a teacher tries to remember in the corridor: one square of the hopscotch, drawn with the pen. */
-function Moment({ slot, running, onEnter }: { slot: Class; running: boolean; onEnter(): void }) {
+function Moment({ slot, running, onEnter, onDaily }: { slot: Class; running: boolean; onEnter(): void; onDaily(): void }) {
   const db = useDb(),
     { now } = useApp(),
     c = slot.course,
@@ -223,7 +248,10 @@ function Moment({ slot, running, onEnter }: { slot: Class; running: boolean; onE
         {!!also && <T numberOfLines={2}>{also}</T>}
       </View>
       {well > 0 && <Well n={well} text="a favor hoy" />}
-      <Btn kind="pri" big text="Abrir la clase" accessibilityLabel={`Abrir la clase de ${groupName(c)}`} onPress={onEnter} />
+      <View style={{ gap: 8 }}>
+        <Btn kind="pri" big text="Abrir la clase" accessibilityLabel={`Abrir la clase de ${groupName(c)}`} onPress={onEnter} />
+        <Btn kind="soft" text="Registro del día" accessibilityLabel={`Registro del día de ${groupName(c)}`} onPress={onDaily} />
+      </View>
       <Peel />
     </View>
   );
@@ -287,7 +315,8 @@ function Hours({
   onEnter(c: C, turn?: number): void;
 }) {
   const db = useDb(),
-    { now, show } = useApp(),
+    { now } = useApp(),
+    open = useOpenDate(),
     isToday = day === now.today,
     dates = calendar(db).filter(i => i.date === day && !i.done && (!isToday || i.kind !== 'reminder'));
   return (
@@ -295,20 +324,9 @@ function Hours({
       {dates.length > 0 && (
         <Block title={isToday ? 'Hoy además' : 'Ese día'}>
           {dates.map((i, k) => (
-            <Line
-              key={i.id}
-              top={k > 0}
-              label={i.title}
-              onPress={() =>
-                i.kind === 'assessment'
-                  ? router.navigate(courseUrl(i.course!, 'notas'))
-                  : i.kind === 'reminder'
-                    ? show(<ReminderForm id={i.id} date={i.date} />)
-                    : router.navigate('/calendario')
-              }
-            >
+            <Line key={i.id} top={k > 0} label={`${markOf(db, i).word}: ${i.title}`} onPress={() => open(i)}>
               <View style={{ width: 36, alignItems: 'center' }}>
-                <Icon name={i.kind === 'close' ? 'lock' : i.kind === 'reminder' ? 'flag' : 'pencil'} size={20} color={THEME.blue} />
+                <Icon name={markOf(db, i).icon} size={20} color={THEME.blue} />
               </View>
               <View style={{ flex: 1 }}>
                 <T w="600">{i.title}</T>
@@ -432,6 +450,72 @@ function Square({
     </Press>
   );
 }
+/** The next dates, each one a touch away from what it is about. */
+function Coming() {
+  const db = useDb(),
+    { now } = useApp(),
+    open = useOpenDate(),
+    L = comingUp(db, now);
+  return (
+    <Block
+      title="Lo que viene"
+      side={<Link text="Ver el mes" accessibilityLabel="Ver todas las fechas en el mes" onPress={() => router.navigate('/calendario')} />}
+    >
+      {!L.length && (
+        <View style={kit.inside}>
+          <T color={THEME.ink2}>Nada nuevo en las próximas dos semanas.</T>
+        </View>
+      )}
+      {L.map((i, k) => {
+        const m = markOf(db, i),
+          when = `${m.word}, ${weekdayShort(weekday(i.date))} ${shortDate(i.date)}, ${relative(i.date, now.today)}`,
+          course = i.kind === 'reminder' && i.course ? db.get('course', i.course) : undefined,
+          place = course ? courseName(course) : i.school ? db.get('school', i.school)?.name : '';
+        return (
+          <Line key={i.id} top={k > 0} label={[i.title, when, place].filter(Boolean).join('. ')} onPress={() => open(i)}>
+            <View style={{ width: 36, alignItems: 'center' }}>
+              <Icon name={m.icon} size={20} color={m.color} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T w="600">{i.title}</T>
+              <Small>{when}</Small>
+              {!!place && <Small>{place}</Small>}
+            </View>
+          </Line>
+        );
+      })}
+    </Block>
+  );
+}
+/** The courses, one touch away, the last one used first. */
+function MyCourses({ list, onEnter }: { list: C[]; onEnter(c: C): void }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <H2>Mis cursos</H2>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginLeft: -INSET, marginRight: -SIDE }}
+        contentContainerStyle={{ gap: 8, paddingLeft: INSET, paddingRight: SIDE, paddingVertical: 8 }}
+      >
+        {list.map(c => (
+          <Press
+            key={c.id}
+            accessibilityLabel={`Abrir ${courseName(c)}`}
+            onPress={() => onEnter(c)}
+            style={s.mine}
+            down={{ backgroundColor: THEME.ground }}
+          >
+            <CourseTile name={c.name} color={c.color} size={56} />
+            <Small center numberOfLines={2}>
+              {c.subject}
+            </Small>
+          </Press>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
 const FEW = 3;
 /** What has to be done. A reminder is crossed out with one touch; the rest opens where it is solved. */
 function Pending() {
@@ -550,6 +634,7 @@ const s = StyleSheet.create({
   out: { left: 0, right: 0, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, backgroundColor: THEME.blueSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 72 },
   text: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 12 },
+  mine: { width: 96, alignItems: 'center', gap: 4, paddingVertical: 4, borderRadius: 14 },
   tick: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: THEME.ink2 },
   ticked: {
     position: 'absolute',

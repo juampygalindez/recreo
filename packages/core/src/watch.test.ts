@@ -313,3 +313,84 @@ test('for a glance, three of the same in a course become one line, and two stay 
       .every(w => w.student),
   ).toBe(true);
 });
+
+describe('notices of assessments', () => {
+  const eves = (db: r.Store, n = now) => r.notices(db, n).filter(x => x.id.startsWith('eve.'));
+  test('one the day before each date, with counts and courses and no other names', () => {
+    const { db, ev } = room();
+    r.addCourses(db, r.schools(db)[0]!.id, '5A Historia');
+    const other = r.courses(db)[1]!;
+    ev('Recuperatorio de Sol', '2026-11-23');
+    r.saveAssessment(db, null, { course: other.id, term: 1, name: 'Integradora', date: '2026-11-23' });
+    ev('Prueba 2', '2026-11-27');
+    expect(eves(db)).toEqual([
+      { id: 'eve.2026-11-23', on: '2026-11-22', title: 'Mañana hay 2 evaluaciones', body: '3° año B Lengua, 5° año A Historia: Lu 23 nov' },
+      { id: 'eve.2026-11-27', on: '2026-11-26', title: 'Mañana hay una evaluación', body: '3° año B Lengua: Vi 27 nov' },
+    ]);
+  });
+  test('none for what is today or gone, and the nearest notice goes first', () => {
+    const { db, ev } = room();
+    ev('Vieja', '2026-11-18');
+    ev('Hoy', '2026-11-19');
+    ev('Sin fecha', '');
+    ev('Lejos', '2027-03-01');
+    ev('Mañana', '2026-11-20');
+    r.saveReminder(db, null, { date: '2026-12-01', title: 'Acto', remind: 1 });
+    expect(eves(db).map(x => x.on)).toEqual(['2026-11-19', '2027-02-28']);
+    const on = r.notices(db, now).map(x => x.on);
+    expect(on).toEqual([...on].sort());
+  });
+});
+
+describe('what comes', () => {
+  const remind = (db: r.Store, title: string, date: string, more: Partial<r.Tables['reminder']> = {}) =>
+    r.saveReminder(db, null, { title, date, remind: 0, ...more });
+  const titles = (db: r.Store, n = now) => r.comingUp(db, n).map(x => x.title);
+  test('the next three dates within two weeks, soonest first', () => {
+    const { db, ev } = room();
+    remind(db, 'Reunión', '2026-11-25', { kind: 'meeting' });
+    ev('Prueba', '2026-11-20');
+    remind(db, 'Acto', '2026-11-30');
+    remind(db, 'Entrega', '2026-12-02');
+    expect(titles(db)).toEqual(['Prueba, 3° año B', 'Reunión', 'Acto']);
+    expect(r.comingUp(db, now)[1]).toMatchObject({ what: 'meeting' });
+    // 14 days ahead still counts, 15 does not
+    expect(titles(db, { today: '2026-11-13', time: '08:00' })).toEqual(['Prueba, 3° año B', 'Reunión']);
+    expect(titles(db, { today: '2026-11-12', time: '08:00' })).toEqual(['Prueba, 3° año B', 'Reunión']);
+  });
+  test('nothing of today, done, or already pending', () => {
+    const { db, ev } = room();
+    ev('Hoy', '2026-11-19');
+    remind(db, 'Hecho', '2026-11-20', { done: true });
+    remind(db, 'Ya avisado', '2026-11-22', { remind: 3 });
+    remind(db, 'Todavía no', '2026-11-23', { remind: 3 });
+    expect(titles(db)).toEqual(['Todavía no']);
+  });
+  test('a closing already listed as pending is not said twice', () => {
+    const { db, ev } = room();
+    const before = { today: '2026-11-20', time: '08:00' };
+    expect(titles(db, before)).toEqual(['Cierre de notas']);
+    ev('A', '2026-11-13', at(0, ''));
+    expect(r.tasks(db, before).some(t => t.title.startsWith('Cierra'))).toBe(true);
+    expect(titles(db, before)).toEqual([]);
+  });
+  test('the dates of one course: its own and those of its school, nothing personal', () => {
+    const { db, c, ev } = room();
+    r.addCourses(db, r.schools(db)[0]!.id, '5A Historia');
+    ev('Prueba', '2026-11-20');
+    r.saveAssessment(db, null, { course: r.courses(db)[1]!.id, term: 1, name: 'Otra', date: '2026-11-20' });
+    remind(db, 'De la escuela', '2026-11-21', { school: c().school });
+    remind(db, 'Mío', '2026-11-22');
+    const L = r.ofCourse(db, r.calendar(db), c().id).filter(i => i.date >= now.today && i.date < '2026-11-25');
+    expect(L.map(i => i.title)).toEqual(['Prueba, 3° año B', 'De la escuela']);
+    expect(r.ofCourse(db, r.calendar(db), '')).toBe(r.calendar(db));
+  });
+});
+
+test('words for assessments: the most used first, once each, then the ones offered', () => {
+  const { db, c } = room();
+  expect(r.typeChoices(db)).toEqual(['Oral', 'Recuperatorio', 'Carpeta']);
+  for (const [i, type] of ['Exposicion', 'Exposición', 'exposición ', 'oral', 'Oral', 'Lectura'].entries())
+    r.saveAssessment(db, null, { course: c().id, term: 1, name: `E${i}`, date: '2026-11-02', type });
+  expect(r.typeChoices(db)).toEqual(['Exposición', 'Oral', 'Lectura', 'Recuperatorio', 'Carpeta']);
+});

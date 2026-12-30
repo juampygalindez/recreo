@@ -3,14 +3,18 @@ import {
   addMonths,
   calendar,
   classesOn,
+  courseName,
+  courses,
   kindOf,
   longDate,
   monthDays,
   monthName,
+  ofCourse,
   plural,
   relative,
   setReminderDone,
   shortDate,
+  typeName,
   weekday,
   weekdayShort,
 } from '@recreo/core';
@@ -18,10 +22,10 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { courseUrl, useApp, useDb } from '../lib/app.tsx';
-import { NoticeSwitch, REMIND, ReminderForm } from '../forms/ReminderForm.tsx';
+import { NoticeSwitch, REMIND, REMINDER_WORDS, ReminderForm } from '../forms/ReminderForm.tsx';
 import { SchoolForm } from '../forms/SchoolForm.tsx';
 import { Screen } from '../ui/Frame.tsx';
-import { Block, Btn, Icon, IconBtn, CARD, Labeled, Line, Link, More, s as kit, Select, Small, T, Title } from '../ui/kit.tsx';
+import { Block, Btn, Chips, Icon, IconBtn, CARD, Labeled, Line, Link, More, s as kit, Select, Small, T, Title } from '../ui/kit.tsx';
 import { useWay } from '../ui/motion.tsx';
 import { THEME } from '../ui/theme.ts';
 
@@ -30,13 +34,35 @@ const FEW = 6;
 const KINDS = {
   eval: { icon: 'pencil', word: 'Prueba', color: THEME.blue },
   tp: { icon: 'list', word: 'TP', color: THEME.blue },
-  close: { icon: 'lock', word: 'Cierre', color: THEME.red },
+  meeting: { icon: 'user', word: REMINDER_WORDS.meeting, color: THEME.ink2 },
+  handin: { icon: 'upload', word: REMINDER_WORDS.handin, color: THEME.ink2 },
+  retake: { icon: 'undo', word: REMINDER_WORDS.retake, color: THEME.ink2 },
+  closing: { icon: 'lock', word: REMINDER_WORDS.closing, color: THEME.ink2 },
+  personal: { icon: 'bell', word: REMINDER_WORDS.personal, color: THEME.ink2 },
+  close: { icon: 'lock', word: 'Cierre de notas', color: THEME.red },
   reminder: { icon: 'flag', word: 'Recordatorio', color: THEME.ink2 },
 } as const satisfies Record<string, { icon: IconName; word: string; color: string }>;
-function kind(db: Store, i: CalendarItem) {
-  if (i.kind !== 'assessment') return KINDS[i.kind];
+function keyOf(db: Store, i: CalendarItem): keyof typeof KINDS {
+  if (i.kind === 'close') return 'close';
+  if (i.kind === 'reminder') return i.what ?? 'reminder';
   const a = db.get('assessment', i.id);
-  return KINDS[a ? kindOf(a) : 'eval'];
+  return a ? kindOf(a) : 'eval';
+}
+/** How a date is drawn and called. An assessment goes by the teacher's own word for it. */
+export function markOf(db: Store, i: CalendarItem): { icon: IconName; word: string; color: string } {
+  const k = KINDS[keyOf(db, i)],
+    a = i.kind === 'assessment' ? db.get('assessment', i.id) : undefined;
+  return a ? { ...k, word: typeName(a) } : k;
+}
+/** A date opens what it is about. */
+export function useOpenDate() {
+  const { db, show } = useApp();
+  return (i: CalendarItem) => {
+    if (i.kind === 'reminder') return show(<ReminderForm id={i.id} date={i.date} />);
+    if (i.kind === 'close') return show(<Closing item={i} />);
+    const term = db.get('assessment', i.id)?.term ?? 0;
+    router.navigate(courseUrl(i.course!, 'notas', { periodo: String(term + 1) }));
+  };
 }
 /** The month at a glance. A day opens in the diary; what is coming is listed below. */
 export function Calendar() {
@@ -45,7 +71,11 @@ export function Calendar() {
     [month, setMonth] = useState(now.today.slice(0, 7)),
     way = useWay(month),
     [all, setAll] = useState(false),
-    items = calendar(db),
+    [picked, setCourse] = useState(''),
+    mine = courses(db),
+    // A course that was deleted meanwhile stops filtering
+    course = mine.some(c => c.id === picked) ? picked : '',
+    items = ofCourse(db, calendar(db), course),
     days = new Map<string, CalendarItem[]>();
   for (const i of items) if (i.date.startsWith(month)) days.set(i.date, [...(days.get(i.date) ?? []), i]);
   const start = (weekday(`${month}-01`) + 6) % 7,
@@ -53,6 +83,7 @@ export function Calendar() {
     weeks = Math.ceil((start + n) / 7),
     [name, year] = monthName(month).split(' de ') as [string, string],
     next = items.filter(i => i.date >= now.today),
+    seen = new Set([...days.values()].flat().map(i => keyOf(db, i))),
     turn = (by: number) => setMonth(addMonths(month, by));
   return (
     <Screen
@@ -72,6 +103,14 @@ export function Calendar() {
         </View>
       }
     >
+      {mine.length > 1 && (
+        <Chips
+          label="Ver las fechas de"
+          value={course}
+          items={[{ id: '', text: 'Todos' }, ...mine.map(c => ({ id: c.id, text: courseName(c), color: c.color }))]}
+          onPick={setCourse}
+        />
+      )}
       <View style={[kit.list, { padding: 4, paddingTop: 12 }]}>
         <View style={{ flexDirection: 'row', paddingBottom: 8 }}>
           {['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map(d => (
@@ -87,9 +126,9 @@ export function Calendar() {
               if (d < 1 || d > n) return <View key={k} style={{ flex: 1 }} />;
               const date = `${month}-${String(d).padStart(2, '0')}`,
                 L = days.get(date) ?? [],
-                classes = classesOn(db, date).length,
+                classes = classesOn(db, date).filter(x => !course || x.course.id === course).length,
                 today = date === now.today,
-                said = [classes ? plural(classes, 'clase', 'clases') : 'sin clases', ...L.map(x => `${kind(db, x).word}, ${x.title}`)];
+                said = [classes ? plural(classes, 'clase', 'clases') : 'sin clases', ...L.map(x => `${markOf(db, x).word}, ${x.title}`)];
               return (
                 <Pressable
                   key={k}
@@ -110,7 +149,7 @@ export function Calendar() {
                   <View style={{ flexDirection: 'row', gap: 1, height: 14 }}>
                     {L.slice(0, 3).map(x => (
                       <View key={x.id} style={{ opacity: x.done ? 0.35 : 1 }}>
-                        <Icon name={kind(db, x).icon} size={L.length > 2 ? 12 : 14} color={kind(db, x).color} />
+                        <Icon name={markOf(db, x).icon} size={L.length > 2 ? 12 : 14} color={markOf(db, x).color} />
                       </View>
                     ))}
                   </View>
@@ -119,21 +158,25 @@ export function Calendar() {
             })}
           </View>
         ))}
-        <View style={s.legend}>
-          {Object.values(KINDS).map(x => (
-            <View key={x.word} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Icon name={x.icon} size={15} color={x.color} />
-              <Small>{x.word}</Small>
-            </View>
-          ))}
-        </View>
+        {seen.size > 0 && (
+          <View style={s.legend}>
+            {Object.entries(KINDS)
+              .filter(([k]) => seen.has(k as keyof typeof KINDS))
+              .map(([k, x]) => (
+                <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Icon name={x.icon} size={15} color={x.color} />
+                  <Small>{x.word}</Small>
+                </View>
+              ))}
+          </View>
+        )}
       </View>
       <Btn kind="pri" big icon="plus" text="Recordatorio" onPress={() => show(<ReminderForm id={null} date={now.today} />)} />
       <NoticeSwitch />
       <Block title="Lo que viene">
         {!next.length && (
           <View style={kit.inside}>
-            <T color={THEME.ink2}>No hay nada agendado.</T>
+            <T color={THEME.ink2}>No hay nada agendado. Tocá Recordatorio para sumar una fecha.</T>
           </View>
         )}
         {next.slice(0, all ? undefined : FEW).map((i, k) => (
@@ -146,9 +189,10 @@ export function Calendar() {
 }
 function Upcoming({ item: i, top }: { item: CalendarItem; top: boolean }) {
   const { db, now, show } = useApp(),
+    open = useOpenDate(),
     place = i.school ? db.get('school', i.school)?.name : i.course ? db.get('course', i.course)?.name : '',
     test = i.kind === 'assessment',
-    k = kind(db, i),
+    k = markOf(db, i),
     when = `${k.word}, ${weekdayShort(weekday(i.date))} ${shortDate(i.date)}, ${relative(i.date, now.today)}`;
   const body: ReactNode = (
     <View style={{ flex: 1 }}>
@@ -164,7 +208,7 @@ function Upcoming({ item: i, top }: { item: CalendarItem; top: boolean }) {
       <Line
         top={top}
         label={`${test ? 'Ver notas' : 'Cuándo avisar'}: ${i.title}. ${when}${place && !test ? `, ${place}` : ''}`}
-        onPress={() => (test ? router.navigate(courseUrl(i.course!, 'notas')) : show(<Closing item={i} />))}
+        onPress={() => open(i)}
       >
         <View style={[s.mark, { marginLeft: -9 }]}>
           <Icon name={k.icon} color={k.color} />

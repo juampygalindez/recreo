@@ -1,6 +1,6 @@
-import { addDays, daysBetween, relative, shortDate, weekday, weekdayLong } from './dates.ts';
+import { addDays, daysBetween, relative, shortDate, weekday, weekdayLong, weekdayShort } from './dates.ts';
 import type { AssessmentKind } from './model.ts';
-import type { A, Action, C, Level, Now, S } from './queries.ts';
+import type { A, Action, C, CalendarItem, Level, Now, S } from './queries.ts';
 import {
   assessments,
   average,
@@ -22,6 +22,7 @@ import {
   schoolOf,
   streaks,
   students,
+  tasks,
   turnsOn,
   unloaded,
 } from './queries.ts';
@@ -332,6 +333,32 @@ export function watchList(db: Store, now: Now): Watch[] {
 }
 export const watchOf = (db: Store, c: C, now: Now) => watchList(db, now).filter(w => w.course.id === c.id);
 
+// ---- what is coming ----
+/** The next dates within two weeks. Today's and the pending ones are on the page already. */
+export function comingUp(db: Store, now: Now, n = 3): CalendarItem[] {
+  const pending = new Set(tasks(db, now).map(t => t.id)),
+    until = addDays(now.today, 14),
+    closing = courses(db).flatMap(c => (pending.has('w' + c.id) ? `${c.school} ${closesOn(db, c, now)}` : []));
+  return calendar(db)
+    .filter(i => i.date > now.today && i.date <= until && !i.done && !pending.has(i.id))
+    .filter(i => i.kind !== 'close' || !closing.includes(`${i.school} ${i.date}`))
+    .slice(0, n);
+}
+const OFFERED = ['Oral', 'Recuperatorio', 'Carpeta'];
+/** The words to call an assessment: the ones used in any course, most used first, then the ones offered. */
+export function typeChoices(db: Store): string[] {
+  const used = new Map<string, { word: string; n: number }>();
+  // By id, so that the last way of writing a word is the one that stays
+  for (const a of courses(db)
+    .flatMap(c => assessments(db, c.id))
+    .sort((a, b) => a.id.localeCompare(b.id))) {
+    if (!a.type) continue;
+    const k = norm(a.type);
+    used.set(k, { word: capital(a.type), n: (used.get(k)?.n ?? 0) + 1 });
+  }
+  return [...[...used.values()].sort((a, b) => b.n - a.n).map(x => x.word), ...OFFERED.filter(x => !used.has(norm(x)))];
+}
+
 // ---- phone notifications ----
 /** A lock screen is public: counts, never names. */
 function weekBeforeClosing(db: Store, now: Now) {
@@ -350,7 +377,18 @@ function weekBeforeClosing(db: Store, now: Now) {
     return body ? [{ id: `week.${c.id}.${term}`, on, title: `Cierra en una semana: ${groupName(c)}`, body }] : [];
   });
 }
-/** Phone notifications to have scheduled: one morning notice per reminder and per term close, and a warning a week before. */
+/** One warning for all the assessments of a date. Only counts and courses: their names are free text and could name somebody. */
+function dayBeforeAssessments(db: Store) {
+  const days = new Map<string, C[]>();
+  for (const c of courses(db)) for (const a of assessments(db, c.id)) if (a.date) days.set(a.date, [...(days.get(a.date) ?? []), c]);
+  return [...days].map(([date, L]) => ({
+    id: `eve.${date}`,
+    on: addDays(date, -1),
+    title: L.length > 1 ? `Mañana hay ${L.length} evaluaciones` : 'Mañana hay una evaluación',
+    body: `${[...new Set(L.map(courseName))].join(', ')}: ${weekdayShort(weekday(date))} ${shortDate(date)}`,
+  }));
+}
+/** Phone notifications to have scheduled: a morning notice per reminder and per term close, one the day before assessments, and a warning a week before closing. */
 export const notices = (db: Store, now: Now) =>
   [
     ...calendar(db)
@@ -361,6 +399,7 @@ export const notices = (db: Store, now: Now) =>
         title: i.title,
         body: [i.school && db.get('school', i.school)?.name, shortDate(i.date)].filter(Boolean).join(', '),
       })),
+    ...dayBeforeAssessments(db),
     ...weekBeforeClosing(db, now),
   ]
     .filter(n => n.on >= now.today)

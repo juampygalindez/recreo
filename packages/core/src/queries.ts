@@ -1,4 +1,4 @@
-import type { Assessment, AssessmentKind, Course, School, Slot, Student, Table, With } from './model.ts';
+import type { Assessment, AssessmentKind, Course, ReminderKind, School, Slot, Student, Table, With } from './model.ts';
 import { attendanceId, closeKey, dayId, markId, rollId } from './model.ts';
 import { daysBetween, minutes, relative, shortDate, weekday } from './dates.ts';
 import type { Store } from './store.ts';
@@ -471,6 +471,8 @@ export interface CalendarItem {
   date: string;
   title: string;
   kind: 'close' | 'assessment' | 'reminder';
+  /** What a reminder is for, when the teacher said. */
+  what?: ReminderKind;
   course?: string;
   school?: string;
   done?: boolean;
@@ -500,12 +502,18 @@ export const calendar = (db: Store): CalendarItem[] =>
         title: r.title,
         kind: 'reminder',
         remind: r.remind,
+        ...(r.kind ? { what: r.kind } : {}),
         ...(r.course ? { course: r.course } : {}),
         ...(r.school ? { school: r.school } : {}),
         ...(r.done ? { done: true } : {}),
       })),
     ].sort((a, b) => a.date.localeCompare(b.date)),
   );
+/** What a course has on the calendar: its own dates and those of its school. Without a course, everything. */
+export function ofCourse(db: Store, L: CalendarItem[], course: string): CalendarItem[] {
+  const c = db.get('course', course);
+  return c ? L.filter(i => (i.course ? i.course === c.id : i.school === c.school)) : L;
+}
 // ---- statistics ----
 export function stats(db: Store, c: C, term: number) {
   return db.memo(`stats/${c.id}/${term}`, () => {

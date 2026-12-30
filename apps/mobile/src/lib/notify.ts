@@ -12,11 +12,14 @@ N.setNotificationHandler({
 export const allowed = async () => (await N.getPermissionsAsync()).granted;
 export async function askPermission(): Promise<boolean> {
   if (Platform.OS === 'android')
-    await N.setNotificationChannelAsync(CHANNEL, { name: 'Recordatorios y cierres', importance: N.AndroidImportance.DEFAULT });
+    await N.setNotificationChannelAsync(CHANNEL, {
+      name: 'Recordatorios, evaluaciones y cierres',
+      importance: N.AndroidImportance.DEFAULT,
+    });
   return (await N.requestPermissionsAsync()).granted;
 }
 let last = '';
-/** Keeps the phone's scheduled notices equal to the calendar. They work without internet and without the app open. */
+/** Keeps the phone's scheduled notices equal to the calendar, the nearest first. They work without internet and without the app open. */
 export async function schedule(db: Store | null) {
   const d = new Date(),
     today = isoDay(d),
