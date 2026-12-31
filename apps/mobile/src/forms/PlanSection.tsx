@@ -274,7 +274,7 @@ function Plan({ course: c, student: s }: { course: C; student: S }) {
         <T w="700" accessibilityRole="header">
           Contenidos priorizados
         </T>
-        {!linkedContents(db, p.focus, s.id).length && <Small>Ninguno: sigue todos los del curso.</Small>}
+        {!linkedContents(db, p.focus, s.id).length && <Small>Ninguno todavía.</Small>}
         <Linked ids={p.focus} course={c.id} student={s.id} />
         <Link
           text={picking ? 'Listo' : 'Elegir contenidos'}

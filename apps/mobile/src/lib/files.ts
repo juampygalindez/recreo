@@ -81,10 +81,10 @@ export const template = (all: boolean) => {
 };
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const CSS =
-  'body{font:11pt sans-serif;color:#15233b;margin:14mm}h1{font-size:18pt;margin:0 0 2mm}h2{font-size:12pt;margin:6mm 0 2mm;break-after:avoid}p{white-space:pre-wrap;line-height:1.45}table{border-collapse:collapse;width:100%;font-size:9pt}th{background:#15233b;color:#fff;text-align:left}th,td{padding:1.6mm 2mm;border-bottom:1px solid #cfdde6}tr{break-inside:avoid}.wide table{font-size:8pt}.wide th,.wide td{padding:1.2mm 1mm}';
+  'body{font:11pt sans-serif;color:#15233b;margin:0}h1{font-size:18pt;margin:0 0 2mm}h2{font-size:12pt;margin:6mm 0 2mm;break-after:avoid}p{white-space:pre-wrap;line-height:1.45}table{border-collapse:collapse;width:100%;font-size:9pt}th{background:#15233b;color:#fff;text-align:left}th,td{padding:1.6mm 2mm;border-bottom:1px solid #cfdde6}tr{break-inside:avoid}.wide table{font-size:8pt}.wide th,.wide td{padding:1.2mm 1mm}';
 async function pdf(name: string, body: string, landscape = false) {
   const { uri } = await printToFileAsync({
-    html: `<!doctype html><meta charset="utf-8"><style>${CSS}${landscape ? '@page{size:A4 landscape}' : ''}</style>${body}`,
+    html: `<!doctype html><meta charset="utf-8"><style>@page{margin:14mm${landscape ? ';size:A4 landscape' : ''}}${CSS}</style>${body}`,
     // A4 in points
     width: landscape ? 842 : 595,
     height: landscape ? 595 : 842,

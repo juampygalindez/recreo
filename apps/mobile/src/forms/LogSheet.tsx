@@ -158,7 +158,7 @@ export function Kinds<K extends string>({
                 narrow
                 size={14}
                 center
-                numberOfLines={lines}
+                numberOfLines={k.short.includes(' ') ? lines : 1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.8}
                 maxFontSizeMultiplier={1.15}

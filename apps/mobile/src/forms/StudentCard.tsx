@@ -415,7 +415,7 @@ function Kind({ kind: k, n, onPress }: { kind: NoteKind; n: number; onPress(): v
       accessibilityLabel={`Anotar ${EVENTS[k].name.toLowerCase()}${n ? `. ${n} en el período` : ''}`}
       onPress={onPress}
       give={0.92}
-      style={{ flex: 1, minHeight: 88, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 14 }}
+      style={{ flex: 1, minHeight: 88, alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 3, borderRadius: 14 }}
       down={{ backgroundColor: THEME.ground }}
     >
       <KindMark kind={k} size={40} />

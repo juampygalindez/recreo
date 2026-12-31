@@ -232,7 +232,16 @@ export function Marks({
           <Small style={{ flexGrow: 1, flexShrink: 1 }}>
             {about}. {lock ? 'Notas confirmadas' : left ? (left === 1 ? 'Falta 1' : `Faltan ${left}`) : 'Completa'}
           </Small>
-          {!lock && <Link text="Poner a varios" onPress={() => show(<GroupMarks course={c.id} term={term} of={of} />, true)} />}
+          {!lock && (
+            <Link
+              text="Poner a varios"
+              onPress={() => {
+                // Stay in this column also when it ends up complete
+                setPick({ of, who: '' });
+                show(<GroupMarks course={c.id} term={term} of={of} />, true);
+              }}
+            />
+          )}
           {!!chosen && !lock && (
             <Link
               text="Editar"

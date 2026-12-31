@@ -51,9 +51,9 @@ Assumptions: the brief does not say what EFI stands for, so the app writes only 
 - [x] T6 dictation of the daily record (S4), delegated, parallel (e32dbbe)
 - [x] T7 encryption, copy file and record of changes (S14), delegated, parallel (2df2c35)
 - [x] T8 calendar, kinds of assessment and main page (S2, S10, S15), delegated, parallel (5736bee)
-- [ ] T9 seams, full suite, independent verification of T1 and T7, emulator pass, DESIGN.md and README (all), inline and one verifier
+- [x] T9 seams, full suite, independent verification of T1 and T7, emulator pass, DESIGN.md and README (all), inline and one verifier (36574c9, 827b8b4 and the last commit)
 
-Risk of T1: items 1 and 3 (new synced tables and the shape of attendance). The server has to be deployed before the app: an older one refuses the new rows, which then stay on the phone.
+Risk of T1: items 1 and 3 (new synced tables and the shape of attendance). The server has to be deployed before the app: an older one refuses the new rows, and the phone does not send them again.
 Risk of T7: items 1 and 2 (the database of the phone is rewritten encrypted; keys on the phone and the server).
 
 ## Log
@@ -65,3 +65,7 @@ Risk of T7: items 1 and 2 (the database of the phone is rewritten encrypted; key
 - (2026-12-30) Risk of T2, T6 and T8: item 6 for the screens (no UI tests; the emulator pass covers them). Risk of T4: none. Risk of T5: item 3 (`DOCS` and the drafts are also read by the web app, which has to be checked in T9).
 - (2026-12-30) T3 returned, read and committed. The record of changes named the PPI outside its lock, and the card of whoever has one was told apart by a missing tag: both closed. Risk of T3: item 2 (restricted data), for the independent verifier. Known limit: no blocking of screenshots.
 - (2026-12-30) T7 returned, read and committed. Added on review: the record that a PPI changed is sealed on the server too; the chip and the notices know when the data could not be opened. Full suite: 362 passed; types of the five packages clean; prettier only warns about `.atl/`, which is not part of this work.
+- (2026-12-30) Independent verifier: two blockers. The priorities of a PPI shortened lists outside its lock, and a sign could take more points than the server accepts. Both fixed and confirmed closed in its recheck. It also found that a first fix for the web app (keeping only a stub of a PPI) could replace the real one on undo: taken back in 827b8b4, not rechecked by it. The web app keeps PPI rows unencrypted in the browser and shows none of them; README says so.
+- (2026-12-30) Emulator pass (Android 16, invented data): old plain database moved to the encrypted one; agenda, daily record, one mark for several, contents, student card, PPI without a lock on the phone and with a PIN, closing on leaving, search, reports, Excel and PDF, statistics, month, reminder form, typed dictation, changes, copy, lost key and restoring the copy; also at 360 dp with text at 1.3. Fixed there: the marks page left the column after marking several, notices covered the names in Contents, no margin from the second page of a PDF, and cut or touching labels with large text.
+- (2026-12-30) Not checked: iOS, a real phone, speaking to the microphone, phone notices arriving, and syncing with a deployed server.
+- Risk of T9: item 2 (restricted data), covered by the verifier except for the last web change.

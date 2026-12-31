@@ -20,6 +20,10 @@ The phone app is a school diary. The cover is blue, the page is bound with a wir
 - **Reduced motion:** nothing turns, hops or slides; the page changes.
 - **Order of a class:** what was taught last time, today's topic, dictate or load marks, tests and assignments, how each student is doing. Attendance appears only in the courses that use it.
 - **Voice:** the microphone in the bar works from every main page, blue at rest and red while it listens. It always shows what it understood before saving, what it would replace and what it did not understand. Three short steps teach it the first time.
+- **Marking many:** choose the value first, then touch each student: signs of the day, one mark for several, contents. The second touch takes it back. Where every touch is saved, the drawing and the counts say it; no notice covers the names still to be touched.
+- **Signs:** always a character in a circle and its name, never colour alone. They are information and never change a mark.
+- **Contents:** "Logrado", "En proceso" and "Pendiente", with "Sin registrar" for who was not looked at yet. Missing is never shown as failed.
+- **PPI:** only behind the lock of the phone, and closed again on leaving the app. Outside it nothing may tell who has one or what it says: no list is shorter, no tag is missing. Whoever has one is never compared with the pass mark.
 - **Watch list:** says who, why and what to do, worst first. Three or more students with the same problem in one course become a single line.
 - **Drawings:** `packages/drawings`, plain SVG paths, the same on both apps. Soft illustration with natural proportions, no ink line, light from the left, muted clothes. Looks are random by id, never inferred from the name. Names go below the desk, never over a face.
 - **First day:** skippable steps (schools, courses, lists, timetable).

@@ -13,8 +13,9 @@ import {
   students,
   touchReached,
 } from '@recreo/core';
+import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { AccessibilityInfo, Pressable, View } from 'react-native';
 import { ContentForm, KIND_WORDS } from '../forms/ContentForm.tsx';
 import { History, StatePick } from '../forms/StudentContents.tsx';
 import { useApp, useDb } from '../lib/app.tsx';
@@ -46,7 +47,7 @@ function Person({
   text: string;
 }) {
   const db = useDb(),
-    { now, toast } = useApp(),
+    { now } = useApp(),
     [open, setOpen] = useState(false),
     p = reached(db, content, s.id),
     on = !!mode && p?.date === now.today && p.state === mode,
@@ -63,11 +64,10 @@ function Person({
           onPress={() => {
             if (!mode) return history();
             touchReached(db, content, s.id, mode, now, mode === 'done' ? '' : text);
-            toast(
-              reached(db, content, s.id)?.date !== now.today
-                ? `${casualName(s)}: se quitó lo de hoy.`
-                : `${casualName(s)}: ${REACHED_WORDS[mode]}.`,
-              true,
+            // The tick and the counts say it; a notice would cover the names still to be touched
+            void Haptics.selectionAsync();
+            AccessibilityInfo.announceForAccessibility(
+              `${casualName(s)}: ${reached(db, content, s.id)?.date === now.today ? REACHED_WORDS[mode] : 'se quitó lo de hoy'}.`,
             );
           }}
           style={({ pressed }) => [
