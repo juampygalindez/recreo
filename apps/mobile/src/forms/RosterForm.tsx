@@ -51,11 +51,11 @@ const Way = ({
       minHeight: 64,
       padding: 16,
       borderTopWidth: top ? 1 : 0,
-      borderColor: THEME.rule,
+      borderColor: THEME.ground2,
       backgroundColor: pressed ? THEME.ground2 : THEME.ground,
     })}
   >
-    {busy ? <ActivityIndicator color={THEME.blue} /> : <Icon name={icon} size={26} color={THEME.blue} />}
+    {busy ? <ActivityIndicator color={THEME.green} /> : <Icon name={icon} size={26} color={THEME.green} />}
     <View style={{ flex: 1 }}>
       <T w="700">{title}</T>
       <Small>{text}</Small>
@@ -141,7 +141,7 @@ export function RosterForm({ course }: { course: string }) {
             style={{ height: 260, borderRadius: 10, backgroundColor: THEME.ground }}
           />
         )}
-        <ActivityIndicator size="large" color={THEME.blue} />
+        <ActivityIndicator size="large" color={THEME.green} />
       </>
     );
   if (step.at === 'review')
@@ -252,7 +252,7 @@ function ReviewList({
             minWidth: 0,
             minHeight: 46,
             paddingHorizontal: 8,
-            ...(odd[i] ? { backgroundColor: THEME.blueSoft } : {}),
+            ...(odd[i] ? { backgroundColor: THEME.greenSoft } : {}),
           };
           return (
             <View key={r.key} style={{ gap: 4 }}>
@@ -389,7 +389,7 @@ function PlanReview({ plan }: { plan: Plan[] }) {
             {p.courses.map((c, i) => (
               <Row
                 key={c.name + c.subject}
-                style={{ justifyContent: 'space-between', borderTopWidth: i ? 1 : 0, borderColor: THEME.rule, padding: 16 }}
+                style={{ justifyContent: 'space-between', borderTopWidth: i ? 1 : 0, borderColor: THEME.ground2, padding: 16 }}
               >
                 <T style={{ flex: 1 }}>
                   {groupName(c)} {c.subject}

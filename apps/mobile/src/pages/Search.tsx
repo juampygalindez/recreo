@@ -70,7 +70,7 @@ export function Search() {
               accessibilityLabel="Buscar en lo registrado"
               placeholder="Nombre, contenido u observación"
             />
-            {!!text && <IconBtn icon="close" label="Borrar el texto" color="#fff" onPress={() => setText('')} />}
+            {!!text && <IconBtn icon="close" label="Borrar el texto" color={THEME.paper} onPress={() => setText('')} />}
           </View>
         </>
       }

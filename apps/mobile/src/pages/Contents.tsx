@@ -80,7 +80,7 @@ function Person({
             <T w={on ? '600' : '400'}>{fullName(s)}</T>
             {!!p?.text && p.state !== 'done' && <Small>Falta: {p.text}</Small>}
           </View>
-          {on && <Icon name="check" color={THEME.blue} />}
+          {on && <Icon name="check" color={THEME.green} />}
         </Pressable>
         {!!mode && progressOf(db, content, s.id).length > 0 && (
           <IconBtn

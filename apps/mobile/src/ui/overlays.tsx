@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Scroller, SheetClose, SIDE, STICKER, T } from './kit.tsx';
+import { Scroller, SHADE, SheetClose, SIDE, STICKER, T } from './kit.tsx';
 import { go, isCalm } from './motion.tsx';
 import { THEME } from './theme.ts';
 
@@ -54,7 +54,7 @@ export function Sheet({
   return (
     <Modal transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Animated.View
-        style={[StyleSheet.absoluteFill, s.shade, { opacity: at.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] }) }]}
+        style={[StyleSheet.absoluteFill, s.shade, { opacity: at.interpolate({ inputRange: [0, 1], outputRange: [0, SHADE] }) }]}
       >
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
       </Animated.View>
@@ -115,7 +115,7 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): voi
         ]}
         accessibilityLiveRegion="polite"
       >
-        <T color="#fff" style={{ flexShrink: 1 }}>
+        <T color={THEME.paper} style={{ flexShrink: 1 }}>
           {shown.text}
         </T>
         {shown.label && (
@@ -128,7 +128,7 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): voi
               run?.();
             }}
           >
-            <T color={THEME.onBlue} w="700">
+            <T color={THEME.greenSoftDown} w="700">
               {shown.label}
             </T>
           </Pressable>
@@ -138,15 +138,15 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): voi
   );
 }
 const s = StyleSheet.create({
-  shade: { backgroundColor: '#121733' },
+  shade: { backgroundColor: THEME.ink },
   under: { flex: 1, justifyContent: 'flex-end' },
-  /** A leaf of a block, bound by its top. */
+  /** A leaf of a block, bound by its top. The page behind is of the same paper: the card of the binding parts them. */
   sheet: { flexShrink: 1, backgroundColor: THEME.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  grab: { height: 38, alignItems: 'center', paddingTop: 7, gap: 9 },
+  grab: { height: 44, alignItems: 'center', paddingTop: 8, gap: 10, marginBottom: 12, backgroundColor: THEME.ground2 },
   holes: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
-  hole: { width: 9, height: 9, borderRadius: 9, backgroundColor: '#8790b0' },
-  grip: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#c3c9dc' },
-  body: { paddingHorizontal: SIDE, gap: 16 },
+  hole: { width: 9, height: 9, borderRadius: 9, backgroundColor: THEME.ink },
+  grip: { width: 40, height: 5, borderRadius: 3, backgroundColor: THEME.ink2 },
+  body: { paddingHorizontal: SIDE, gap: 20 },
   dock: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   toast: {
     ...STICKER,

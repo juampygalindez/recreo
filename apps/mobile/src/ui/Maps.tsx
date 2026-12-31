@@ -67,7 +67,14 @@ export const Face = memo(function Face({ id, size, shirt }: { id: string; size: 
 });
 
 const STATE = { A: 'ausente', T: 'tarde', J: 'justif.' } as const;
-export const LEVEL = { n1: THEME.n1, n2: THEME.n2, n3: THEME.n3, n4: THEME.n4, none: '#ffffff', bad: '#ffffff' };
+export const LEVEL = {
+  n1: THEME.redMid,
+  n2: THEME.redSoftDown,
+  n3: THEME.greenSoftDown,
+  n4: THEME.greenMid,
+  none: THEME.paper,
+  bad: THEME.paper,
+};
 interface Sign {
   /** Short text under the name. */
   text: string;
@@ -111,8 +118,8 @@ export function ClassMap({
         shirt: clothes(p.id),
         text: v ? STATE[v] : '',
         said: v === 'J' ? 'ausente con justificación' : v ? STATE[v] : 'presente',
-        bg: v === 'A' ? THEME.ink2 : v ? THEME.blueSoft : 'transparent',
-        fg: v === 'A' ? '#ffffff' : THEME.blue,
+        bg: v === 'A' ? THEME.ink2 : v ? THEME.greenSoft : 'transparent',
+        fg: v === 'A' ? THEME.paper : THEME.green,
       };
     }
     if (show === 'state') {
@@ -124,8 +131,8 @@ export function ClassMap({
         shirt: clothes(p.id),
         text: fmt1(x.average) || '–',
         said: x.why,
-        bg: risk ? THEME.redSoft : x.trend === 'down' ? THEME.blueSoft : '#ffffff',
-        fg: risk ? THEME.red : x.trend === 'down' ? THEME.blue : THEME.ink,
+        bg: risk ? THEME.redSoft : x.trend === 'down' ? THEME.greenSoft : THEME.paper,
+        fg: risk ? THEME.red : x.trend === 'down' ? THEME.green : THEME.ink,
         alert: due,
       };
     }
@@ -135,8 +142,8 @@ export function ClassMap({
       shirt: LEVEL[b.level],
       text: b.text || 'falta',
       said: b.text || 'sin nota',
-      bg: b.level === 'bad' ? THEME.redSoft : b.text ? '#ffffff' : THEME.blueSoft,
-      fg: b.level === 'bad' ? THEME.red : b.text ? THEME.ink : THEME.blue,
+      bg: b.level === 'bad' ? THEME.redSoft : b.text ? THEME.paper : THEME.greenSoft,
+      fg: b.level === 'bad' ? THEME.red : b.text ? THEME.ink : THEME.green,
     };
   };
   return (
@@ -146,7 +153,7 @@ export function ClassMap({
       signature={String(st.length)}
       plan={(w, h) => {
         const s = seats(st.length, w, h, card);
-        return { back: classroom(s, w, h, [THEME.blueSoft, THEME.blue]), at: s.at };
+        return { back: classroom(s, w, h, [THEME.greenSoft, THEME.green]), at: s.at };
       }}
       label={`Aula de ${courseName(c)}`}
     >
@@ -165,7 +172,7 @@ export function ClassMap({
             <Pupil id={p.id} shirt={x.shirt} state={x.state} size={at.h} />
             {x.alert && (
               <View style={[s.alert, { right: (at.w - at.h) / 2 + at.h * 0.04, top: at.h * 0.05 }]}>
-                <Icon name="alert" size={12} color={THEME.blue} />
+                <Icon name="alert" size={12} color={THEME.green} />
               </View>
             )}
             <View style={s.card}>
@@ -200,12 +207,12 @@ export function StateLegend({ course: c }: { course: C }) {
   );
   const rows: [number, string, ReactNode][] = [
     [risk, 'en riesgo', sample(THEME.redSoft, THEME.red)],
-    [down, down === 1 ? 'bajó' : 'bajaron', sample(THEME.blueSoft, THEME.blue)],
+    [down, down === 1 ? 'bajó' : 'bajaron', sample(THEME.greenSoft, THEME.green)],
     [
       due,
       'con nota pendiente',
       <View key="due" style={[s.alert, { position: 'relative' }]}>
-        <Icon name="alert" size={12} color={THEME.blue} />
+        <Icon name="alert" size={12} color={THEME.green} />
       </View>,
     ],
   ];
@@ -231,7 +238,7 @@ const s = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: THEME.blueSoft,
+    backgroundColor: THEME.greenSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

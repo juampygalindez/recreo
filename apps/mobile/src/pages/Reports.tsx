@@ -111,7 +111,7 @@ function Table({ of: d }: { of: Pick<Doc, 'head' | 'rows'> }) {
               backgroundColor: i ? undefined : THEME.ground2,
               borderRadius: i ? 0 : 10,
               borderBottomWidth: i ? 1 : 0,
-              borderColor: THEME.rule,
+              borderColor: THEME.ground2,
             }}
           >
             {r.map((x, k) => (
@@ -317,6 +317,6 @@ const s = StyleSheet.create({
     paddingRight: SIDE,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderColor: THEME.rule,
+    borderColor: THEME.ground2,
   },
 });

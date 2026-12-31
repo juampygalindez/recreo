@@ -12,7 +12,7 @@ export const markTutorialSeen = () => Storage.setItemSync(SEEN, '1');
 
 /** A sentence to say, as one line of a ruled list. */
 export const Say = ({ text, becomes }: { text: string; becomes?: string }) => (
-  <View style={{ borderTopWidth: 1, borderColor: THEME.rule, paddingVertical: 12, gap: 2 }}>
+  <View style={{ borderTopWidth: 1, borderColor: THEME.ground2, paddingVertical: 12, gap: 2 }}>
     <T w="600">«{text}»</T>
     {!!becomes && <Small>{becomes}</Small>}
   </View>

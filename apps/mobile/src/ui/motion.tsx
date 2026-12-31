@@ -108,5 +108,5 @@ export const leaf = (v: Animated.Value, away: boolean) => [
   { perspective: 1300 },
   { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: away ? ['0deg', '-90deg'] : ['-90deg', '0deg'] }) },
 ];
-/** A leaf has some weight: it is slow to leave and it settles. */
-export const TURN = { duration: 620, easing: Easing.bezier(0.5, 0.05, 0.2, 1) };
+/** A leaf leaves with the finger and settles. */
+export const TURN = { duration: 700, easing: Easing.bezier(0.35, 0, 0.25, 1) };

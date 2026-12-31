@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Icon } from './kit.tsx';
 import { THEME } from './theme.ts';
 
-const PEN = { bg: THEME.blueSoft, fg: THEME.blue };
+const PEN = { bg: THEME.greenSoft, fg: THEME.green };
 /** How each kind of event looks. The drawing tells them apart; red is only for a warning. */
 export const KIND: Record<NoteKind, { icon: IconName; bg: string; fg: string; short: string }> = {
   good: { icon: 'hand', ...PEN, short: 'Participó' },

@@ -111,7 +111,7 @@ export function GroupMarks({ course, term, of: first }: { course: string; term: 
                     onPress={() => touch(p.id)}
                     badge={
                       (on || !!old) && (
-                        <Badge bg={on ? THEME.blue : THEME.ground2}>
+                        <Badge bg={on ? THEME.green : THEME.ground2}>
                           {on ? (
                             <Icon name="check" size={16} color={THEME.paper} />
                           ) : (
@@ -139,7 +139,8 @@ export function GroupMarks({ course, term, of: first }: { course: string; term: 
             paddingBottom: insets.bottom + 12,
             gap: 8,
             borderTopWidth: 1,
-            borderColor: THEME.rule,
+            borderColor: THEME.ground2,
+            backgroundColor: THEME.ground,
           }}
         >
           <Small>{who.length ? plural(who.length, 'seleccionado', 'seleccionados') : 'Tocá a quienes les va esta nota.'}</Small>

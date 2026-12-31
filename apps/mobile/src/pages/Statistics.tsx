@@ -93,7 +93,7 @@ function Courses({ list, chosen }: { list: C[]; chosen: C }) {
             }}
             style={[s.course, on ? s.chosen : { backgroundColor: LEAF }]}
           >
-            <T w={on ? '600' : '400'} color={on ? THEME.blue : '#fff'}>
+            <T w={on ? '600' : '400'} color={on ? THEME.green : THEME.paper}>
               {courseName(x)}
             </T>
           </Press>
@@ -149,7 +149,13 @@ function Report({ course: c, grow }: { course: C; grow: Animated.Value }) {
 }
 
 const PARTS: Level[] = ['n1', 'n2', 'n3', 'n4', 'none'];
-const FILL: Record<Level, string> = { n1: THEME.n1, n2: THEME.n2, n3: THEME.n3, n4: THEME.n4, none: THEME.ground2 };
+const FILL: Record<Level, string> = {
+  n1: THEME.redMid,
+  n2: THEME.redSoftDown,
+  n3: THEME.greenSoftDown,
+  n4: THEME.greenMid,
+  none: THEME.ground2,
+};
 
 function Passing({ course: c, term }: { course: C; term: number }) {
   const db = useDb(),
@@ -357,7 +363,7 @@ function Spread({ course: c, term }: { course: C; term: number }) {
                   {n || ' '}
                 </T>
                 <View style={[s.bar, { height: (n / most) * TALL, backgroundColor: FILL[level(db, c, i + 1)] }]} />
-                <View style={{ alignSelf: 'stretch', height: 1, backgroundColor: THEME.rule }} />
+                <View style={{ alignSelf: 'stretch', height: 1, backgroundColor: THEME.ground2 }} />
                 <T size={14} color={THEME.ink2} maxFontSizeMultiplier={1.15}>
                   {i + 1}
                 </T>
@@ -388,7 +394,7 @@ function Hardest({ course: c, term, onOpen }: { course: C; term: number; onOpen(
             <View style={{ flex: 1, gap: 4 }}>
               <T w="600">{v.e.name}</T>
               <View style={s.track}>
-                <View style={{ height: 8, borderRadius: 4, width: `${(v.low / v.n) * 100}%`, backgroundColor: THEME.n1 }} />
+                <View style={{ height: 8, borderRadius: 4, width: `${(v.low / v.n) * 100}%`, backgroundColor: THEME.redMid }} />
               </View>
               <Small>{text}</Small>
             </View>
@@ -415,7 +421,7 @@ function Attendance({ course: c, term }: { course: C; term: number }) {
   return (
     <Block title={`Asistencia: ${p.percent}% de presencias`}>
       <View style={kit.inside}>
-        <Share part={p.present} of={p.recorded} fill={THEME.n4} />
+        <Share part={p.present} of={p.recorded} fill={THEME.greenMid} />
         <Small>
           Sobre lo registrado en {plural(p.sessions.length, 'clase', 'clases')} del {name}:{' '}
           {plural(p.away, 'inasistencia', 'inasistencias')}, {plural(p.justified, 'justificada', 'justificadas')}, y{' '}
@@ -440,7 +446,7 @@ function HandedIn({ course: c, term, onOpen }: { course: C; term: number; onOpen
           <Line key={v.e.id} top={i > 0} label={`${v.e.name}: ${text}. Ver las notas`} onPress={() => onOpen(v.e.id)}>
             <View style={{ flex: 1, gap: 4 }}>
               <T w="600">{v.e.name}</T>
-              <Share part={v.delivered} of={v.total} fill={THEME.n4} />
+              <Share part={v.delivered} of={v.total} fill={THEME.greenMid} />
               <Small>{text}</Small>
             </View>
           </Line>
@@ -472,7 +478,7 @@ function Pending({ course: c }: { course: C }) {
           return (
             <View key={v.content.id} style={{ gap: 4 }} accessible>
               <T w="600">{v.content.name}</T>
-              <Share part={open} of={of} fill={THEME.n1} />
+              <Share part={open} of={of} fill={THEME.redMid} />
               <Small>
                 {v.todo} sin lograr y {v.part} en proceso, de {of}
               </Small>
@@ -511,7 +517,7 @@ function Look({ course: c }: { course: C }) {
       {groups.map((g, k) => {
         const all = open.includes(g.id);
         return (
-          <View key={g.id} style={k > 0 && { borderTopWidth: 1, borderColor: THEME.rule }}>
+          <View key={g.id} style={k > 0 && { borderTopWidth: 1, borderColor: THEME.ground2 }}>
             <View style={{ paddingHorizontal: CARD, paddingTop: 16 }}>
               <T w="700" accessibilityRole="header">
                 {g.title}
@@ -547,9 +553,9 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     borderBottomWidth: 1,
-    borderColor: THEME.rule,
+    borderColor: THEME.ground2,
   },
-  bar: { width: 16, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: THEME.n4 },
+  bar: { width: 16, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: THEME.greenMid },
   pass: { alignSelf: 'stretch', width: 1.5, marginHorizontal: 4, backgroundColor: THEME.ink2 },
   track: { height: 8, borderRadius: 4, backgroundColor: THEME.ground, overflow: 'hidden' },
 });

@@ -123,13 +123,13 @@ export function Setup() {
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: THEME.paper }}>
       <StatusBar style="light" />
-      <View style={{ height: insets.top, backgroundColor: THEME.blue }} />
+      <View style={{ height: insets.top, backgroundColor: THEME.green }} />
       <View style={{ flex: 1 }}>
         <Scroller ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
           <View style={s.field}>
             <View style={{ gap: 12 }}>
               <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Brand color="#fff" />
+                <Brand color={THEME.paper} />
                 {step === 0 && <Hopscotch size={104} fresh={fall.current} />}
               </Row>
               <Big sub={sub}>{title}</Big>
@@ -137,11 +137,11 @@ export function Setup() {
             <Row style={{ gap: 8 }}>
               {STEPS.map((t, i) => (
                 <View key={t} style={{ flex: 1, gap: 4 }} accessible accessibilityState={{ selected: i === step }}>
-                  <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? THEME.paper : THEME.blueDown }} />
+                  <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? THEME.paper : THEME.greenDown }} />
                   <T
                     size={14}
                     w={i === step ? '600' : '400'}
-                    color={i === step ? THEME.paper : THEME.onBlue}
+                    color={i === step ? THEME.paper : THEME.greenSoftDown}
                     maxFontSizeMultiplier={1.15}
                     numberOfLines={1}
                     adjustsFontSizeToFit
@@ -266,7 +266,7 @@ export function Setup() {
                     </View>
                   ))}
                   <Row style={{ alignItems: 'flex-start' }}>
-                    <Icon name="mic" color={THEME.blue} />
+                    <Icon name="mic" color={THEME.green} />
                     <T style={{ flex: 1 }}>Las notas también se dictan: tocá el micrófono de abajo cuando entres.</T>
                   </Row>
                 </>
@@ -295,7 +295,7 @@ function ListRow({ course: c, first, onLoad }: { course: C; first: boolean; onLo
   const db = useDb(),
     n = students(db, c).length;
   return (
-    <Row style={{ borderTopWidth: first ? 0 : 1, borderColor: THEME.rule, paddingVertical: 12 }}>
+    <Row style={{ borderTopWidth: first ? 0 : 1, borderColor: THEME.ground2, paddingVertical: 12 }}>
       <CourseTile name={c.name} color={c.color} size={40} />
       <View style={{ flex: 1 }}>
         <T w="600">{c.subject}</T>
@@ -310,5 +310,5 @@ function ListRow({ course: c, first, onLoad }: { course: C; first: boolean; onLo
   );
 }
 const s = StyleSheet.create({
-  field: { backgroundColor: THEME.blue, paddingLeft: GUTTER, paddingRight: SIDE, paddingTop: 12, paddingBottom: 20, gap: 20 },
+  field: { backgroundColor: THEME.green, paddingLeft: GUTTER, paddingRight: SIDE, paddingTop: 12, paddingBottom: 20, gap: 20 },
 });

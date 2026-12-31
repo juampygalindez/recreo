@@ -77,7 +77,7 @@ export function RollAction({ course: c, turn }: { course: C; turn: number }) {
   if (!n.total) return null;
   return rollTaken(db, c.id, now.today, turn) ? (
     <View style={s.done}>
-      <Icon name="check" color={THEME.blue} />
+      <Icon name="check" color={THEME.green} />
       <T w="600" style={{ flex: 1 }}>
         Lista tomada: {plural(n.present, 'presente', 'presentes')}
       </T>
@@ -152,7 +152,7 @@ function Daily({ course: c }: { course: C }) {
   return (
     <View style={kit.list}>
       <Line label={`Registro del día, ${done} de ${all} con signo hoy`} onPress={() => act({ do: 'daily', course: c.id })}>
-        <Icon name="check" color={THEME.blue} />
+        <Icon name="check" color={THEME.green} />
         <T w="600" style={{ flex: 1 }}>
           Registro del día
         </T>
@@ -277,7 +277,7 @@ function Topics({ course: c }: { course: C }) {
       {open &&
         past.slice(1).map(x => (
           <Fragment key={x.date}>
-            <View style={{ height: 1, backgroundColor: THEME.rule }} />
+            <View style={{ height: 1, backgroundColor: THEME.ground2 }} />
             <View>
               <Small>{first(longDate(x.date))}</Small>
               <T>{x.text}</T>
@@ -304,7 +304,7 @@ function Topics({ course: c }: { course: C }) {
             accessibilityLabel="Tema de hoy"
             placeholder="Qué vieron hoy"
           />
-          <IconBtn icon="mic" label="Dictar el tema" color={THEME.blue} onPress={() => act({ do: 'voice', course: c.id })} />
+          <IconBtn icon="mic" label="Dictar el tema" color={THEME.green} onPress={() => act({ do: 'voice', course: c.id })} />
         </Row>
       </View>
     </View>

@@ -119,7 +119,7 @@ export function Kinds<K extends string>({
   label,
   items,
   value,
-  lines = 1,
+  lines = 2,
   onPick,
 }: {
   label: string;
@@ -250,7 +250,7 @@ export function Desk({
     <Press
       give={0.92}
       {...press}
-      style={[s.pupil, { width: `${100 / per}%` }, chosen && { backgroundColor: THEME.blueSoft }, style]}
+      style={[s.pupil, { width: `${100 / per}%` }, chosen && { backgroundColor: THEME.greenSoft }, style]}
       down={{ backgroundColor: THEME.ground }}
     >
       <View>
@@ -331,7 +331,7 @@ function Foot({ last, hint, onUndo }: { last: Last | null; hint: string; onUndo(
 }
 const s = StyleSheet.create({
   kinds: { flexDirection: 'row' },
-  kind: { minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  kind: { minHeight: 72, alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 2 },
   marker: { position: 'absolute', left: 0, top: 0, bottom: 0, paddingHorizontal: 1 },
   pupil: { alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16 },
   badge: {
@@ -347,5 +347,5 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  foot: { paddingHorizontal: SIDE, paddingTop: 12, backgroundColor: THEME.paper, borderTopWidth: 1, borderColor: THEME.rule },
+  foot: { paddingHorizontal: SIDE, paddingTop: 12, backgroundColor: THEME.ground, borderTopWidth: 1, borderColor: THEME.ground2 },
 });

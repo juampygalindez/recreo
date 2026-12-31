@@ -86,7 +86,7 @@ export function Course({ course: c, q }: { course: C; q: Query }) {
     leaf = { on: at, way },
     field = <CourseHead course={c} />,
     tabs = <Sections course={c} tab={tab} />,
-    tools = <IconBtn icon="pencil" label="Editar el curso" color="#fff" onPress={() => act({ do: 'editCourse', course: c.id })} />;
+    tools = <IconBtn icon="pencil" label="Editar el curso" color={THEME.paper} onPress={() => act({ do: 'editCourse', course: c.id })} />;
   // Only where to start next time: nothing is written in the course
   useEffect(() => rememberCourse(db, c.id), [db, c.id]);
   if (tab === 'notas' && n)
@@ -128,22 +128,22 @@ export function CourseHead({ course: c }: { course: C }) {
         <T
           wide
           size={c.name.length < 6 ? 56 : 30}
-          color="#fff"
+          color={THEME.paper}
           accessibilityRole="header"
           maxFontSizeMultiplier={1.1}
           style={{ flexShrink: 1, marginLeft: -2 }}
         >
           {c.name}
         </T>
-        <View style={{ padding: 2, borderRadius: 10, backgroundColor: '#fff' }}>
+        <View style={{ padding: 2, borderRadius: 10, backgroundColor: THEME.paper }}>
           <Swatch color={c.color} size={18} />
         </View>
       </Row>
-      <T w="600" color="#fff">
+      <T w="600" color={THEME.paper}>
         {c.subject}, {schoolOf(db, c).name}
       </T>
       <Row style={{ flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
-        <T color={THEME.onBlue} style={{ flexShrink: 1 }}>
+        <T color={THEME.greenSoftDown} style={{ flexShrink: 1 }}>
           {state}
         </T>
         <Press
@@ -151,10 +151,10 @@ export function CourseHead({ course: c }: { course: C }) {
           accessibilityLabel={`Contenidos de ${courseName(c)}`}
           onPress={() => router.navigate(contentsUrl(c.id))}
           style={s.contents}
-          down={{ backgroundColor: THEME.blueSoft }}
+          down={{ backgroundColor: THEME.greenSoft }}
         >
-          <Icon name="book" size={18} color={THEME.blue} />
-          <T w="600" color={THEME.blue}>
+          <Icon name="book" size={18} color={THEME.green} />
+          <T w="600" color={THEME.green}>
             Contenidos
           </T>
         </Press>
@@ -174,7 +174,7 @@ function Sections({ course: c, tab }: { course: C; tab: Shown }) {
       {(x, on) => (
         <T
           w={on ? '600' : '400'}
-          color={on ? THEME.blue : '#fff'}
+          color={on ? THEME.green : THEME.paper}
           numberOfLines={1}
           adjustsFontSizeToFit
           maxFontSizeMultiplier={1.1}
@@ -359,7 +359,7 @@ const s = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     borderRadius: 14,
-    backgroundColor: '#fff',
+    backgroundColor: THEME.paper,
   },
   foot: {
     paddingLeft: GUTTER,
@@ -367,6 +367,6 @@ const s = StyleSheet.create({
     paddingTop: 12,
     backgroundColor: THEME.paper,
     borderTopWidth: 1,
-    borderColor: THEME.rule,
+    borderColor: THEME.ground2,
   },
 });

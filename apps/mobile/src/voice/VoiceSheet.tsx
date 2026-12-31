@@ -47,9 +47,9 @@ function SignMark({ sign }: { sign: VoiceItem['sign'] }) {
   return (
     <View style={s.sign}>
       {icon ? (
-        <Icon name={icon} size={18} color={THEME.blue} />
+        <Icon name={icon} size={18} color={THEME.green} />
       ) : (
-        <T size={16} w="700" color={THEME.blue}>
+        <T size={16} w="700" color={THEME.green}>
           P
         </T>
       )}
@@ -106,13 +106,13 @@ function Item({
               {value}
             </T>
           </View>
-          {!!more && <Small color={problem ? THEME.blue : THEME.ink2}>{more}</Small>}
+          {!!more && <Small color={problem ? THEME.green : THEME.ink2}>{more}</Small>}
           {!!date && course && (
-            <Small color={THEME.blue}>
+            <Small color={THEME.green}>
               {groupName(course)} {course.subject}, {shortDate(date)}
             </Small>
           )}
-          {!!problem && <Small color={THEME.blue}>{problem}</Small>}
+          {!!problem && <Small color={THEME.green}>{problem}</Small>}
         </View>
         <IconBtn icon="close" label={`Quitar ${item.title}`} onPress={onRemove} />
       </View>
@@ -135,7 +135,7 @@ function Item({
 }
 
 const Choice = ({ text, onPress }: { text: string; onPress(): void }) => (
-  <Press accessibilityLabel={text} onPress={onPress} style={s.option} down={{ backgroundColor: THEME.blueSoft }}>
+  <Press accessibilityLabel={text} onPress={onPress} style={s.option} down={{ backgroundColor: THEME.greenSoft }}>
     <T w="700" center>
       {text}
     </T>
@@ -160,7 +160,7 @@ function Loose({
     <View style={{ gap: 8 }}>
       <View style={s.line}>
         <View style={s.words}>
-          <Small color={THEME.blue}>¿Qué es esto?</Small>
+          <Small color={THEME.green}>¿Qué es esto?</Small>
           <T size={20} w="700">
             {text}
           </T>
@@ -183,7 +183,7 @@ function Loose({
   );
 }
 
-/** Round. Red and breathing while it listens; stopped, it is still, in the blue of the rest, and offers to talk. */
+/** Round. Red and breathing while it listens; stopped, it is still, in the green of the rest, and offers to talk. */
 function Mic({ listening, level, onPress }: { listening: boolean; level: Animated.Value; onPress(): void }) {
   const calm = useCalm(),
     breath = useRef(new Animated.Value(0)).current;
@@ -208,9 +208,9 @@ function Mic({ listening, level, onPress }: { listening: boolean; level: Animate
             onPress={onPress}
             give={0.92}
             style={[s.mic, listening && { backgroundColor: THEME.red }]}
-            down={{ backgroundColor: listening ? THEME.redDown : THEME.blueDown }}
+            down={{ backgroundColor: listening ? THEME.redDown : THEME.greenDown }}
           >
-            <Icon name={listening ? 'stop' : 'mic'} size={38} color="#fff" />
+            <Icon name={listening ? 'stop' : 'mic'} size={38} color={THEME.paper} />
           </Press>
         </Animated.View>
       </View>
@@ -469,17 +469,17 @@ export function VoiceSheet({ course }: { course: string | null }) {
 const s = StyleSheet.create({
   stage: { width: MIC * 1.5, height: MIC * 1.5, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.redSoft },
-  mic: { width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.blue, alignItems: 'center', justifyContent: 'center' },
+  mic: { width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: THEME.green, alignItems: 'center', justifyContent: 'center' },
   live: { minHeight: 120, justifyContent: 'flex-end', gap: 8 },
   trouble: { backgroundColor: THEME.redSoft, borderRadius: 14, padding: 16, gap: 12 },
   between: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
-  doubts: { backgroundColor: THEME.blueSoft, borderRadius: 14, paddingHorizontal: 12 },
+  doubts: { backgroundColor: THEME.greenSoft, borderRadius: 14, paddingHorizontal: 12 },
   row: { paddingVertical: 12, gap: 12 },
-  ruled: { borderTopWidth: 1, borderColor: THEME.rule },
+  ruled: { borderTopWidth: 1, borderColor: THEME.ground2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   words: { flex: 1, gap: 2 },
   value: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sign: { width: 30, height: 30, borderRadius: 30, backgroundColor: THEME.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  sign: { width: 30, height: 30, borderRadius: 30, backgroundColor: THEME.greenSoft, alignItems: 'center', justifyContent: 'center' },
   mark: { width: 48, height: 48, borderRadius: 24, backgroundColor: THEME.ground2, alignItems: 'center', justifyContent: 'center' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: {
@@ -489,7 +489,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: THEME.blue,
+    borderColor: THEME.green,
     backgroundColor: THEME.paper,
   },
 });

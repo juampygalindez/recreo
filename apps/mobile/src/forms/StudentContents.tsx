@@ -19,9 +19,9 @@ export const StatePick = ({ value, label, onPick }: { value: Reached | null; lab
           accessibilityState={{ selected: on }}
           accessibilityLabel={`${REACHED_WORDS[k]}: ${label}`}
           onPress={() => onPick(k)}
-          style={[kit.chip, { flexGrow: 1 }, on && { backgroundColor: THEME.blue }]}
+          style={[kit.chip, { flexGrow: 1 }, on && { backgroundColor: THEME.green }]}
         >
-          <T w={on ? '600' : '400'} color={on ? '#fff' : THEME.ink}>
+          <T w={on ? '600' : '400'} color={on ? THEME.paper : THEME.ink}>
             {REACHED_WORDS[k]}
           </T>
         </Pressable>
@@ -118,7 +118,7 @@ export function StudentContents({ course: c, student: s }: { course: C; student:
           on = open === x.id,
           said = p ? `${REACHED_WORDS[p.state]}${p.state !== 'done' && p.text ? `. Falta: ${p.text}` : ''}` : 'Sin registrar';
         return (
-          <View key={x.id} style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.rule }}>
+          <View key={x.id} style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.ground2 }}>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: on }}

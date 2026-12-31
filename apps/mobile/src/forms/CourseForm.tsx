@@ -94,7 +94,7 @@ export function CourseForm({ id }: { id: string }) {
                   justifyContent: 'center',
                 }}
               >
-                {on && <Icon name="check" size={18} color="#fff" />}
+                {on && <Icon name="check" size={18} color={THEME.paper} />}
               </View>
             </Press>
           );
@@ -138,8 +138,8 @@ export function AttendanceSwitch({
         accessibilityLabel={title}
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: '#b9c8c4', true: THEME.blue }}
-        thumbColor="#fff"
+        trackColor={{ false: THEME.greenSoftDown, true: THEME.green }}
+        thumbColor={THEME.paper}
       />
     </Row>
   );
@@ -167,7 +167,7 @@ export function Slots({ course }: { course: string }) {
                 borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: on ? THEME.blue : THEME.ground2,
+                backgroundColor: on ? THEME.green : THEME.ground2,
               }}
             >
               <T size={14} w={on ? '600' : '400'} color={on ? THEME.paper : THEME.ink2} maxFontSizeMultiplier={1.2}>
@@ -186,7 +186,7 @@ export function Slots({ course }: { course: string }) {
           lastOfDay = c.slots[i + 1]?.day !== s.day;
         return (
           // The room is typed in an uncontrolled field, so a slot that changes place needs a new one
-          <View key={`${s.day} ${i} ${s.room}`} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 8 }}>
+          <View key={`${s.day} ${i} ${s.room}`} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.ground2, paddingTop: 8 }}>
             <Row>
               <T w="700" style={{ flex: 1, textTransform: 'capitalize' }}>
                 {day}
@@ -243,11 +243,11 @@ const Stepper = ({
   onMore: false | (() => void);
 }) => (
   <Row style={{ flex: 1, gap: 0 }}>
-    <IconBtn icon="minus" label={less} disabled={!onLess} color={onLess ? THEME.ink : THEME.rule} onPress={onLess || undefined} />
+    <IconBtn icon="minus" label={less} disabled={!onLess} color={onLess ? THEME.ink : THEME.ground2} onPress={onLess || undefined} />
     <T w="600" center style={{ flex: 1 }} accessibilityLiveRegion="polite">
       {text}
     </T>
-    <IconBtn icon="plus" label={more} disabled={!onMore} color={onMore ? THEME.ink : THEME.rule} onPress={onMore || undefined} />
+    <IconBtn icon="plus" label={more} disabled={!onMore} color={onMore ? THEME.ink : THEME.ground2} onPress={onMore || undefined} />
   </Row>
 );
 /** How long a module lasts in a school: with it, a class is a start time and a number of modules. */

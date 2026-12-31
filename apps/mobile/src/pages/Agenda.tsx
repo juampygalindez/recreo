@@ -98,14 +98,14 @@ export function Agenda() {
               accessibilityLabel="Volver a hoy"
               onPress={() => go(now.today)}
               style={s.today}
-              down={{ backgroundColor: THEME.blueSoft }}
+              down={{ backgroundColor: THEME.greenSoft }}
             >
-              <T size={14} w="700" color={THEME.blue}>
+              <T size={14} w="700" color={THEME.green}>
                 Hoy
               </T>
             </Press>
           )}
-          <IconBtn icon="calendar" label="Ver el mes" color="#fff" onPress={() => router.navigate('/calendario')} />
+          <IconBtn icon="calendar" label="Ver el mes" color={THEME.paper} onPress={() => router.navigate('/calendario')} />
         </>
       }
       tabs={<Week day={day} now={now} onPick={go} />}
@@ -169,10 +169,10 @@ function Week({ day, now, onPick }: { day: string; now: Now; onPick(d: string): 
     <Dividers label="Semana" items={days} value={day} onPick={onPick}>
       {(x, on) => {
         const n = days.find(d => d.id === x.id)!.n,
-          color = on ? THEME.blue : n || x.id === now.today ? THEME.paper : THEME.onBlue;
+          color = on ? THEME.green : n || x.id === now.today ? THEME.paper : THEME.greenSoftDown;
         return (
           <View style={s.day}>
-            <T size={14} w="600" color={on ? THEME.blue : THEME.onBlue} maxFontSizeMultiplier={1.15}>
+            <T size={14} w="600" color={on ? THEME.green : THEME.greenSoftDown} maxFontSizeMultiplier={1.15}>
               {x.id === now.today ? 'Hoy' : first(weekdayLong(weekday(x.id)).slice(0, 3))}
             </T>
             <T size={20} w={n || on ? '600' : '400'} color={color} maxFontSizeMultiplier={1.15}>
@@ -212,7 +212,7 @@ function Moment({ slot, running, onEnter, onDaily }: { slot: Class; running: boo
     <View style={s.square}>
       <View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8 }}>
-          <T w="600" color={THEME.blue}>
+          <T w="600" color={THEME.green}>
             {running ? 'Ahora' : `A las ${slot.from}`}
           </T>
           <T color={THEME.ink2}>{running ? `Timbre en ${span(end - t)}` : `En ${span(start - t)}`}</T>
@@ -326,7 +326,7 @@ function Hours({
           {dates.map((i, k) => (
             <Line key={i.id} top={k > 0} label={`${markOf(db, i).word}: ${i.title}`} onPress={() => open(i)}>
               <View style={{ width: 36, alignItems: 'center' }}>
-                <Icon name={markOf(db, i).icon} size={20} color={THEME.blue} />
+                <Icon name={markOf(db, i).icon} size={20} color={THEME.green} />
               </View>
               <View style={{ flex: 1 }}>
                 <T w="600">{i.title}</T>
@@ -406,14 +406,14 @@ function Square({
         <View
           style={[
             s.cell,
-            { left: 3, right: 3, justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? THEME.blue : THEME.paper },
+            { left: 3, right: 3, justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? THEME.green : THEME.paper },
           ]}
         >
           <T
             narrow
             center
             size={20}
-            color={on ? THEME.paper : over ? THEME.ink2 : THEME.blue}
+            color={on ? THEME.paper : over ? THEME.ink2 : THEME.green}
             numberOfLines={2}
             adjustsFontSizeToFit
             minimumFontScale={0.6}
@@ -564,7 +564,7 @@ function Pending() {
           </View>
         ) : (
           <Line key={x.id} top={i > 0} label={`${x.title}. ${x.detail}. ${x.button}`} onPress={() => act(action)}>
-            {x.course ? <CourseTile name={x.course.name} color={x.course.color} size={36} /> : <Icon name="clock" color={THEME.blue} />}
+            {x.course ? <CourseTile name={x.course.name} color={x.course.color} size={36} /> : <Icon name="clock" color={THEME.green} />}
             {body}
           </Line>
         );
@@ -598,7 +598,7 @@ function Tick({ label, onDone }: { label: string; onDone(): void }) {
         <Animated.View
           style={[s.ticked, { opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }]}
         >
-          <Icon name="check" size={18} color="#fff" />
+          <Icon name="check" size={18} color={THEME.paper} />
         </Animated.View>
       </View>
     </Pressable>
@@ -627,11 +627,11 @@ function Watching({ list }: { list: Watch[] }) {
 const s = StyleSheet.create({
   today: { minHeight: 32, paddingHorizontal: 16, borderRadius: 16, justifyContent: 'center', backgroundColor: THEME.paper },
   day: { alignItems: 'center', gap: 2, paddingTop: 12, paddingBottom: 8 },
-  square: { ...STICKER, borderRadius: 20, backgroundColor: THEME.blueSoft, paddingHorizontal: 20, paddingVertical: 16, gap: 12 },
+  square: { ...STICKER, borderRadius: 20, backgroundColor: THEME.greenSoft, paddingHorizontal: 20, paddingVertical: 16, gap: 12 },
   cells: { width: 60, alignSelf: 'stretch', alignItems: 'center' },
   /** Each square shares its line with the next, as when it is drawn on the ground. */
-  cell: { position: 'absolute', top: -1, bottom: -1, borderWidth: 2, borderColor: THEME.blue },
-  out: { left: 0, right: 0, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, backgroundColor: THEME.blueSoft },
+  cell: { position: 'absolute', top: -1, bottom: -1, borderWidth: 2, borderColor: THEME.green },
+  out: { left: 0, right: 0, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, backgroundColor: THEME.greenSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 72 },
   text: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 12 },
   mine: { width: 96, alignItems: 'center', gap: 4, paddingVertical: 4, borderRadius: 14 },
@@ -643,7 +643,7 @@ const s = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 8,
-    backgroundColor: THEME.blue,
+    backgroundColor: THEME.green,
     alignItems: 'center',
     justifyContent: 'center',
   },

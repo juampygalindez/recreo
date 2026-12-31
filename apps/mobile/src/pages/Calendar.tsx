@@ -32,8 +32,8 @@ import { THEME } from '../ui/theme.ts';
 const FEW = 6;
 /** Each kind has its own drawing and word, so none depends on colour. */
 const KINDS = {
-  eval: { icon: 'pencil', word: 'Prueba', color: THEME.blue },
-  tp: { icon: 'list', word: 'TP', color: THEME.blue },
+  eval: { icon: 'pencil', word: 'Prueba', color: THEME.green },
+  tp: { icon: 'list', word: 'TP', color: THEME.green },
   meeting: { icon: 'user', word: REMINDER_WORDS.meeting, color: THEME.ink2 },
   handin: { icon: 'upload', word: REMINDER_WORDS.handin, color: THEME.ink2 },
   retake: { icon: 'undo', word: REMINDER_WORDS.retake, color: THEME.ink2 },
@@ -93,13 +93,21 @@ export function Calendar() {
       field={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
-            <T wide size={30} color="#fff" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
+            <T
+              wide
+              size={30}
+              color={THEME.paper}
+              accessibilityRole="header"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.2}
+            >
               {name[0]!.toUpperCase() + name.slice(1)}
             </T>
-            <T color={THEME.onBlue}>{year}</T>
+            <T color={THEME.greenSoftDown}>{year}</T>
           </View>
-          <IconBtn icon="left" label="Mes anterior" color="#fff" onPress={() => turn(-1)} />
-          <IconBtn icon="right" label="Mes siguiente" color="#fff" onPress={() => turn(1)} />
+          <IconBtn icon="left" label="Mes anterior" color={THEME.paper} onPress={() => turn(-1)} />
+          <IconBtn icon="right" label="Mes siguiente" color={THEME.paper} onPress={() => turn(1)} />
         </View>
       }
     >
@@ -120,7 +128,7 @@ export function Calendar() {
           ))}
         </View>
         {Array.from({ length: weeks }, (_, w) => (
-          <View key={w} style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: THEME.rule }}>
+          <View key={w} style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: THEME.ground2 }}>
             {Array.from({ length: 7 }, (_, k) => {
               const d = w * 7 + k - start + 1;
               if (d < 1 || d > n) return <View key={k} style={{ flex: 1 }} />;
@@ -137,7 +145,7 @@ export function Calendar() {
                   onPress={() => router.navigate({ pathname: '/', params: { dia: date } })}
                   style={({ pressed }) => [s.day, pressed && { backgroundColor: THEME.ground2 }]}
                 >
-                  <View style={[s.number, today && { backgroundColor: THEME.blue }]}>
+                  <View style={[s.number, today && { backgroundColor: THEME.green }]}>
                     <T
                       w={classes || today ? '600' : '400'}
                       color={today ? THEME.paper : classes ? THEME.ink : THEME.ink2}
@@ -226,8 +234,8 @@ function Upcoming({ item: i, top }: { item: CalendarItem; top: boolean }) {
         onPress={() => setReminderDone(db, i.id, !i.done)}
         style={s.mark}
       >
-        <View style={[s.tick, i.done && { borderColor: THEME.blue, backgroundColor: THEME.blue }]}>
-          {i.done && <Icon name="check" size={18} color="#fff" />}
+        <View style={[s.tick, i.done && { borderColor: THEME.green, backgroundColor: THEME.green }]}>
+          {i.done && <Icon name="check" size={18} color={THEME.paper} />}
         </View>
       </Pressable>
       <Pressable
@@ -273,7 +281,7 @@ const s = StyleSheet.create({
   number: { minWidth: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   legend: {
     borderTopWidth: 1,
-    borderColor: THEME.rule,
+    borderColor: THEME.ground2,
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: 8,

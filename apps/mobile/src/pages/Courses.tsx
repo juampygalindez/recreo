@@ -77,7 +77,7 @@ export function Courses() {
               accessibilityLabel="Buscar estudiante o curso"
               placeholder="Buscar estudiante o curso"
             />
-            {!!query && <IconBtn icon="close" label="Borrar la búsqueda" color="#fff" onPress={() => setQuery('')} />}
+            {!!query && <IconBtn icon="close" label="Borrar la búsqueda" color={THEME.paper} onPress={() => setQuery('')} />}
           </View>
         </>
       }

@@ -22,13 +22,13 @@ export const Check = ({ text, on, label = text, onPress }: { text: string; on: b
         height: 26,
         borderRadius: 7,
         borderWidth: 2,
-        borderColor: on ? THEME.blue : '#aab1c9',
-        backgroundColor: on ? THEME.blue : '#fff',
+        borderColor: on ? THEME.green : THEME.ink2,
+        backgroundColor: on ? THEME.green : THEME.paper,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      {on && <Icon name="check" size={18} color="#fff" />}
+      {on && <Icon name="check" size={18} color={THEME.paper} />}
     </View>
     <T style={{ flex: 1 }}>{text}</T>
   </Pressable>

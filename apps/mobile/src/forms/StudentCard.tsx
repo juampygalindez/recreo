@@ -78,7 +78,7 @@ function Trend({ course: c, student: s, own }: { course: C; student: S; own: boo
   const db = useDb(),
     school = schoolOf(db, c),
     all = trajectory(db, c, s);
-  const ink = THEME.blue,
+  const ink = THEME.green,
     pts = all.slice(-5),
     w = 340,
     h = 150,
@@ -285,7 +285,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
                         alignItems: 'center',
                         gap: 12,
                         borderTopWidth: i ? 1 : 0,
-                        borderColor: THEME.rule,
+                        borderColor: THEME.ground2,
                       },
                       pressed && { opacity: 0.6 },
                     ]}
@@ -323,7 +323,7 @@ export function StudentCard({ student, course }: { student: string; course: stri
               {(all ? notes : notes.slice(0, 4)).map((n, i) => (
                 <Row
                   key={n.id}
-                  style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.rule, paddingVertical: 8, alignItems: 'flex-start' }}
+                  style={{ borderTopWidth: i ? 1 : 0, borderColor: THEME.ground2, paddingVertical: 8, alignItems: 'flex-start' }}
                 >
                   <View style={{ paddingTop: 4 }}>
                     <KindMark kind={n.kind} size={30} />
@@ -389,11 +389,11 @@ export function StudentCard({ student, course }: { student: string; course: stri
             {text.trim() ? (
               <Btn text="Guardar" onPress={add} />
             ) : (
-              <IconBtn icon="mic" label="Dictar una observación" color={THEME.blue} onPress={() => act({ do: 'voice', course: c.id })} />
+              <IconBtn icon="mic" label="Dictar una observación" color={THEME.green} onPress={() => act({ do: 'voice', course: c.id })} />
             )}
           </Row>
           <PlanSection course={c} student={s} />
-          <Tools style={{ columnGap: 24, borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 8 }}>
+          <Tools style={{ columnGap: 24, borderTopWidth: 1, borderColor: THEME.ground2, paddingTop: 8 }}>
             <Link
               text="Redactar su informe"
               onPress={() => {
@@ -419,7 +419,16 @@ function Kind({ kind: k, n, onPress }: { kind: NoteKind; n: number; onPress(): v
       down={{ backgroundColor: THEME.ground }}
     >
       <KindMark kind={k} size={40} />
-      <T narrow size={14} center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}>
+      <T
+        narrow
+        size={14}
+        center
+        numberOfLines={KIND[k].short.includes(' ') ? 2 : 1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        maxFontSizeMultiplier={1.1}
+        style={{ flexGrow: 1 }}
+      >
         {KIND[k].short}
       </T>
       <View style={{ minHeight: 20 }}>
@@ -539,7 +548,7 @@ export function LeftList({ course: c }: { course: C }) {
       />
       {open &&
         L.map(s => (
-          <View key={s.id} style={{ borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 8 }}>
+          <View key={s.id} style={{ borderTopWidth: 1, borderColor: THEME.ground2, paddingTop: 8 }}>
             <T w="600">{fullName(s)}</T>
             <Small>desde el {shortDate(s.left)}</Small>
             <Row style={{ gap: 24 }}>

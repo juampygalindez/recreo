@@ -34,6 +34,8 @@ export const FONT = 'Playpen Sans';
 const nowhere = () => {};
 /** How to close the sheet something is in. */
 export const SheetClose = createContext(nowhere);
+/** How dark the page gets behind what opens over it. */
+export const SHADE = 0.72;
 /** Buttons, fields and boxes share one corner. */
 export const RADIUS = 14,
   TOUCH = 48,
@@ -47,8 +49,8 @@ export const RADIUS = 14,
 /** What is stuck on the page: cut with a white edge, and with the little shadow of a sticker. */
 export const STICKER = {
   borderWidth: 3,
-  borderColor: '#ffffff',
-  boxShadow: '0 1px 2px rgba(23, 33, 80, 0.22), 0 3px 9px rgba(23, 33, 80, 0.13)',
+  borderColor: THEME.paper,
+  boxShadow: '0 1px 2px rgba(28, 36, 32, 0.22), 0 3px 9px rgba(28, 36, 32, 0.13)',
 } as const;
 export type Weight = '400' | '600' | '700';
 /** What is said beside, what is read, what heads a part, what heads a page, and the one figure that matters. */
@@ -96,7 +98,7 @@ export const Icon = ({ name, size = 22, color = THEME.ink }: { name: IconName; s
   />
 );
 export const Swatch = ({ color, size = 22 }: { color?: Color | undefined; size?: number }) => (
-  <View style={{ width: size * 0.55, height: size * 0.55, borderRadius: size, backgroundColor: color ? INKS[color] : THEME.blue }} />
+  <View style={{ width: size * 0.55, height: size * 0.55, borderRadius: size, backgroundColor: color ? INKS[color] : THEME.green }} />
 );
 /** The label of a course, with its dot. The same everywhere a course is listed. */
 export const CourseTile = ({ name, color, size = 44 }: { name: string; color?: Color | undefined; size?: number }) => {
@@ -107,7 +109,7 @@ export const CourseTile = ({ name, color, size = 44 }: { name: string; color?: C
         width: size,
         height: size,
         borderRadius: Math.min(RADIUS, size * 0.25),
-        backgroundColor: THEME.blueSoft,
+        backgroundColor: THEME.greenSoft,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 2,
@@ -119,7 +121,7 @@ export const CourseTile = ({ name, color, size = 44 }: { name: string; color?: C
         narrow
         center
         size={size > 60 ? 30 : 16}
-        color={THEME.blue}
+        color={THEME.green}
         numberOfLines={2}
         adjustsFontSizeToFit
         minimumFontScale={0.5}
@@ -152,8 +154,13 @@ export const Peel = memo(function Peel() {
     <View style={{ position: 'absolute', right: -7, bottom: -7 }} pointerEvents="none">
       <Svg width={30} height={30}>
         <Path d="M26 6 30 3V30H3L6 26Z" fill={THEME.paper} />
-        <Path d="M26 6 6 26C8 20 8.500 14 9.500 9.500 14 8.500 20 8 26 6Z" fill="#ffffff" stroke={THEME.blueSoftDown} strokeWidth={1} />
-        <Path d="M26 6 6 26" stroke="#171a2c" strokeOpacity={0.16} strokeWidth={2} />
+        <Path
+          d="M26 6 6 26C8 20 8.500 14 9.500 9.500 14 8.500 20 8 26 6Z"
+          fill={THEME.paper}
+          stroke={THEME.greenSoftDown}
+          strokeWidth={1}
+        />
+        <Path d="M26 6 6 26" stroke={THEME.ink} strokeOpacity={0.16} strokeWidth={2} />
       </Svg>
     </View>
   );
@@ -163,7 +170,7 @@ export const Ruled = memo(function Ruled({ h, left = 0 }: { h: number; left?: nu
   return (
     <View style={[StyleSheet.absoluteFill, { left, overflow: 'hidden' }]} pointerEvents="none">
       {Array.from({ length: Math.floor(h / RULE) }, (_, i) => (
-        <View key={i} style={{ height: RULE, borderBottomWidth: 1, borderColor: THEME.line }} />
+        <View key={i} style={{ height: RULE, borderBottomWidth: 1, borderColor: THEME.greenSoft }} />
       ))}
     </View>
   );
@@ -172,11 +179,11 @@ const RULE = 32;
 
 type Kind = 'plain' | 'pri' | 'danger' | 'danger-line' | 'soft';
 const FACE: Record<Kind, [bg: string, fg: string, down: string]> = {
-  plain: [THEME.blueSoft, THEME.blue, THEME.blueSoftDown],
-  pri: [THEME.blue, '#ffffff', THEME.blueDown],
-  danger: [THEME.red, '#ffffff', THEME.redDown],
+  plain: [THEME.greenSoft, THEME.green, THEME.greenSoftDown],
+  pri: [THEME.green, THEME.paper, THEME.greenDown],
+  danger: [THEME.red, THEME.paper, THEME.redDown],
   'danger-line': [THEME.redSoft, THEME.red, THEME.redSoftDown],
-  soft: [THEME.ground2, THEME.ink, THEME.blueSoftDown],
+  soft: [THEME.ground2, THEME.ink, THEME.greenSoftDown],
 };
 interface BtnProps extends Omit<PressableProps, 'children' | 'style'> {
   text: string;
@@ -211,14 +218,14 @@ export const IconBtn = ({
   color,
   ...p
 }: Omit<PressableProps, 'children' | 'style'> & { icon: IconName; label: string; color?: string }) => (
-  <Press accessibilityLabel={label} hitSlop={2} give={0.86} {...p} style={s.icon} down={{ backgroundColor: '#8a93b52e' }}>
+  <Press accessibilityLabel={label} hitSlop={2} give={0.86} {...p} style={s.icon} down={{ backgroundColor: `${THEME.greenMid}40` }}>
     <Icon name={icon} {...(color ? { color } : {})} />
   </Press>
 );
 export const Link = ({ text, icon, ...p }: Omit<PressableProps, 'children' | 'style'> & { text: string; icon?: IconName }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={text} {...p} style={({ pressed }) => [s.link, pressed && { opacity: 0.6 }]}>
-    {icon && <Icon name={icon} size={18} color={THEME.blue} />}
-    <T w="600" color={THEME.blue} style={{ flexShrink: 1 }}>
+    {icon && <Icon name={icon} size={18} color={THEME.green} />}
+    <T w="600" color={THEME.green} style={{ flexShrink: 1 }}>
       {text}
     </T>
   </Pressable>
@@ -226,7 +233,7 @@ export const Link = ({ text, icon, ...p }: Omit<PressableProps, 'children' | 'st
 const MOOD = {
   plain: [THEME.ground2, THEME.ink2],
   good: [THEME.ground2, THEME.ink],
-  warn: [THEME.blueSoft, THEME.blue],
+  warn: [THEME.greenSoft, THEME.green],
   bad: [THEME.redSoft, THEME.red],
 } as const;
 /** A short state in words: "Falta TP 2", "En riesgo". Not a control. */
@@ -264,7 +271,7 @@ export const More = ({ n, onPress }: { n: number; onPress(): void }) => (
     style={({ pressed }) => [s.line, { minHeight: 50, justifyContent: 'center' }, pressed && { backgroundColor: THEME.ground }]}
   >
     <View style={s.hair} />
-    <T w="600" color={THEME.blue}>
+    <T w="600" color={THEME.green}>
       Ver {n} más
     </T>
   </Pressable>
@@ -278,7 +285,7 @@ export const Tools = ({ children, style }: { children: ReactNode; style?: StyleP
 );
 export const Warn = ({ children }: { children: ReactNode }) => (
   <View style={s.warn} accessibilityLiveRegion="polite">
-    <Icon name="alert" color={THEME.blue} />
+    <Icon name="alert" color={THEME.green} />
     <T style={{ flex: 1 }}>{children}</T>
   </View>
 );
@@ -325,7 +332,7 @@ export function Segmented<K extends string | number>({
               adjustsFontSizeToFit
               minimumFontScale={0.8}
               maxFontSizeMultiplier={1.25}
-              color={on ? THEME.blue : THEME.ink2}
+              color={on ? THEME.green : THEME.ink2}
             >
               {text}
             </T>
@@ -353,7 +360,9 @@ export function Chips({
   onPick(id: string): void;
   children?: ReactNode;
 }) {
-  const row = useRef<ScrollViewInstance>(null),
+  // It reaches the edge: the red margin on a page, the side in a sheet
+  const inset = useContext(SheetClose) === nowhere ? INSET : SIDE,
+    row = useRef<ScrollViewInstance>(null),
     places = useRef<Record<string, number>>({}),
     shown = useRef('');
   /** The chosen one is never out of sight, also when it was chosen by voice. One that was touched is in view already. */
@@ -361,7 +370,7 @@ export function Chips({
     const x = places.current[id];
     if (x == null || shown.current === id) return;
     shown.current = id;
-    row.current?.scrollTo({ x: Math.max(0, x - INSET), animated: false });
+    row.current?.scrollTo({ x: Math.max(0, x - inset), animated: false });
   };
   useEffect(() => reveal(value), [value]);
   return (
@@ -371,8 +380,8 @@ export function Chips({
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={label}
       keyboardShouldPersistTaps="handled"
-      style={{ marginLeft: -INSET, marginRight: -SIDE, marginVertical: -12, flexGrow: 0 }}
-      contentContainerStyle={{ gap: 8, paddingLeft: INSET, paddingRight: SIDE, paddingVertical: 12 }}
+      style={{ marginLeft: -inset, marginRight: -SIDE, marginVertical: -12, flexGrow: 0 }}
+      contentContainerStyle={{ gap: 8, paddingLeft: inset, paddingRight: SIDE, paddingVertical: 12 }}
     >
       {items.map(x => {
         const on = x.id === value;
@@ -389,10 +398,10 @@ export function Chips({
               places.current[x.id] = e.nativeEvent.layout.x;
               if (on) reveal(x.id);
             }}
-            style={[s.chip, on && { backgroundColor: THEME.blue }]}
+            style={[s.chip, on && { backgroundColor: THEME.green }]}
           >
             {x.color && !on && <Swatch color={x.color} size={16} />}
-            <T w={on ? '600' : '400'} color={on ? '#fff' : THEME.ink}>
+            <T w={on ? '600' : '400'} color={on ? THEME.paper : THEME.ink}>
               {x.text}
             </T>
           </Pressable>
@@ -463,8 +472,8 @@ export function Input({ style, ref, autoFocus, ...p }: TextInputProps & { ref?: 
       ref={own}
       autoCorrect={false}
       maxFontSizeMultiplier={1.5}
-      placeholderTextColor="#626880"
-      selectionColor={THEME.blue}
+      placeholderTextColor={THEME.ink2}
+      selectionColor={THEME.green}
       {...p}
       onFocus={e => {
         set(true);
@@ -475,7 +484,7 @@ export function Input({ style, ref, autoFocus, ...p }: TextInputProps & { ref?: 
         set(false);
         p.onBlur?.(e);
       }}
-      style={[s.input, on && { borderColor: THEME.blue, backgroundColor: '#fff' }, style]}
+      style={[s.input, on && { borderColor: THEME.green, backgroundColor: THEME.paper }, style]}
     />
   );
 }
@@ -545,7 +554,7 @@ export function Select<K extends string | number>({
       >
         <Pressable style={s.shade} onPress={() => set(false)} accessibilityLabel="Cerrar">
           <View style={[s.menu, { marginBottom: insets.bottom + 12 }]}>
-            <T w="700" size={20} style={{ padding: 16, paddingBottom: 8 }}>
+            <T wide size={20} style={s.head}>
               {label}
             </T>
             <ScrollView>
@@ -558,12 +567,12 @@ export function Select<K extends string | number>({
                     set(false);
                     if (v !== value) onPick(v);
                   }}
-                  style={({ pressed }) => [s.option, (pressed || v === value) && { backgroundColor: THEME.blueSoft }]}
+                  style={({ pressed }) => [s.option, (pressed || v === value) && { backgroundColor: THEME.greenSoft }]}
                 >
                   <T style={{ flex: 1 }} w={v === value ? '700' : '400'}>
                     {text}
                   </T>
-                  {v === value && <Icon name="check" color={THEME.blue} />}
+                  {v === value && <Icon name="check" color={THEME.green} />}
                 </Pressable>
               ))}
             </ScrollView>
@@ -618,7 +627,7 @@ export const DateField = ({ label, value, onChange }: { label: string; value: st
   </Labeled>
 );
 export const TimeField = ({ label, value, onChange }: { label: string; value: string; onChange(v: string): void }) => (
-  <View style={{ width: 84 }}>
+  <View style={{ width: 92 }}>
     <Moment label={label} mode="time" value={new Date(`2026-01-01T${value}:00`)} text={value} onChange={d => onChange(hhmm(d))} />
   </View>
 );
@@ -633,10 +642,12 @@ export function Title({ children, swatch }: { children: ReactNode; swatch?: Colo
           <Swatch color={swatch} />
         </View>
       )}
-      <T size={20} w="700" accessibilityRole="header" style={{ flex: 1, marginTop: 8 }}>
+      <T size={20} wide accessibilityRole="header" style={{ flex: 1, marginTop: 7 }}>
         {children}
       </T>
-      <IconBtn icon="close" label="Cerrar" onPress={close} />
+      <View style={s.close}>
+        <IconBtn icon="close" label="Cerrar" onPress={close} />
+      </View>
     </View>
   );
 }
@@ -683,6 +694,7 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
+  close: { borderRadius: 22, backgroundColor: THEME.ground2 },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -697,9 +709,9 @@ export const s = StyleSheet.create({
     borderRadius: 8,
     maxWidth: '100%',
   },
-  warn: { flexDirection: 'row', gap: 10, backgroundColor: THEME.blueSoft, padding: 14, borderRadius: RADIUS, ...STICKER },
+  warn: { flexDirection: 'row', gap: 10, backgroundColor: THEME.greenSoft, padding: 14, borderRadius: RADIUS, ...STICKER },
   /** A white sticker: its text starts on the line of the page, and the ruled lines stay out of it. */
-  list: { marginHorizontal: -CARD, borderRadius: 16, overflow: 'hidden', backgroundColor: '#ffffff', boxShadow: STICKER.boxShadow },
+  list: { marginHorizontal: -CARD, borderRadius: 16, overflow: 'hidden', backgroundColor: THEME.paper, boxShadow: STICKER.boxShadow },
   line: {
     minHeight: 64,
     flexDirection: 'row',
@@ -710,10 +722,10 @@ export const s = StyleSheet.create({
   },
   /** The same room as a `line`, for what is not one. */
   inside: { paddingHorizontal: CARD, paddingVertical: 16, gap: 16 },
-  hair: { position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: THEME.rule },
+  hair: { position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: THEME.ground2 },
   seg: { ...STICKER, flexDirection: 'row', borderRadius: RADIUS, padding: 2, backgroundColor: THEME.ground2, flexGrow: 1, flexShrink: 1 },
   segBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, flex: 1, borderRadius: 11 },
-  segOn: { position: 'absolute', left: 2, top: 2, bottom: 2, borderRadius: 11, backgroundColor: '#fff' },
+  segOn: { position: 'absolute', left: 2, top: 2, bottom: 2, borderRadius: 11, backgroundColor: THEME.paper },
   chip: {
     ...STICKER,
     minHeight: 48,
@@ -724,23 +736,24 @@ export const s = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 15,
     borderRadius: RADIUS,
-    backgroundColor: THEME.blueSoft,
+    backgroundColor: THEME.greenSoft,
   },
   input: {
     minHeight: 50,
     borderWidth: 1.5,
-    borderColor: '#aab1c9',
+    borderColor: THEME.ink2,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    backgroundColor: '#fff',
+    backgroundColor: THEME.paper,
     fontFamily: FONT,
     fontSize: 16,
     color: THEME.ink,
   },
   box: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  shade: { flex: 1, backgroundColor: '#12173399', justifyContent: 'flex-end', paddingHorizontal: 12, paddingTop: 80 },
-  menu: { backgroundColor: '#fff', borderRadius: 20, padding: 8, flexShrink: 1 },
+  shade: { flex: 1, backgroundColor: `${THEME.ink}b8`, justifyContent: 'flex-end', paddingHorizontal: 12, paddingTop: 80 },
+  menu: { backgroundColor: THEME.paper, borderRadius: 20, padding: 8, paddingTop: 0, flexShrink: 1, overflow: 'hidden' },
+  head: { marginHorizontal: -8, marginBottom: 8, paddingHorizontal: 24, paddingVertical: 14, backgroundColor: THEME.ground2 },
   option: {
     minHeight: 52,
     flexDirection: 'row',

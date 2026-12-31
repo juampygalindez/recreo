@@ -46,7 +46,7 @@ export function Tally({
   n,
   from = n,
   size = 22,
-  color = THEME.blue,
+  color = THEME.green,
   most = 20,
 }: {
   n: number;
@@ -94,9 +94,15 @@ export function Tally({
 export const Stone = memo(function Stone({ size = 26 }: { size?: number }) {
   return (
     <Svg width={size} height={size * 0.86} viewBox="0 0 30 26" accessible={false}>
-      <Path d="M3 15 7 5.5 16 2.5 25 6.5 27.5 15.5 21 23 9.5 23.5Z" fill="#59627f" stroke="#fff" strokeWidth={2.5} strokeLinejoin="round" />
-      <Path d="M7 5.5 16 2.5 25 6.5 18 11.5 9 11Z" fill="#a3acc6" />
-      <Path d="M9 11 3 15 7 5.5Z" fill="#7a84a2" />
+      <Path
+        d="M3 15 7 5.5 16 2.5 25 6.5 27.5 15.5 21 23 9.5 23.5Z"
+        fill={THEME.ink2}
+        stroke={THEME.paper}
+        strokeWidth={2.5}
+        strokeLinejoin="round"
+      />
+      <Path d="M7 5.5 16 2.5 25 6.5 18 11.5 9 11Z" fill={THEME.greenSoftDown} />
+      <Path d="M9 11 3 15 7 5.5Z" fill={THEME.greenMid} />
     </Svg>
   );
 });
@@ -129,7 +135,7 @@ export function Hop({ from, children, on }: { from: number; children: React.Reac
   );
 }
 /** The whole hopscotch, from the ground to the sky, drawn once when the app is first seen. */
-export function Hopscotch({ size = 96, fresh, color = '#fff' }: { size?: number; fresh: boolean; color?: string }) {
+export function Hopscotch({ size = 96, fresh, color = THEME.paper }: { size?: number; fresh: boolean; color?: string }) {
   const lines: [string, number][] = [
     ['M24 118 23 91 49 90 48 119Z', 112],
     ['M8 91 9 63 64 62 63 90Z', 168],

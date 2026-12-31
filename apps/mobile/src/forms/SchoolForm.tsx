@@ -68,7 +68,7 @@ export function SchoolForm({ id }: { id: string | null }) {
         />
       </Labeled>
       {f.terms.map((t, i) => (
-        <View key={i} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 12 }}>
+        <View key={i} style={{ gap: 8, borderTopWidth: 1, borderColor: THEME.ground2, paddingTop: 12 }}>
           <H2 size={16}>{t.name}</H2>
           {/* Side by side only while a whole date fits in each */}
           <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>

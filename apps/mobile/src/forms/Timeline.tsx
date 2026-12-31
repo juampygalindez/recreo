@@ -37,9 +37,9 @@ export function EntryMark({ entry: e }: { entry: Entry }) {
   if (e.kind === 'note') return <KindMark kind={e.note} size={30} />;
   return (
     <View
-      style={{ width: 30, height: 30, borderRadius: 30, backgroundColor: THEME.blueSoft, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: 30, height: 30, borderRadius: 30, backgroundColor: THEME.greenSoft, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Icon name={drawing(e)} size={18} color={THEME.blue} />
+      <Icon name={drawing(e)} size={18} color={THEME.green} />
     </View>
   );
 }
@@ -98,7 +98,7 @@ export function Timeline({ student: s }: { student: S }) {
                     gap: 10,
                     paddingVertical: 8,
                     borderTopWidth: before?.date === e.date ? 1 : 0,
-                    borderColor: THEME.rule,
+                    borderColor: THEME.ground2,
                   }}
                 >
                   <EntryMark entry={e} />

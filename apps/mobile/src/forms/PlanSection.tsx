@@ -27,7 +27,7 @@ import { THEME } from '../ui/theme.ts';
 import { Check } from './ContentForm.tsx';
 
 const NOTE_WORDS: Record<PlanNoteKind, string> = { advance: 'Avance', difficulty: 'Dificultad', note: 'Nota' };
-const LINE = { borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 8 } as const;
+const LINE = { borderTopWidth: 1, borderColor: THEME.ground2, paddingTop: 8 } as const;
 
 /** The contents a goal or the priorities point to, with where the student is. Those of another course say which. */
 function Linked({ ids, course, student }: { ids: string[]; course: string; student: string }) {

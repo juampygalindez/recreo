@@ -32,6 +32,8 @@ export default function TabsLayout() {
     );
   return (
     <Tabs
+      // The native container stacks the sections in order: the sheet of an earlier one would fall behind the page that is left
+      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
         // The page that is left stays below until the sheet of the new one has covered it

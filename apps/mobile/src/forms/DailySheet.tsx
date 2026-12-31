@@ -91,15 +91,14 @@ export function DailySheet({ course }: { course: string }) {
             </Row>
             <Kinds
               label="Qué signo poner"
-              lines={2}
               value={chosen.id}
               onPick={pick}
               items={signs.map(x => ({
                 id: x.id,
                 name: x.name,
                 short: x.short,
-                bg: THEME.blueSoft,
-                fg: THEME.blue,
+                bg: THEME.greenSoft,
+                fg: THEME.green,
                 mark: <Sign mark={x.mark} away={x.id in AWAY} />,
               }))}
             />
@@ -124,8 +123,8 @@ export function DailySheet({ course }: { course: string }) {
                   onPress={() => (v === chosen.id ? set([p], null, `${who}: sin signo.`) : set([p], chosen.id, `${who}: ${chosen.name}.`))}
                   badge={
                     has && (
-                      <Badge bg={v! in AWAY ? THEME.ground2 : THEME.blueSoft}>
-                        <T size={14} w="700" color={v! in AWAY ? THEME.ink : THEME.blue} maxFontSizeMultiplier={1.1}>
+                      <Badge bg={v! in AWAY ? THEME.ground2 : THEME.greenSoft}>
+                        <T size={14} w="700" color={v! in AWAY ? THEME.ink : THEME.green} maxFontSizeMultiplier={1.1}>
                           {has.mark}
                         </T>
                       </Badge>
@@ -146,7 +145,8 @@ export function DailySheet({ course }: { course: string }) {
             paddingTop: 12,
             paddingBottom: insets.bottom + 12,
             borderTopWidth: 1,
-            borderColor: THEME.rule,
+            borderColor: THEME.ground2,
+            backgroundColor: THEME.ground,
           }}
         >
           <Row style={{ minHeight: 48, gap: 16 }}>

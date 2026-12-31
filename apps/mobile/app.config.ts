@@ -15,7 +15,7 @@ const light = (config: ExpoConfig) =>
       add: true,
       parent: { name: 'AppTheme', parent: app.$.parent },
       name: 'colorAccent',
-      value: '#2342a6',
+      value: '#1f5a45',
     });
     return c;
   });
@@ -35,7 +35,7 @@ const config = {
   },
   android: {
     package: 'app.recreo.docente',
-    adaptiveIcon: { foregroundImage: './assets/icon-front.png', backgroundColor: '#2342a6' },
+    adaptiveIcon: { foregroundImage: './assets/icon-front.png', backgroundColor: '#1f5a45' },
     // Students' names and marks stay out of the phone's cloud copy: the account is the backup
     allowBackup: false,
     // The gallery and camera are only opened through the system pickers. The microphone is for dictating notes.
@@ -56,8 +56,8 @@ const config = {
         ios: { fonts: fonts.map(f => f.path) },
       },
     ],
-    ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#2342a6' }],
-    ['expo-notifications', { icon: './assets/notice.png', color: '#2342a6' }],
+    ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 200, backgroundColor: '#1f5a45' }],
+    ['expo-notifications', { icon: './assets/notice.png', color: '#1f5a45' }],
     // `microphonePermission: false` here would block the microphone that dictating needs
     ['expo-image-picker', { cameraPermission: 'Para sacarle una foto a la lista de estudiantes.', microphonePermission: microphone }],
     [

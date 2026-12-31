@@ -21,9 +21,9 @@ export function Pad({ course: c, pick = false, marks = false }: { course: C; pic
         give={0.94}
         tilt={tilt}
         style={[s.key, red && { backgroundColor: THEME.redSoft }]}
-        down={{ backgroundColor: red ? THEME.redSoftDown : THEME.blueSoftDown }}
+        down={{ backgroundColor: red ? THEME.redSoftDown : THEME.greenSoftDown }}
       >
-        <Icon name={icon} color={red ? THEME.red : THEME.blue} />
+        <Icon name={icon} color={red ? THEME.red : THEME.green} />
         <T narrow size={14} w="600" numberOfLines={2} maxFontSizeMultiplier={1}>
           {text}
         </T>
@@ -37,9 +37,9 @@ export function Pad({ course: c, pick = false, marks = false }: { course: C; pic
         give={0.95}
         tilt={-1.2}
         style={s.hand}
-        down={{ backgroundColor: THEME.blueSoftDown }}
+        down={{ backgroundColor: THEME.greenSoftDown }}
       >
-        <Icon name="hand" size={40} color={THEME.blue} />
+        <Icon name="hand" size={40} color={THEME.green} />
         <View>
           <T size={20} w="700" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
             Participó
@@ -70,7 +70,7 @@ const s = StyleSheet.create({
     ...STICKER,
     flex: 1,
     borderRadius: RADIUS,
-    backgroundColor: THEME.blueSoft,
+    backgroundColor: THEME.greenSoft,
     padding: 12,
     justifyContent: 'space-between',
     gap: 8,
@@ -81,7 +81,7 @@ const s = StyleSheet.create({
     flex: 1,
     minHeight: 76,
     borderRadius: RADIUS,
-    backgroundColor: THEME.blueSoft,
+    backgroundColor: THEME.greenSoft,
     paddingHorizontal: 5,
     paddingVertical: 10,
     justifyContent: 'space-between',

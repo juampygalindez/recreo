@@ -290,7 +290,7 @@ export function Marks({
           onPress={() => show(<Review course={c} term={term} />)}
         >
           <T style={{ flex: 1 }}>{lock ? 'Notas confirmadas' : 'Revisar y confirmar'}</T>
-          {!lock && L.length > 0 && <Small color={THEME.blue}>{plural(L.length, 'aviso', 'avisos')}</Small>}
+          {!lock && L.length > 0 && <Small color={THEME.green}>{plural(L.length, 'aviso', 'avisos')}</Small>}
         </Line>
         <Line label="Ver planilla" top onPress={() => show(<DocView kind="planilla" course={c.id} term={term} />)}>
           <T style={{ flex: 1 }}>Ver planilla</T>
@@ -335,7 +335,7 @@ const PadRow = memo(
         accessibilityState={{ selected: on }}
         accessibilityLabel={`${name}, ${v || 'sin nota'}, promedio ${avg === '–' ? 'sin notas' : avg}`}
         onPress={() => onPick(id)}
-        style={[s.row, first && { borderTopWidth: 0 }, on && { backgroundColor: THEME.blueSoft }]}
+        style={[s.row, first && { borderTopWidth: 0 }, on && { backgroundColor: THEME.greenSoft }]}
       >
         <T w={on ? '600' : '400'} numberOfLines={1} style={{ flex: 1 }}>
           {name}
@@ -348,8 +348,8 @@ const PadRow = memo(
           w="700"
           center
           maxFontSizeMultiplier={1.2}
-          color={on || bad ? '#fff' : !v ? THEME.blue : low ? THEME.red : THEME.ink}
-          style={[s.mark, { backgroundColor: bad ? THEME.red : on ? THEME.blue : v ? THEME.ground : THEME.blueSoft }]}
+          color={on || bad ? THEME.paper : !v ? THEME.green : low ? THEME.red : THEME.ink}
+          style={[s.mark, { backgroundColor: bad ? THEME.red : on ? THEME.green : v ? THEME.ground : THEME.greenSoft }]}
         >
           {v || 'falta'}
         </T>
@@ -399,8 +399,8 @@ function Keypad({
         onPressIn={tick}
         onPress={() => onPut(label)}
         give={0.92}
-        style={[s.key, { opacity: off ? 0.35 : 1 }, is && { backgroundColor: THEME.blue }]}
-        down={{ backgroundColor: is ? THEME.blue : THEME.blueSoftDown }}
+        style={[s.key, { opacity: off ? 0.35 : 1 }, is && { backgroundColor: THEME.green }]}
+        down={{ backgroundColor: is ? THEME.green : THEME.greenSoftDown }}
       >
         <T size={20} wide color={is ? THEME.paper : THEME.ink} maxFontSizeMultiplier={1.2}>
           {label}
@@ -426,7 +426,7 @@ function Keypad({
         </View>
         <IconBtn icon="undo" label="Deshacer" onPress={undo} />
         {fontScale > 1.15 ? (
-          <IconBtn icon="mic" label="Dictar" color={THEME.blue} onPress={() => act({ do: 'voice', course })} />
+          <IconBtn icon="mic" label="Dictar" color={THEME.green} onPress={() => act({ do: 'voice', course })} />
         ) : (
           <VoiceButton course={course} label="Dictar" />
         )}
@@ -568,14 +568,14 @@ const s = StyleSheet.create({
     gap: 8,
     paddingHorizontal: CARD,
     borderTopWidth: 1,
-    borderColor: THEME.rule,
+    borderColor: THEME.ground2,
   },
   mark: { minWidth: 52, borderRadius: 10, paddingVertical: 8, overflow: 'hidden' },
-  issue: { alignItems: 'flex-start', borderTopWidth: 1, borderColor: THEME.rule, paddingTop: 12 },
+  issue: { alignItems: 'flex-start', borderTopWidth: 1, borderColor: THEME.ground2, paddingTop: 12 },
   pad: {
     backgroundColor: THEME.paper,
     borderTopWidth: 1,
-    borderColor: THEME.rule,
+    borderColor: THEME.ground2,
     paddingLeft: GUTTER,
     paddingRight: SIDE,
     paddingTop: 12,
@@ -587,7 +587,7 @@ const s = StyleSheet.create({
     flex: 1,
     minHeight: 52,
     borderRadius: RADIUS,
-    backgroundColor: THEME.blueSoft,
+    backgroundColor: THEME.greenSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -22,12 +22,12 @@ export const Sign = ({ mark, away }: { mark: string; away?: boolean }) => (
       borderRadius: 34,
       backgroundColor: away ? THEME.ground2 : THEME.paper,
       borderWidth: 1.5,
-      borderColor: away ? THEME.ground2 : THEME.blueSoftDown,
+      borderColor: away ? THEME.ground2 : THEME.greenSoftDown,
       alignItems: 'center',
       justifyContent: 'center',
     }}
   >
-    <T size={mark.length > 2 ? 14 : 16} w="700" color={away ? THEME.ink : THEME.blue} numberOfLines={1} maxFontSizeMultiplier={1}>
+    <T size={mark.length > 2 ? 14 : 16} w="700" color={away ? THEME.ink : THEME.green} numberOfLines={1} maxFontSizeMultiplier={1}>
       {mark}
     </T>
   </View>
