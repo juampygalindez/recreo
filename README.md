@@ -69,7 +69,7 @@ node --import tsx scripts/load-sync.mjs   # load on the sync endpoint
 
 `DATA_KEY` is 32 bytes in base64: `openssl rand -base64 32`. Production does not start without it. Keep it apart from the database and its backups: **losing it loses every PPI**, and changing it is not supported yet.
 
-Deploy the server first, then the app: an older server refuses the new kinds of rows, and the phone does not send them again by itself. Signing out then loses them.
+Deploy the server first, then the app: an older server refuses the new kinds of rows. The phone keeps them, says so, and sends them again when the app is opened or comes back to the front, or when the row is edited. Until the server accepts them they are only on that phone: signing out warns first, and then loses them.
 
 ## How the data moves
 

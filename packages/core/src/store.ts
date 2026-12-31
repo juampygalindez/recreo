@@ -72,6 +72,8 @@ export class Store {
   saved = true;
   saveFailed = false;
   meta: Record<string, string> = {};
+  /** Rows the server refused, as "table/id". They stay dirty on disk, so a restart sends them again. */
+  readonly refused = new Set<string>();
   readonly ephemeral: boolean;
   private live = Object.fromEntries(TABLES.map(t => [t, new Map()])) as unknown as { [T in Table]: Map<string, With<Tables[T]>> };
   private rows = new Map<string, StoredRow>();
@@ -127,7 +129,12 @@ export class Store {
     if (!this.cache.has(name)) this.cache.set(name, make());
     return this.cache.get(name) as R;
   }
+  /** Rows waiting to be sent. The refused ones are not: they wait for `retryRefused` or an edit. */
   get pending() {
+    return this.dirtyKeys.size - this.refused.size;
+  }
+  /** Rows that erasing this device would lose, the refused ones included. */
+  get unsent() {
     return this.dirtyKeys.size;
   }
   get canUndo() {
@@ -203,17 +210,27 @@ export class Store {
     const out: Row[] = [];
     for (const k of this.dirtyKeys) {
       if (out.length >= limit) break;
+      if (this.refused.has(k)) continue;
       const { c, id, d, at } = this.rows.get(k)!;
       out.push({ c, id, d, at });
     }
     return out;
   }
-  /** The server has these versions. A row edited again meanwhile stays dirty. */
-  acknowledge(sent: Row[]) {
+  /** The server has these versions, except the refused ones. A row edited again meanwhile stays dirty. */
+  acknowledge(sent: Row[], refused: string[] = []) {
+    const no = new Set(refused);
     for (const r of sent) {
-      const now = this.rows.get(key(r.c, r.id));
-      if (now?.dirty && now.at === r.at) this.commit({ ...now, dirty: false });
+      const k = key(r.c, r.id),
+        now = this.rows.get(k);
+      if (!now?.dirty || now.at !== r.at) continue;
+      // The server cuts the ids it names to 120 characters
+      if (no.has(key(r.c, r.id.slice(0, 120)))) this.refused.add(k);
+      else this.commit({ ...now, dirty: false });
     }
+  }
+  /** The server may have been updated since it refused them. */
+  retryRefused() {
+    this.refused.clear();
   }
   applyRemote(incoming: Row[], meta: Record<string, string> = {}) {
     const touched: string[] = [];
@@ -316,6 +333,8 @@ export class Store {
     if (r.d) table.set(r.id, { ...r.d, id: r.id });
     else table.delete(r.id);
     this.rows.set(k, r);
+    // Another version of the row, that may be accepted
+    this.refused.delete(k);
     if (r.dirty) this.dirtyKeys.add(k);
     else this.dirtyKeys.delete(k);
     this.lastAt = Math.max(this.lastAt, r.at);

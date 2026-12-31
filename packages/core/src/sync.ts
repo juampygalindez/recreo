@@ -13,7 +13,7 @@ export interface SyncResponse {
   cursor: number;
   more: boolean;
   now: number;
-  /** Rows the server will never accept, as "table/id". */ rejected?: string[];
+  /** Rows this version of the server does not accept, as "table/id". */ rejected?: string[];
 }
 export class AuthLost extends Error {}
 export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'error' | 'auth';
@@ -31,8 +31,6 @@ const DEBOUNCE = 700,
 /** Pushes the outbox and pulls what changed since the cursor. One request in flight at a time. */
 export class Syncer {
   status: SyncStatus = 'idle';
-  /** Rows that stay only on this device because the server refused them. */
-  rejected = new Set<string>();
   /** When everything was last up to date with the server. */
   lastSync: number | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -52,6 +50,10 @@ export class Syncer {
     this.net = net;
   }
 
+  /** Rows that stay only on this device because the server refused them. */
+  get rejected(): ReadonlySet<string> {
+    return this.store.refused;
+  }
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
     return () => {
@@ -61,6 +63,7 @@ export class Syncer {
   start() {
     this.stopped = false;
     this.off ??= this.store.onLocalWrite(() => this.plan(DEBOUNCE));
+    this.store.retryRefused();
     void this.run();
   }
   stop() {
@@ -70,9 +73,10 @@ export class Syncer {
     this.off?.();
     this.off = null;
   }
-  /** Foreground, reconnection, or the teacher asked for it. */
+  /** Foreground, reconnection, or the teacher asked for it. The only moments a refused row is tried again: never a timer. */
   kick() {
     this.fails = 0;
+    this.store.retryRefused();
     if (!this.stopped) void this.run();
   }
   /** Stops polling while nobody is looking. */
@@ -102,10 +106,11 @@ export class Syncer {
   }
   /** Sends everything there is. True when nothing would be lost by erasing this device. */
   async drain(): Promise<boolean> {
+    this.store.retryRefused();
     // The round in progress may have started before the last edit
     await this.run();
     if (this.store.pending) await this.run();
-    return !this.store.pending && !this.rejected.size;
+    return !this.store.unsent;
   }
   private async round(): Promise<void> {
     if (!this.net.online()) {
@@ -132,8 +137,7 @@ export class Syncer {
         }
         if (this.stopped) return;
         this.store.setClock(res.now);
-        this.store.acknowledge(rows);
-        for (const k of res.rejected ?? []) this.rejected.add(k);
+        this.store.acknowledge(rows, res.rejected);
         this.store.applyRemote(res.rows, { cursor: String(res.cursor), tables });
         more = res.more || (rows.length > 0 && this.store.pending > 0);
       }

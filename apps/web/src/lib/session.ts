@@ -95,7 +95,7 @@ export function leaveDemo() {
 export async function enter(user: User, force = false): Promise<boolean> {
   localStorage.removeItem(SIGN_OUT);
   if (!joinAccount(mine, user)) {
-    if (mine.pending && !force) return false;
+    if (mine.unsent && !force) return false;
     await forget();
     joinAccount(mine, user);
   }

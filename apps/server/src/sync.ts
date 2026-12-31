@@ -8,7 +8,7 @@ export const PAGE = 1000,
   MAX_ROWS = 300_000,
   CLOCK_SLACK = 5_000;
 export interface SyncResult extends SyncResponse {
-  /** Rows this server will never accept, so the client stops sending them. */ rejected: string[];
+  /** Rows this version does not accept. The client keeps them and tries again later. */ rejected: string[];
 }
 export class QuotaExceeded extends Error {}
 

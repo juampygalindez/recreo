@@ -221,8 +221,8 @@ function Door({ old }: { old: User | null }) {
       <Confirm
         title="¿Borrar los datos de este teléfono?"
         text={
-          db.pending
-            ? `${plural(db.pending, 'cambio', 'cambios')} no ${db.pending === 1 ? 'llegó' : 'llegaron'} a la cuenta ${old!.email} y se ${db.pending === 1 ? 'pierde' : 'pierden'}. Lo demás sigue en la cuenta.`
+          db.unsent
+            ? `${plural(db.unsent, 'cambio', 'cambios')} no ${db.unsent === 1 ? 'llegó' : 'llegaron'} a la cuenta ${old!.email} y se ${db.unsent === 1 ? 'pierde' : 'pierden'}. Lo demás sigue en la cuenta.`
             : `Todo sigue guardado en la cuenta ${old!.email}.`
         }
         button="Borrar los datos"

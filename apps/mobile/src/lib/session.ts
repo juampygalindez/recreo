@@ -103,7 +103,7 @@ export const leaveDemo = useMine;
 /** Someone else's leftovers never mix with this account. Returns false if there is unsent work to decide about. */
 export async function enter(user: User, force = false): Promise<boolean> {
   if (!joinAccount(mine, user)) {
-    if (mine.pending && !force) return false;
+    if (mine.unsent && !force) return false;
     await forget();
     joinAccount(mine, user);
   }

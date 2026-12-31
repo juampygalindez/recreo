@@ -326,7 +326,7 @@ describe('sync', () => {
       online: () => true,
       send: async q => {
         asked.push(q.account);
-        const res = await srv.send(q);
+        const res = await srv.send(refuse ? { ...q, rows: [] } : q);
         await new Promise(ok => setTimeout(ok, 5));
         return refuse ? { ...res, rejected: ['mark/e:s'] } : res;
       },
@@ -339,6 +339,97 @@ describe('sync', () => {
     refuse = true;
     r.setMark(db, 'c', 'e', 's', '8');
     expect(await s.drain()).toBe(false);
+    s.stop();
+  });
+  /** A server that refuses some rows, naming them as the real one does. */
+  const picky = (db: r.Store) => {
+    const srv = new FakeServer(),
+      it = {
+        srv,
+        refuses: (x: Row) => x.c === 'mark',
+        sent: [] as string[],
+        s: new r.Syncer(db, {
+          online: () => true,
+          send: async q => {
+            it.sent.push(...q.rows.map(x => x.id));
+            const res = await srv.send({ ...q, rows: q.rows.filter(x => !it.refuses(x)) });
+            return { ...res, rejected: q.rows.filter(it.refuses).map(x => `${x.c}/${x.id.slice(0, 120)}`) };
+          },
+        }),
+      };
+    return it;
+  };
+  test('a refused row is remembered after a restart, and goes up when it is accepted', async () => {
+    const disk = memoryDisk(),
+      db = await r.Store.open(disk),
+      old = picky(db);
+    r.addSchool(db, 'EES 1', now);
+    r.setMark(db, 'c', 'e', 's', '7');
+    old.s.start();
+    expect(await old.s.drain()).toBe(false);
+    expect([...old.s.rejected]).toEqual(['mark/e:s']);
+    expect([db.pending, old.srv.rows.size]).toEqual([0, 1]);
+    old.s.stop();
+    await db.settled();
+
+    const again = await r.Store.open(disk),
+      updated = picky(again);
+    expect(again.pending).toBe(1);
+    updated.refuses = () => false;
+    updated.s.start();
+    expect(await updated.s.drain()).toBe(true);
+    expect(updated.sent).toEqual(['e:s']);
+    expect(updated.srv.rows.get('marke:s')?.d).toMatchObject({ v: '7' });
+    updated.s.stop();
+    await again.settled();
+    expect((await r.Store.open(disk)).unsent).toBe(0);
+  });
+  test('a row refused forever is not sent every round: only when asked, or when it is edited', async () => {
+    const db = new r.Store(),
+      { s, sent, srv } = picky(db);
+    r.setMark(db, 'c', 'e', 's', '7');
+    s.start();
+    await s.run();
+    await s.run();
+    await s.run();
+    expect(sent).toEqual(['e:s']);
+    s.kick();
+    await s.run();
+    await s.run();
+    expect(sent).toHaveLength(2);
+    r.setMark(db, 'c', 'e', 's', '8');
+    expect([db.pending, s.rejected.size]).toEqual([1, 0]);
+    await s.run();
+    await s.run();
+    expect(sent).toHaveLength(3);
+    expect([db.pending, s.rejected.size, s.status]).toEqual([0, 1, 'idle']);
+    // Another device wrote a newer version the server does accept
+    srv.rows.set('marke:s', {
+      c: 'mark',
+      id: 'e:s',
+      d: { course: 'c', of: 'e', student: 's', v: '9' },
+      at: Date.now() + 1e6,
+      seq: ++srv.seq,
+    });
+    await s.run();
+    await s.run();
+    expect([db.unsent, r.rawMark(db, 'e', 's')]).toEqual([0, '9']);
+    s.stop();
+  });
+  test('more refused rows than fit in a request do not hold back the others', async () => {
+    const db = new r.Store(),
+      { s, sent, srv } = picky(db),
+      n = r.PUSH_LIMIT + 1;
+    db.tx(w => {
+      for (let i = 0; i < n; i++) w.put('mark', `${'x'.repeat(120)}${i}`, { course: 'c', of: 'e', student: 's', v: '7' });
+    });
+    r.addSchool(db, 'EES 1', now);
+    s.start();
+    await s.run();
+    await s.run();
+    expect(srv.rows.size).toBe(1);
+    expect(sent).toHaveLength(n + 1);
+    expect([db.pending, db.unsent]).toEqual([0, n]);
     s.stop();
   });
   test('a server that is down keeps the work and retries', async () => {
