@@ -49,7 +49,7 @@ Assumptions: the brief does not say what EFI stands for, so the app writes only 
 - [x] T4 student card with timeline, and search with filters (S6, S11), delegated, parallel (d15ce17)
 - [x] T5 reports, documents and statistics (S9, S12, S13), delegated, parallel (6791397)
 - [x] T6 dictation of the daily record (S4), delegated, parallel (e32dbbe)
-- [ ] T7 encryption, copy file and record of changes (S14), delegated, parallel
+- [x] T7 encryption, copy file and record of changes (S14), delegated, parallel (2df2c35)
 - [x] T8 calendar, kinds of assessment and main page (S2, S10, S15), delegated, parallel (5736bee)
 - [ ] T9 seams, full suite, independent verification of T1 and T7, emulator pass, DESIGN.md and README (all), inline and one verifier
 
@@ -64,3 +64,4 @@ Risk of T7: items 1 and 2 (the database of the phone is rewritten encrypted; key
 - (2026-12-30) Corrected on review: a past day with two classes hid the absences of the second one (`turnOf`); undo in the daily record could take back an edited sign; "Juan no trabajó, Sofía sí" is a sign, not a note; `putDaily` is shared by touch and voice.
 - (2026-12-30) Risk of T2, T6 and T8: item 6 for the screens (no UI tests; the emulator pass covers them). Risk of T4: none. Risk of T5: item 3 (`DOCS` and the drafts are also read by the web app, which has to be checked in T9).
 - (2026-12-30) T3 returned, read and committed. The record of changes named the PPI outside its lock, and the card of whoever has one was told apart by a missing tag: both closed. Risk of T3: item 2 (restricted data), for the independent verifier. Known limit: no blocking of screenshots.
+- (2026-12-30) T7 returned, read and committed. Added on review: the record that a PPI changed is sealed on the server too; the chip and the notices know when the data could not be opened. Full suite: 362 passed; types of the five packages clean; prettier only warns about `.atl/`, which is not part of this work.
