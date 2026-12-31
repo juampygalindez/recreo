@@ -38,7 +38,8 @@ function useClock(): Now {
 /** Reminders and term closes become phone notices a moment after the calendar changes. */
 function useNotices(s: Session, today: string) {
   useEffect(() => {
-    if (s.demo) return;
+    // With the data unread, the notices already set stay: an empty year would cancel them
+    if (s.demo || s.db.meta.storage === 'locked') return;
     let t: ReturnType<typeof setTimeout>;
     const later = () => {
       clearTimeout(t);

@@ -18,3 +18,4 @@ export * from './work.ts';
 export * from './contents.ts';
 export * from './plan.ts';
 export * from './records.ts';
+export * from './backup.ts';

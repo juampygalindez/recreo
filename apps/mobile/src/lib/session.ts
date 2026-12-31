@@ -1,8 +1,10 @@
 import { accountOf, createApi, demoStore, hhmm, isoDay, joinAccount, Store, Syncer, type Persistence, type User } from '@recreo/core';
 import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network';
+import { router } from 'expo-router';
 import * as Secure from 'expo-secure-store';
-import { AppState } from 'react-native';
-import { phoneDisk } from './disk.ts';
+import { Alert, AppState } from 'react-native';
+import { dropCopies } from './copy.ts';
+import { Locked, phoneDisk } from './disk.ts';
 
 export interface Session {
   db: Store;
@@ -47,6 +49,7 @@ const set = (s: Session) => {
 };
 
 export async function boot() {
+  dropCopies();
   token = await Secure.getItemAsync(TOKEN).catch(() => null);
   try {
     mine = await Store.open(disk);
@@ -58,7 +61,14 @@ export async function boot() {
       clear: async () => {},
     };
     mine = await Store.open(none);
-    mine.setMeta({ storage: 'none' });
+    if (e instanceof Locked) {
+      // Not a first day: the setup steps would look like everything was lost
+      mine.setMeta({ storage: 'locked', setup: 'done' });
+      Alert.alert('No pudimos abrir tus datos', 'No se borró nada. En Tu cuenta podés ver cómo seguir.', [
+        { text: 'Ahora no', style: 'cancel' },
+        { text: 'Ver cómo seguir', onPress: () => router.navigate('/cuenta') },
+      ]);
+    } else mine.setMeta({ storage: 'none' });
   }
   const net = (s: { isConnected?: boolean | undefined }) => {
     const was = connected;
@@ -114,6 +124,12 @@ export async function leave() {
 export async function deleteAccount(password: string) {
   await api.deleteAccount(password);
   await forget();
+  useMine();
+}
+/** Puts aside a database that cannot be read, without deleting it, and begins an empty one. */
+export async function startAgain() {
+  await disk.setAside();
+  mine = await Store.open(disk);
   useMine();
 }
 /** Sends what is left before signing out. True when nothing would be lost. */

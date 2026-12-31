@@ -1,6 +1,7 @@
-import type { Row, SyncResponse } from '@recreo/core';
+import { isRestricted, type Row, type SyncResponse } from '@recreo/core';
 import type pg from 'pg';
 import { transaction } from './db.ts';
+import { open, seal } from './seal.ts';
 import { checkRow } from './validate.ts';
 
 export const PAGE = 1000,
@@ -27,7 +28,15 @@ const NEWER = `
   where r.account = $1 and r.at > x.at`;
 const PULL = 'select c, id, d, at, seq from sync_row where account = $1 and seq > $2 order by seq limit $3';
 
-export async function sync(pool: pg.Pool, account: string, cursor: number, raw: unknown[], now = Date.now()): Promise<SyncResult> {
+/** Without the key no restricted row is stored: it fails instead of going in the clear. */
+export async function sync(
+  pool: pg.Pool,
+  account: string,
+  cursor: number,
+  raw: unknown[],
+  now = Date.now(),
+  key: Buffer | null = null,
+): Promise<SyncResult> {
   const batch = new Map<string, Row>(),
     rejected: string[] = [];
   for (const x of raw) {
@@ -44,10 +53,29 @@ export async function sync(pool: pg.Pool, account: string, cursor: number, raw: 
     if (!other || other.at < r.at) batch.set(k, r);
   }
 
+  const sealed = (r: Row) => {
+    if (!r.d || !isRestricted(r.c, r.d)) return r;
+    if (!key) throw new Error('no key to seal with');
+    return { ...r, d: seal(key, account, r.c, r.id, r.d) };
+  };
+  /**
+   * A row that does not open is left out, and the cursor still passes it: sent as a deletion it would erase the
+   * device's copy, sent as it is it would replace it with noise, and stopping there would stop the sync for good.
+   * It stays in the table; a device that signs in again with the right key gets it.
+   */
+  const readable = (rows: Row[]) =>
+    rows.flatMap(r => {
+      if (!r.d) return [r];
+      const d = key ? open(key, account, r.c, r.id, r.d) : '_sealed' in r.d ? null : r.d;
+      if (d) return [{ ...r, d }];
+      console.error(JSON.stringify({ level: 'error', at: 'seal', table: r.c, message: 'a sealed row does not open' }));
+      return [];
+    });
+
   let newer: Row[] = [],
     from = cursor;
   if (batch.size) {
-    const sent = JSON.stringify([...batch.values()]);
+    const sent = JSON.stringify([...batch.values()].map(sealed));
     await transaction(pool, async db => {
       await db.query('insert into sync_account (id) values ($1) on conflict do nothing', [account]);
       // Holding this row until commit makes seq grow in commit order: a reader never skips a change
@@ -66,5 +94,11 @@ export async function sync(pool: pg.Pool, account: string, cursor: number, raw: 
   const page = (await pool.query<Row & { seq: number }>(PULL, [account, from, PAGE + 1])).rows,
     more = page.length > PAGE;
   if (more) page.pop();
-  return { rows: [...newer, ...page.map(({ c, id, d, at }) => ({ c, id, d, at }))], cursor: page.at(-1)?.seq ?? from, more, now, rejected };
+  return {
+    rows: readable([...newer, ...page.map(({ c, id, d, at }) => ({ c, id, d, at }))]),
+    cursor: page.at(-1)?.seq ?? from,
+    more,
+    now,
+    rejected,
+  };
 }

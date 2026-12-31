@@ -6,10 +6,12 @@ import { openPool } from './db.ts';
 import { createMailer } from './mail.ts';
 import { migrate } from './migrate.ts';
 import { createPhotoReader } from './photo.ts';
+import { DEV_KEY } from './seal.ts';
 
 const config = readConfig(),
   pool = openPool(config.databaseUrl, Number(process.env.PG_POOL ?? 10)),
   auth = createAuth(pool, config, createMailer(config));
+if (config.dataKey === DEV_KEY) console.log('DATA_KEY is not set: sealing with the fixed development key, which protects nothing');
 const applied = await migrate(pool, auth);
 if (applied.length) console.log(`Migrations applied: ${applied.join(', ')}`);
 const app = createApp({ pool, auth, config, readPhoto: config.anthropicKey ? createPhotoReader(config.anthropicKey) : null });

@@ -90,7 +90,7 @@ export function createApp({ pool, auth, config, readPhoto }: { pool: pg.Pool; au
     if (!body.success) return c.json({ error: 'bad_request' }, 400);
     // On a shared computer the session can change while someone else's rows are still on it
     if (body.data.account !== c.get('account')) return c.json({ error: 'other_account' }, 409);
-    return c.json(await sync(pool, c.get('account'), body.data.cursor, body.data.rows));
+    return c.json(await sync(pool, c.get('account'), body.data.cursor, body.data.rows, Date.now(), config.dataKey));
   });
 
   app.post('/v1/roster/photo', bodyLimit({ maxSize: PHOTO_BYTES }), async c => {

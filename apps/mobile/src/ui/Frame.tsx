@@ -38,26 +38,28 @@ export function SyncButton() {
     retry = () => syncer?.kick();
   const [icon, long, short, run]: [IconName, string, string, () => void] = demo
     ? ['cloudOff', 'Es un ejemplo: no se guarda', 'Ejemplo', account]
-    : db.saveFailed || db.meta.storage === 'none'
-      ? ['alert', 'Este teléfono no deja guardar', 'Sin guardar', account]
-      : !user
-        ? ['cloud', 'Guardado solo en este teléfono', 'En este teléfono', account]
-        : st === 'auth'
-          ? ['alert', 'Entrá de nuevo para sincronizar', 'Entrar', account]
-          : st === 'offline'
-            ? [
-                'cloudOff',
-                db.pending ? `Sin internet. ${n} a salvo acá` : 'Sin internet. Podés seguir',
-                db.pending ? `${n} sin subir` : 'Sin internet',
-                retry,
-              ]
-            : st === 'error'
-              ? ['alert', db.pending ? `No se pudo subir. ${n} a salvo acá` : 'El servidor no responde', 'Reintentar', retry]
-              : syncer?.rejected.size
-                ? ['alert', plural(syncer.rejected.size, 'dato no se pudo subir', 'datos no se pudieron subir'), 'Revisar', account]
-                : db.pending || !db.saved
-                  ? ['cloud', 'Guardando…', 'Guardando…', retry]
-                  : ['cloud', 'Todo guardado', 'Todo guardado', retry];
+    : db.meta.storage === 'locked'
+      ? ['alert', 'No pudimos abrir tus datos. Ver cómo seguir', 'Ver tus datos', account]
+      : db.saveFailed || db.meta.storage === 'none'
+        ? ['alert', 'Este teléfono no deja guardar', 'Sin guardar', account]
+        : !user
+          ? ['cloud', 'Guardado solo en este teléfono', 'En este teléfono', account]
+          : st === 'auth'
+            ? ['alert', 'Entrá de nuevo para sincronizar', 'Entrar', account]
+            : st === 'offline'
+              ? [
+                  'cloudOff',
+                  db.pending ? `Sin internet. ${n} a salvo acá` : 'Sin internet. Podés seguir',
+                  db.pending ? `${n} sin subir` : 'Sin internet',
+                  retry,
+                ]
+              : st === 'error'
+                ? ['alert', db.pending ? `No se pudo subir. ${n} a salvo acá` : 'El servidor no responde', 'Reintentar', retry]
+                : syncer?.rejected.size
+                  ? ['alert', plural(syncer.rejected.size, 'dato no se pudo subir', 'datos no se pudieron subir'), 'Revisar', account]
+                  : db.pending || !db.saved
+                    ? ['cloud', 'Guardando…', 'Guardando…', retry]
+                    : ['cloud', 'Todo guardado', 'Todo guardado', retry];
   // When all is well there is nothing to say: the account page tells where the data is
   if (icon === 'cloud' && !demo) return null;
   return (

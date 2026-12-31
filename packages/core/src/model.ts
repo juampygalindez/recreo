@@ -236,6 +236,9 @@ export const TABLES = [
 ] as const satisfies readonly Table[];
 /** Sensitive student information. Never in a log, a copy, a document of the course or a notice. */
 export const RESTRICTED: readonly Table[] = ['plan', 'planNote'];
+/** Also the record that one was changed: it already says whose it is. */
+export const isRestricted = (c: Table, d: object) =>
+  RESTRICTED.includes(c) || (c === 'change' && RESTRICTED.includes((d as Partial<Change>).c as Table));
 export type With<T> = T & { id: string };
 
 export const COLORS = ['rosa', 'amarillo', 'verde', 'naranja', 'lila', 'coral', 'menta', 'arena'] as const;

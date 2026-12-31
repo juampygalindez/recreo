@@ -1,12 +1,13 @@
-import type { Store, User } from '@recreo/core';
-import { ApiError, plural } from '@recreo/core';
+import type { Copy, Store, User } from '@recreo/core';
+import { accountOf, ApiError, isoDay, longDate, makeCopy, plural, readCopy, restoreCopy } from '@recreo/core';
 import { router } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { useApp, useDb } from '../lib/app.tsx';
-import { api, deleteAccount, enter, flush, leave, leaveDemo, SERVER } from '../lib/session.ts';
+import { pickCopy, shareCopy } from '../lib/copy.ts';
+import { api, deleteAccount, enter, flush, leave, leaveDemo, SERVER, startAgain } from '../lib/session.ts';
 import { Big, Screen } from '../ui/Frame.tsx';
-import { Bad, RADIUS, Btn, Confirm, Field, Line, Link, Small, T, Title, Tools, Warn } from '../ui/kit.tsx';
+import { Bad, RADIUS, Btn, Confirm, Field, H2, Line, Link, Small, T, Title, Tools, Warn } from '../ui/kit.tsx';
 import { THEME } from '../ui/theme.ts';
 
 /** One submit at a time, with the error in words next to the button. */
@@ -35,6 +36,7 @@ const TITLE: Record<Mode, [string, string]> = {
 const home = () => router.dismissTo('/');
 export function Account() {
   const { user, demo, syncer } = useApp(),
+    db = useDb(),
     status = useSyncExternalStore(
       fn => syncer?.subscribe(fn) ?? (() => {}),
       () => syncer?.status,
@@ -61,6 +63,7 @@ export function Account() {
         />
       </Screen>
     );
+  if (db.meta.storage === 'locked') return <Unreadable />;
   if (!SERVER) return <Local />;
   return user && status !== 'auth' ? <Mine user={user} /> : <Door old={user} />;
 }
@@ -85,7 +88,98 @@ function Local() {
       }
     >
       <Undo />
+      <Keep />
     </Screen>
+  );
+}
+/** The encrypted file is there and cannot be read. Nothing is erased: it is put aside and another one begins. */
+function Unreadable() {
+  const { busy, go, alert } = useSubmit(startAgain);
+  return (
+    <Screen back field={<Big sub="No se borró nada. El archivo sigue en este teléfono.">No pudimos abrir tus datos</Big>}>
+      <T>Primero cerrá Recreo del todo y volvé a abrirla.</T>
+      <T>
+        Si sigue igual, es porque falta la llave de este teléfono o el archivo está dañado. Podés empezar de nuevo
+        {SERVER ? ' y entrar a tu cuenta, o recuperar una copia.' : ' y recuperar una copia.'} El archivo que no se puede leer queda
+        guardado aparte.
+      </T>
+      {alert}
+      <Btn kind="pri" big busy={busy} text="Empezar de nuevo" onPress={go} />
+    </Screen>
+  );
+}
+/** The copy file and the record of corrections, the same with and without an account. */
+function Keep() {
+  const db = useDb(),
+    { show, syncer } = useApp(),
+    empty = !db.all('school').length,
+    last = Number(db.meta.copy ?? 0);
+  const save = useSubmit(async () => {
+      await shareCopy(makeCopy(db), isoDay(new Date()));
+      db.setMeta({ copy: String(Date.now()) });
+    }),
+    restore = useSubmit(async () => {
+      const text = await pickCopy();
+      if (text === null) return;
+      const copy = readCopy(text);
+      if ('error' in copy) throw new ApiError(copy.error);
+      // What is newer in the account comes down first, so the copy does not cover it
+      await syncer?.run();
+      const behind = syncer ? syncer.status !== 'idle' : !!SERVER && !!accountOf(db);
+      show(<Restore copy={copy} behind={behind} />);
+    });
+  if (db.meta.storage === 'none') return null;
+  return (
+    <>
+      <View style={{ gap: 10 }}>
+        <H2>Copia de seguridad</H2>
+        <Small>
+          {last
+            ? `Armaste la última copia el ${longDate(isoDay(new Date(last)))}.`
+            : empty
+              ? 'Cuando cargues tu primera escuela vas a poder guardar una copia.'
+              : 'Todavía no hiciste ninguna copia.'}
+        </Small>
+        <Tools>
+          <Btn text="Guardar una copia" busy={save.busy} disabled={empty} onPress={save.go} style={{ flexGrow: 1 }} />
+          <Btn text="Recuperar de una copia" busy={restore.busy} onPress={restore.go} style={{ flexGrow: 1 }} />
+        </Tools>
+        {save.alert}
+        {restore.alert}
+        <Small>El archivo tiene nombres y notas sin cifrar: guardalo en un lugar seguro. Los PPI no van en la copia.</Small>
+      </View>
+      <Link text="Ver los cambios hechos" onPress={() => router.navigate('/cambios')} />
+    </>
+  );
+}
+/** What a copy has, before anything is written. */
+function Restore({ copy, behind }: { copy: Copy; behind: boolean }) {
+  const { close, toast, user } = useApp(),
+    db = useDb(),
+    day = isoDay(new Date(copy.made));
+  const yes = () => {
+    close();
+    const n = restoreCopy(db, copy);
+    // The first-day steps are over once the copy brought a school
+    if (db.all('school').length) db.setMeta({ setup: 'done' });
+    toast(n ? 'Listo, recuperado de la copia.' : 'No había nada para traer: acá ya está todo.', n > 0);
+  };
+  return (
+    <>
+      <Title>¿Recuperar esta copia?</Title>
+      <T>
+        Es del {longDate(day)} de {day.slice(0, 4)} y tiene {plural(copy.schools, 'escuela', 'escuelas')},{' '}
+        {plural(copy.courses, 'curso', 'cursos')}, {plural(copy.students, 'estudiante', 'estudiantes')} y{' '}
+        {plural(copy.marks, 'nota', 'notas')}.
+      </T>
+      <T>Trae lo que falte acá, también lo que borraste, y cambia solo lo que sea más viejo. No borra nada.</T>
+      {behind && <Warn>No pudimos ponernos al día con tu cuenta. La copia podría pisar algo más nuevo que todavía no llegó acá.</Warn>}
+      {!!SERVER && !user && <Small>Si tenés cuenta, entrá antes: así la copia no pisa lo que allá sea más nuevo.</Small>}
+      <Tools>
+        <Btn kind="pri" text="Recuperar" onPress={yes} style={{ flexGrow: 1 }} />
+        <Btn text="Cancelar" onPress={close} />
+      </Tools>
+    </>
   );
 }
 function Door({ old }: { old: User | null }) {
@@ -216,6 +310,7 @@ function Door({ old }: { old: User | null }) {
       {!old && mode === 'in' && db.all('school').length > 0 && (
         <Small>Lo que ya cargaste en este teléfono se suma a la cuenta con la que entres.</Small>
       )}
+      <Keep />
     </Screen>
   );
 }
@@ -274,6 +369,7 @@ function Mine({ user }: { user: User }) {
         </Warn>
       )}
       <Undo />
+      <Keep />
       {/* The ways out stay quiet, at the end */}
       <View style={{ marginTop: 'auto', gap: 8 }}>
         <Small>{user.email}</Small>

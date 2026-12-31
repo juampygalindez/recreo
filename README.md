@@ -52,6 +52,24 @@ node --import tsx scripts/load-sync.mjs   # load on the sync endpoint
 
 `docker build -t recreo .` makes one image with the API and the web app. It needs the variables in [.env.example](.env.example), an https address and a Postgres database; it creates its tables on start. The server keeps no state, so several copies can run behind a balancer. Multiply `PG_POOL` by the copies when you size the database.
 
+## Protección de los datos
+
+| Where | What protects it |
+| --- | --- |
+| On the phone | The whole database is encrypted (SQLCipher) with a random key kept in the phone's secure store. It never leaves the phone |
+| On the server | The PPI (`plan` and `planNote` rows, and the record that one was changed) is sealed with AES-256-GCM, bound to its account and row. Other rows are stored as they are |
+| On the way | https |
+| The copy file | Nothing: it has names and marks in the clear. It never has the PPI |
+
+- **Lock of the PPI:** the phone asks for fingerprint, face or PIN before showing it, also in the record of changes.
+- **Copy file:** made and restored in "Tu cuenta". Restoring brings back what is missing and replaces only what is older; it deletes nothing. With an account, sign in first.
+- **Record of changes:** what a mark, a roll or an observation said before it was corrected, and when.
+- **A phone database that cannot be opened** (the key is gone or the file is damaged) is never erased: the app says so, and starting again renames it aside.
+
+`DATA_KEY` is 32 bytes in base64: `openssl rand -base64 32`. Production does not start without it. Keep it apart from the database and its backups: **losing it loses every PPI**, and changing it is not supported yet.
+
+Deploy the server first, then the app: an older server refuses the new kinds of rows, which stay on the phone until it is updated.
+
 ## How the data moves
 
 Every school, course, student and mark is a row `{c, id, d, at}`. The device writes it locally first and uploads it when it can; the newest write of each row wins, so two devices marking different students never collide. The server gives each change a growing number per account and a device asks only for what came after its last one. Details in [odd/tasks/product-apps.md](odd/tasks/product-apps.md).

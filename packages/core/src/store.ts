@@ -114,6 +114,14 @@ export class Store {
     const ids = this.index.get(`${table}.${field}.${value}`);
     return ids ? [...ids].flatMap(id => this.live[table].get(id) ?? []) : [];
   }
+  /** A row as it is stored, deleted ones included (`d` null): what a copy compares itself with. */
+  row(table: Table, id: string): Row | undefined {
+    return this.rows.get(key(table, id));
+  }
+  /** Every row that is alive, with when it was last written: what goes in a copy. */
+  liveRows(): Row[] {
+    return [...this.rows.values()].flatMap(({ c, id, d, at }) => (d ? [{ c, id, d, at }] : []));
+  }
   /** Computes once per revision. */
   memo<R>(name: string, make: () => R): R {
     if (!this.cache.has(name)) this.cache.set(name, make());

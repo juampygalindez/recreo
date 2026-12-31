@@ -21,6 +21,7 @@ import { openPool } from './db.ts';
 import type { Mail } from './mail.ts';
 import { migrate } from './migrate.ts';
 import { PHOTOS_A_DAY } from './photo.ts';
+import { open, seal } from './seal.ts';
 import { MAX_ROWS, PAGE, sync } from './sync.ts';
 import { checkRow } from './validate.ts';
 
@@ -363,6 +364,100 @@ test('two real devices: a year of work goes up and comes down, then both edit', 
   B.stop();
 });
 
+describe('sealed rows', () => {
+  const key = readConfig({}).dataKey,
+    words = 'adecuacion-reservada';
+  const plan = (at = T0): Row => ({
+    c: 'plan',
+    id: 's1',
+    d: { student: 's1', from: '2026-03-01', goals: [{ id: 'g', text: words, contents: [] }], focus: [], adaptations: words },
+    at,
+  });
+  const note: Row = { c: 'planNote', id: 'n1', d: { student: 's1', date: '2026-05-05', kind: 'note', text: words }, at: T0 };
+  const stored = async (account: string) =>
+    (await pool.query('select c, id, d::text as d from sync_row where account = $1 and d is not null order by c, id', [account])).rows as {
+      c: string;
+      id: string;
+      d: string;
+    }[];
+  const put = (account: string, id: string, d: string) =>
+    pool.query("update sync_row set d = $3::jsonb where account = $1 and c = 'plan' and id = $2", [account, id, d]);
+
+  test('the words of a PPI are not in the table, and come back whole, also as the newer version', async () => {
+    const t = await teacher();
+    await t.push(0, [plan(), note, topic('a', 'a la vista', T0)]);
+    const rows = await stored(t.id);
+    expect(rows.map(r => r.c)).toEqual(['plan', 'planNote', 'topic']);
+    for (const r of rows.slice(0, 2)) {
+      expect(r.d).not.toContain(words);
+      expect(Object.keys(JSON.parse(r.d))).toEqual(['_sealed']);
+    }
+    expect(rows[2]!.d).toContain('a la vista');
+    expect((await t.push(0, [])).rows).toEqual(expect.arrayContaining([plan(), note]));
+    // The answer to an older edit
+    const late = await t.push(1e9, [plan(T0 - 5)]);
+    expect(late.rows).toEqual([plan()]);
+    // A deletion stays a deletion
+    await t.push(0, [{ ...plan(T0 + 5), d: null }]);
+    expect((await t.push(0, [])).rows.find(r => r.c === 'plan')).toEqual({ ...plan(T0 + 5), d: null });
+  });
+  test('that a PPI was changed is sealed too, and any other correction is not', async () => {
+    const t = await teacher(),
+      change = (id: string, c: string): Row => ({ c: 'change', id, d: { c, row: 's1', student: 'alumno-9', was: '', at: T0 }, at: T0 });
+    await t.push(0, [change('c1', 'plan'), change('c2', 'mark')]);
+    const [ppi, mark] = await stored(t.id);
+    expect(ppi!.d).not.toContain('alumno-9');
+    expect(mark!.d).toContain('alumno-9');
+    expect((await t.push(0, [])).rows).toEqual(expect.arrayContaining([change('c1', 'plan'), change('c2', 'mark')]));
+  });
+  test('each value has its own nonce and opens only in its own account, table and row', () => {
+    const d = { text: words },
+      a = seal(key, 'u1', 'plan', 's1', d),
+      b = seal(key, 'u1', 'plan', 's1', d);
+    expect(a._sealed).not.toBe(b._sealed);
+    expect(open(key, 'u1', 'plan', 's1', a)).toEqual(d);
+    for (const [account, c, id] of [
+      ['u2', 'plan', 's1'],
+      ['u1', 'planNote', 's1'],
+      ['u1', 'plan', 's2'],
+    ] as const)
+      expect(open(key, account, c, id, a)).toBeNull();
+    expect(open(Buffer.alloc(32), 'u1', 'plan', 's1', a)).toBeNull();
+    for (const bad of ['', 'v2.a.b', 'v1.', 'v1.AAAA.AAAA', a._sealed.slice(0, -8)])
+      expect(open(key, 'u1', 'plan', 's1', { _sealed: bad })).toBeNull();
+  });
+  test('rows stored before sealing are still read', async () => {
+    const t = await teacher();
+    await t.push(0, [plan()]);
+    await put(t.id, 's1', JSON.stringify(plan().d));
+    expect((await t.push(0, [])).rows).toEqual([plan()]);
+  });
+  test('a row that does not open is left out and the rest still arrives, without a deletion', async () => {
+    const a = await teacher(),
+      b = await teacher();
+    await a.push(0, [plan()]);
+    await b.push(0, [plan(), note, topic('a', 'sigue', T0)]);
+    // Moved from another account
+    const moved = (await stored(a.id))[0]!.d;
+    await put(b.id, 's1', moved);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {}),
+      pulled = await b.push(0, []);
+    expect(pulled.rows).toHaveLength(2);
+    expect(pulled.rows).toEqual(expect.arrayContaining([note, topic('a', 'sigue', T0)]));
+    expect(pulled).toMatchObject({ more: false, cursor: 3 });
+    expect((await b.push(1e9, [plan(T0 - 5)])).rows).toEqual([]);
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(error.mock.calls.join()).not.toContain(words);
+    error.mockRestore();
+    expect((await stored(b.id))[0]!.d).toBe(moved);
+  });
+  test('without a key nothing restricted is stored', async () => {
+    const t = await teacher();
+    await expect(sync(pool, t.id, 0, [plan()])).rejects.toThrow(/key/);
+    expect(await stored(t.id)).toEqual([]);
+  });
+});
+
 describe('photo', () => {
   const send = (as: Record<string, string>, type = 'image/jpeg', body = Buffer.from('fake')) =>
     fetch(base + '/v1/roster/photo', { method: 'POST', headers: { 'content-type': type, ...as }, body });
@@ -379,7 +474,7 @@ describe('photo', () => {
 });
 
 test('production refuses to start half configured', () => {
-  expect(() => readConfig({ NODE_ENV: 'production' })).toThrow(/DATABASE_URL, BASE_URL, AUTH_SECRET/);
+  expect(() => readConfig({ NODE_ENV: 'production' })).toThrow(/DATABASE_URL, BASE_URL, AUTH_SECRET, DATA_KEY/);
   const ok = {
     NODE_ENV: 'production',
     DATABASE_URL: 'x',
@@ -387,10 +482,17 @@ test('production refuses to start half configured', () => {
     AUTH_SECRET: 's'.repeat(32),
     RESEND_API_KEY: 'k',
     MAIL_FROM: 'a@a.test',
+    DATA_KEY: Buffer.alloc(32, 7).toString('base64'),
   };
   expect(readConfig(ok).production).toBe(true);
   expect(() => readConfig({ ...ok, BASE_URL: 'http://a.test' })).toThrow(/https/);
   expect(() => readConfig({ ...ok, AUTH_SECRET: 'short' })).toThrow(/32/);
+  expect(() => readConfig({ ...ok, DATA_KEY: '' })).toThrow(/DATA_KEY/);
+  for (const bad of ['short', Buffer.alloc(16).toString('base64'), 'x'.repeat(64)])
+    expect(() => readConfig({ ...ok, DATA_KEY: bad })).toThrow(/32 bytes/);
+  expect(readConfig(ok).dataKey).toEqual(Buffer.alloc(32, 7));
+  expect(readConfig({}).dataKey).toHaveLength(32);
+  expect(readConfig({}).dataKey).toEqual(readConfig({}).dataKey);
 });
 test('which class of the day a roll is, and how long a module lasts, reach the other devices', () => {
   const kept = (c: string, d: object) => checkRow({ c, id: 'x', d, at: 1 })?.d;
