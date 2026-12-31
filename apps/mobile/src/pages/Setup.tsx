@@ -71,6 +71,7 @@ export function Setup() {
     fall = useRef(true),
     way = useWay(step);
   const [name, setName] = useState(''),
+    [foot, setFoot] = useState(0),
     [lines, setLines] = useState<Record<string, string>>({}),
     [subject, setSubject] = useState(() => onlySubject(db));
   useEffect(() => {
@@ -123,162 +124,170 @@ export function Setup() {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: THEME.paper }}>
       <StatusBar style="light" />
       <View style={{ height: insets.top, backgroundColor: THEME.blue }} />
-      <Scroller ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={s.field}>
-          <View style={{ gap: 12 }}>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <Brand color="#fff" />
-              {step === 0 && <Hopscotch size={104} fresh={fall.current} />}
-            </Row>
-            <Big sub={sub}>{title}</Big>
-          </View>
-          <Row style={{ gap: 8 }}>
-            {STEPS.map((t, i) => (
-              <View key={t} style={{ flex: 1, gap: 4 }} accessible accessibilityState={{ selected: i === step }}>
-                <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? THEME.paper : THEME.blueDown }} />
-                <T
-                  size={14}
-                  w={i === step ? '600' : '400'}
-                  color={i === step ? THEME.paper : THEME.onBlue}
-                  maxFontSizeMultiplier={1.15}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  {t}
-                </T>
-              </View>
-            ))}
-          </Row>
-        </View>
-        <Paper leaf={{ on: String(step), way }}>
-          <View style={{ gap: 24 }}>
-            {step === 0 && (
-              <>
-                <Row>
-                  <Input
-                    style={{ flex: 1, minWidth: 0 }}
-                    value={name}
-                    onChangeText={setName}
-                    maxLength={60}
-                    autoCapitalize="words"
-                    placeholder="Nombre de la escuela"
-                    accessibilityLabel="Nombre de la escuela"
-                    onSubmitEditing={add}
-                    submitBehavior="submit"
-                    returnKeyType="done"
-                  />
-                  <Btn text="Agregar" onPress={add} />
-                </Row>
-                {S.length > 0 && (
-                  <Tokens>
-                    {S.map(x => (
-                      <Token
-                        key={x.id}
-                        text={x.name}
-                        onRemove={() => {
-                          deleteSchool(db, x.id);
-                          toast('Escuela eliminada.', true);
-                        }}
-                      />
-                    ))}
-                  </Tokens>
-                )}
-                {!S.length && <Btn kind="soft" text="Mirar un ejemplo con datos inventados" onPress={startDemo} />}
-                <View>
-                  <Link
-                    icon="upload"
-                    text="Traer todo de un Excel"
-                    onPress={() => {
-                      db.setMeta({ setup: 'open' });
-                      show(<FullImport />);
-                    }}
-                  />
-                  {!user && !!SERVER && (
-                    <Link icon="user" text="Ya uso Recreo: entrar a mi cuenta" onPress={() => router.navigate('/cuenta')} />
-                  )}
+      <View style={{ flex: 1 }}>
+        <Scroller ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+          <View style={s.field}>
+            <View style={{ gap: 12 }}>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <Brand color="#fff" />
+                {step === 0 && <Hopscotch size={104} fresh={fall.current} />}
+              </Row>
+              <Big sub={sub}>{title}</Big>
+            </View>
+            <Row style={{ gap: 8 }}>
+              {STEPS.map((t, i) => (
+                <View key={t} style={{ flex: 1, gap: 4 }} accessible accessibilityState={{ selected: i === step }}>
+                  <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= step ? THEME.paper : THEME.blueDown }} />
+                  <T
+                    size={14}
+                    w={i === step ? '600' : '400'}
+                    color={i === step ? THEME.paper : THEME.onBlue}
+                    maxFontSizeMultiplier={1.15}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {t}
+                  </T>
                 </View>
-              </>
-            )}
-            {step === 1 && (
-              <>
-                <SubjectChoice value={subject} onChange={setSubject} />
-                {S.map(x => (
-                  <View key={x.id} style={{ gap: 12 }}>
-                    <H2>{x.name}</H2>
-                    <CourseLine school={x} subject={subject} text={lines[x.id] ?? ''} onText={t => setLines(o => ({ ...o, [x.id]: t }))} />
-                    {coursesOf(db, x.id).length > 0 && (
-                      <Tokens>
-                        {coursesOf(db, x.id).map(c => (
-                          <Token
-                            key={c.id}
-                            text={courseName(c)}
-                            onRemove={() => {
-                              deleteCourse(db, c.id);
-                              toast('Curso eliminado.', true);
-                            }}
-                          />
-                        ))}
-                      </Tokens>
+              ))}
+            </Row>
+          </View>
+          <Paper leaf={{ on: String(step), way }} under={foot + 12}>
+            <View style={{ gap: 24 }}>
+              {step === 0 && (
+                <>
+                  <Row>
+                    <Input
+                      style={{ flex: 1, minWidth: 0 }}
+                      value={name}
+                      onChangeText={setName}
+                      maxLength={60}
+                      autoCapitalize="words"
+                      placeholder="Nombre de la escuela"
+                      accessibilityLabel="Nombre de la escuela"
+                      onSubmitEditing={add}
+                      submitBehavior="submit"
+                      returnKeyType="done"
+                    />
+                    <Btn text="Agregar" onPress={add} />
+                  </Row>
+                  {S.length > 0 && (
+                    <Tokens>
+                      {S.map(x => (
+                        <Token
+                          key={x.id}
+                          text={x.name}
+                          onRemove={() => {
+                            deleteSchool(db, x.id);
+                            toast('Escuela eliminada.', true);
+                          }}
+                        />
+                      ))}
+                    </Tokens>
+                  )}
+                  {!S.length && <Btn kind="soft" text="Mirar un ejemplo con datos inventados" onPress={startDemo} />}
+                  <View>
+                    <Link
+                      icon="upload"
+                      text="Traer todo de un Excel"
+                      onPress={() => {
+                        db.setMeta({ setup: 'open' });
+                        show(<FullImport />);
+                      }}
+                    />
+                    {!user && !!SERVER && (
+                      <Link icon="user" text="Ya uso Recreo: entrar a mi cuenta" onPress={() => router.navigate('/cuenta')} />
                     )}
                   </View>
-                ))}
-              </>
-            )}
-            {step === 2 && (
-              <View>
-                {L.map((c, i) => (
-                  <ListRow key={c.id} course={c} first={!i} onLoad={() => act({ do: 'roster', course: c.id })} />
-                ))}
-              </View>
-            )}
-            {step === 3 && (
-              <>
+                </>
+              )}
+              {step === 1 && (
+                <>
+                  <SubjectChoice value={subject} onChange={setSubject} />
+                  {S.map(x => (
+                    <View key={x.id} style={{ gap: 12 }}>
+                      <H2>{x.name}</H2>
+                      <CourseLine
+                        school={x}
+                        subject={subject}
+                        text={lines[x.id] ?? ''}
+                        onText={t => setLines(o => ({ ...o, [x.id]: t }))}
+                      />
+                      {coursesOf(db, x.id).length > 0 && (
+                        <Tokens>
+                          {coursesOf(db, x.id).map(c => (
+                            <Token
+                              key={c.id}
+                              text={courseName(c)}
+                              onRemove={() => {
+                                deleteCourse(db, c.id);
+                                toast('Curso eliminado.', true);
+                              }}
+                            />
+                          ))}
+                        </Tokens>
+                      )}
+                    </View>
+                  ))}
+                </>
+              )}
+              {step === 2 && (
                 <View>
-                  <AttendanceSwitch
-                    title="¿Tomás asistencia vos?"
-                    help="Vale para todos tus cursos. Después lo cambiás en cada uno."
-                    value={L.length > 0 && L.every(c => usesRoll(db, c))}
-                    onChange={on => L.forEach(c => setRoll(db, c.id, on))}
-                  />
+                  {L.map((c, i) => (
+                    <ListRow key={c.id} course={c} first={!i} onLoad={() => act({ do: 'roster', course: c.id })} />
+                  ))}
                 </View>
-                {S.filter(x => coursesOf(db, x.id).length).map(x => (
-                  <View key={x.id} style={{ gap: 12 }}>
-                    <H2>{x.name}</H2>
-                    <ModuleField school={x} />
-                    {coursesOf(db, x.id).map(c => (
-                      <View key={c.id} style={{ gap: 12 }}>
-                        <Row>
-                          <CourseTile name={c.name} color={c.color} size={36} />
-                          <H2 size={16} style={{ flex: 1 }}>
-                            {courseName(c)}
-                          </H2>
-                        </Row>
-                        <Slots course={c.id} />
-                      </View>
-                    ))}
+              )}
+              {step === 3 && (
+                <>
+                  <View>
+                    <AttendanceSwitch
+                      title="¿Tomás asistencia vos?"
+                      help="Vale para todos tus cursos. Después lo cambiás en cada uno."
+                      value={L.length > 0 && L.every(c => usesRoll(db, c))}
+                      onChange={on => L.forEach(c => setRoll(db, c.id, on))}
+                    />
                   </View>
-                ))}
-                <Row style={{ alignItems: 'flex-start' }}>
-                  <Icon name="mic" color={THEME.blue} />
-                  <T style={{ flex: 1 }}>Las notas también se dictan: tocá el micrófono de abajo cuando entres.</T>
-                </Row>
-              </>
-            )}
-          </View>
-        </Paper>
-      </Scroller>
-      <Row
-        style={{ backgroundColor: THEME.paper, paddingLeft: GUTTER, paddingRight: SIDE, paddingTop: 12, paddingBottom: insets.bottom + 12 }}
-      >
-        {step > 0 && <Btn big kind="soft" text="Atrás" onPress={() => move(step - 1)} />}
-        <Btn
-          big
-          kind="pri"
-          style={{ flex: 1 }}
-          text={step === 3 ? (later ? 'Entrar y hacerlo después' : 'Entrar a Recreo') : later ? 'Seguir, lo hago después' : 'Seguir'}
-          onPress={next}
-        />
-      </Row>
+                  {S.filter(x => coursesOf(db, x.id).length).map(x => (
+                    <View key={x.id} style={{ gap: 12 }}>
+                      <H2>{x.name}</H2>
+                      <ModuleField school={x} />
+                      {coursesOf(db, x.id).map(c => (
+                        <View key={c.id} style={{ gap: 12 }}>
+                          <Row>
+                            <CourseTile name={c.name} color={c.color} size={36} />
+                            <H2 size={16} style={{ flex: 1 }}>
+                              {courseName(c)}
+                            </H2>
+                          </Row>
+                          <Slots course={c.id} />
+                        </View>
+                      ))}
+                    </View>
+                  ))}
+                  <Row style={{ alignItems: 'flex-start' }}>
+                    <Icon name="mic" color={THEME.blue} />
+                    <T style={{ flex: 1 }}>Las notas también se dictan: tocá el micrófono de abajo cuando entres.</T>
+                  </Row>
+                </>
+              )}
+            </View>
+          </Paper>
+        </Scroller>
+        {/* The buttons float: the sheet goes on behind them */}
+        <View onLayout={e => setFoot(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+          <Row style={{ paddingLeft: GUTTER, paddingRight: SIDE, paddingTop: 12, paddingBottom: insets.bottom + 12 }}>
+            {step > 0 && <Btn big kind="soft" text="Atrás" onPress={() => move(step - 1)} />}
+            <Btn
+              big
+              kind="pri"
+              style={{ flex: 1 }}
+              text={step === 3 ? (later ? 'Entrar y hacerlo después' : 'Entrar a Recreo') : later ? 'Seguir, lo hago después' : 'Seguir'}
+              onPress={next}
+            />
+          </Row>
+        </View>
+      </View>
     </KeyboardAvoidingView>
   );
 }
