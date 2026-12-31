@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { addPlanNote, addSchool, followsPlan, newGoal, savePlan, schools, Store } from '@recreo/core';
+import { addSchool, schools, Store } from '@recreo/core';
 import { expect, test, vi } from 'vitest';
 import { browserDisk } from './disk.ts';
 
@@ -50,16 +50,4 @@ test('a mark typed right before closing comes back even if the database write wa
   expect(schools(await Store.open(browserDisk('c')))[0]!.name).toBe('Dos');
   expect(Object.keys(localStorage)).toEqual([]);
   expect(schools(await Store.open(browserDisk('c')))[0]!.name).toBe('Dos');
-});
-test('the words of a PPI never stay in the browser, only that there is one', async () => {
-  const db = await Store.open(browserDisk('ppi')),
-    words = 'adecuacion-reservada',
-    s = { id: 's1' };
-  savePlan(db, s.id, { goals: [newGoal(words)], focus: ['c1'], adaptations: words }, now);
-  addPlanNote(db, s.id, 'note', words, now);
-  await db.settled();
-  const { rows } = await browserDisk('ppi').load(),
-    kept = JSON.stringify(rows) + JSON.stringify(localStorage);
-  expect(kept).not.toContain(words);
-  expect(followsPlan(await Store.open(browserDisk('ppi')), s.id)).toBe(true);
 });

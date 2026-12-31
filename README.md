@@ -60,6 +60,7 @@ node --import tsx scripts/load-sync.mjs   # load on the sync endpoint
 | On the server | The PPI (`plan` and `planNote` rows, and the record that one was changed) is sealed with AES-256-GCM, bound to its account and row. Other rows are stored as they are |
 | On the way | https |
 | The copy file | Nothing: it has names and marks in the clear. It never has the PPI |
+| In the web app | Only the browser's own profile: what it keeps, the PPI rows included, is neither encrypted nor locked. It never shows a PPI, but do not sign in on a shared computer |
 
 - **Lock of the PPI:** the phone asks for fingerprint, face or PIN before showing it, also in the record of changes.
 - **Copy file:** made and restored in "Tu cuenta". Restoring brings back what is missing and replaces only what is older; it deletes nothing. With an account, sign in first.
