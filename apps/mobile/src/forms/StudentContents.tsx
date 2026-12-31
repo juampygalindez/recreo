@@ -1,16 +1,5 @@
 import type { C, Reached, S } from '@recreo/core';
-import {
-  contents,
-  contentsFor,
-  casualName,
-  progressOf,
-  reached,
-  REACHED,
-  REACHED_WORDS,
-  setReached,
-  shortDate,
-  touchReached,
-} from '@recreo/core';
+import { contents, casualName, progressOf, reached, REACHED, REACHED_WORDS, setReached, shortDate, touchReached } from '@recreo/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -100,7 +89,7 @@ export function StudentContents({ course: c, student: s }: { course: C; student:
   const db = useDb(),
     { close } = useApp(),
     [open, setOpen] = useState(''),
-    L = contentsFor(db, c, s.id),
+    L = contents(db, c.id),
     rank = (id: string) => {
       const p = reached(db, id, s.id);
       return p ? RANK[p.state] : 2;

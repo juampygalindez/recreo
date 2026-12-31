@@ -1,4 +1,4 @@
-import type { Persistence, StoredRow } from '@recreo/core';
+import { isRestricted, type Persistence, type Ppi, type StoredRow } from '@recreo/core';
 
 type Message = { rows: StoredRow[] } | { reload: true };
 const wait = <T>(r: IDBRequest<T>) =>
@@ -10,6 +10,16 @@ const finished = (t: IDBTransaction) =>
   new Promise<void>((ok, no) => {
     t.oncomplete = () => ok();
     t.onerror = t.onabort = () => no(t.error);
+  });
+
+/**
+ * A browser has neither encryption nor a lock, so the words of a PPI are never kept in it. Only that there is one stays:
+ * without it, that student would be compared with the course again.
+ */
+const plain = (rows: StoredRow[]) =>
+  rows.flatMap(r => {
+    if (!r.d || !isRestricted(r.c, r.d)) return [r];
+    return r.c === 'plan' ? [{ ...r, d: { ...(r.d as Ppi), goals: [], focus: [], adaptations: '' } }] : [];
   });
 
 export interface Tabs {
@@ -85,7 +95,8 @@ export function browserDisk(name = 'recreo'): Persistence & Tabs {
       for (const k of found) localStorage.removeItem(k);
       return { rows: late.length ? [...byKey.values()] : rows, meta: Object.fromEntries(keys.map((k, i) => [String(k), values[i]!])) };
     },
-    async save(rows, meta) {
+    async save(all, meta) {
+      const rows = plain(all);
       jot(rows);
       const t = (await open()).transaction(['rows', 'meta'], 'readwrite'),
         done = finished(t),

@@ -1,4 +1,4 @@
-import { COLORS, CONTENT_KINDS, NOTE_KINDS, PLAN_NOTE_KINDS, REACHED, REMINDER_KINDS, TABLES, type Table } from '@recreo/core';
+import { COLORS, CONTENT_KINDS, MOST, NOTE_KINDS, PLAN_NOTE_KINDS, REACHED, REMINDER_KINDS, TABLES, type Table } from '@recreo/core';
 import { z } from 'zod';
 
 // Postgres jsonb cannot store U+0000 or half an emoji, and one such character would block the whole outbox
@@ -78,7 +78,7 @@ const SHAPES: { [T in Table]: z.ZodType } = {
     sign: z.enum(['plus', 'minus', 'part', 'none']),
     mark: text(6),
     per: z.number().int().min(1).max(1000).optional(),
-    points: z.number().min(0).max(100).optional(),
+    points: z.number().min(0).max(MOST.points).optional(),
     subject: text(80).optional(),
     off: z.boolean().optional(),
     n: int,
@@ -89,7 +89,7 @@ const SHAPES: { [T in Table]: z.ZodType } = {
   plan: z.object({
     student: id,
     from: day,
-    goals: z.array(z.object({ id, text: text(800), contents: z.array(id).max(100), done: day.optional() })).max(40),
+    goals: z.array(z.object({ id, text: text(800), contents: z.array(id).max(100), done: day.optional() })).max(MOST.goals),
     focus: z.array(id).max(200),
     adaptations: text(6000),
     ended: day.optional(),

@@ -82,8 +82,9 @@ test('whoever follows a PPI is never compared with the course', () => {
   expect(r.studentState(db, c, uma, now)).toMatchObject({ flag: 'ok', own: true, level: 'none', trend: null });
   expect(r.stats(db, c, term)).toMatchObject({ passing: 1, below: [], list: [{ s: { id: ciro.id } }] });
   expect(r.watchList(db, now).filter(w => w.student?.id === uma.id)).toEqual([]);
-  expect(r.contentsFor(db, c, uma.id).map(x => x.name)).toEqual(['Ecuaciones']);
-  expect(r.contentsFor(db, c, ciro.id)).toHaveLength(2);
+  for (const x of r.contents(db, c.id)) r.setReached(db, x.id, [uma.id, ciro.id], 'todo', now);
+  expect(r.pendingContents(db, c, uma.id).map(x => x.content.name)).toEqual(r.pendingContents(db, c, ciro.id).map(x => x.content.name));
+  expect(r.document(db, 'pendientes', c, null).rows).toHaveLength(4);
   const [goal] = r.planOf(db, uma.id)!.goals;
   r.setGoalDone(db, uma.id, goal!.id, true, later);
   expect(r.planOf(db, uma.id)!.goals).toEqual([{ ...goal, done: later.today }]);

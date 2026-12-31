@@ -1,5 +1,5 @@
 import type { AttendanceMark, Category } from './model.ts';
-import { attendanceId, newId, workId } from './model.ts';
+import { attendanceId, MOST, newId, workId } from './model.ts';
 import type { C, Now, S } from './queries.ts';
 import { attendance, students, turnAt } from './queries.ts';
 import type { Store, Writer } from './store.ts';
@@ -34,6 +34,7 @@ export function saveCategory(db: Store, id: string | null, d: Omit<Category, 'n'
   if (!name) return 'Escribí un nombre.';
   if (!mark) return 'Escribí el signo que va en la planilla.';
   if (/^[AJ]$/i.test(mark)) return 'La A y la J ya son para las ausencias.';
+  if (points && points > MOST.points) return `Los puntos llegan hasta ${MOST.points}.`;
   const same = categories(db, subject || undefined).find(c => c.id !== id && (norm(c.name) === norm(name) || c.mark === mark));
   if (same) return `Ya usás ${same.mark === mark ? `el signo ${mark}` : 'ese nombre'} en «${same.name}».`;
   // What went wrong is information for the teacher: it never takes points away

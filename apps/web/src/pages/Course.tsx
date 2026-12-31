@@ -8,6 +8,7 @@ import {
   currentTerm,
   fmt1,
   fullName,
+  followsPlan,
   level,
   longDate,
   norm,
@@ -99,7 +100,7 @@ function Person({ student: s, course: c, term, detail }: { student: S; course: C
   return (
     <button type="button" className="person" onClick={() => act({ do: 'student', student: s.id, course: c.id })}>
       <b>{fullName(s)}</b>
-      <span className={`score ${level(db, c, a)}`}>{fmt1(a) || '–'}</span>
+      <span className={`score ${followsPlan(db, s.id) ? 'none' : level(db, c, a)}`}>{fmt1(a) || '–'}</span>
       <small>{detail}</small>
       <Icon name="right" />
     </button>

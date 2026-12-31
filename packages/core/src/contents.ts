@@ -1,6 +1,5 @@
 import type { Content, Progress, Reached, With } from './model.ts';
 import { newId, progressId } from './model.ts';
-import { planOf } from './plan.ts';
 import type { C, Now, S } from './queries.ts';
 import { students } from './queries.ts';
 import type { Store } from './store.ts';
@@ -85,16 +84,9 @@ export function touchReached(db: Store, content: string, student: string, state:
     again = p?.date === now.today && p.state === state && (!t || t === p.text);
   setReached(db, content, [student], again ? null : state, now, t);
 }
-/** What this student works on: the prioritized contents of their PPI in this course, or all of them. */
-export function contentsFor(db: Store, c: C, student: string): With<Content>[] {
-  const L = contents(db, c.id),
-    focus = planOf(db, student)?.focus,
-    mine = focus && L.filter(x => focus.includes(x.id));
-  return mine?.length ? mine : L;
-}
-/** Looked at and not reached yet. */
+/** Looked at and not reached yet. All of them: a shorter list would tell who has a PPI and what it puts first. */
 export const pendingContents = (db: Store, c: C, student: string) =>
-  contentsFor(db, c, student).flatMap(content => {
+  contents(db, c.id).flatMap(content => {
     const p = reached(db, content.id, student);
     return p && p.state !== 'done' ? [{ content, p }] : [];
   });
@@ -106,13 +98,12 @@ export interface ContentCount {
   /** Nothing recorded yet. */
   none: S[];
 }
-/** Who is where with each content of the course. Whoever has other priorities in their PPI is left out. */
+/** Who is where with each content of the course. */
 export const contentCounts = (db: Store, c: C): ContentCount[] =>
   db.memo('contentCounts/' + c.id, () =>
     contents(db, c.id).map(content => {
       const n: ContentCount = { content, done: [], part: [], todo: [], none: [] };
-      for (const s of students(db, c))
-        if (contentsFor(db, c, s.id).includes(content)) n[reached(db, content.id, s.id)?.state ?? 'none'].push(s);
+      for (const s of students(db, c)) n[reached(db, content.id, s.id)?.state ?? 'none'].push(s);
       return n;
     }),
   );

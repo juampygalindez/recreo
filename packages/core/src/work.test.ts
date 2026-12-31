@@ -28,6 +28,11 @@ test('an equivalence never takes points away', () => {
   expect(r.saveCategory(db, 'yes', { ...r.CATEGORIES.yes, per: 5, points: -1 })).toBeNull();
   expect(r.category(db, 'yes')!.points).toBeUndefined();
 });
+test('more points than the server takes are not saved', () => {
+  const { db } = small();
+  expect(r.saveCategory(db, null, { name: 'Extra', sign: 'plus', mark: 'E', per: 5, points: 150 })).toContain('100');
+  expect(db.all('category')).toEqual([]);
+});
 test('whoever has neither a sign nor an absence is still to be recorded', () => {
   const { db, c, ciro, ana, uma } = small();
   r.setDaily(db, c.id, now.today, [ciro.id], 'yes');

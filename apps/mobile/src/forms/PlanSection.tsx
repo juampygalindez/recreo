@@ -7,6 +7,7 @@ import {
   deletePlanNote,
   endPlan,
   linkedContents,
+  MOST,
   newGoal,
   PLAN_NOTE_KINDS,
   planNotes,
@@ -267,7 +268,7 @@ function Plan({ course: c, student: s }: { course: C; student: S }) {
           ),
         )}
         {editing && !p.goals.some(g => g.id === editing.id) && editor(editing, false)}
-        {!editing && <Link icon="plus" text="Agregar objetivo" onPress={() => setEditing(newGoal())} />}
+        {!editing && p.goals.length < MOST.goals && <Link icon="plus" text="Agregar objetivo" onPress={() => setEditing(newGoal())} />}
       </View>
       <View style={{ gap: 4 }}>
         <T w="700" accessibilityRole="header">

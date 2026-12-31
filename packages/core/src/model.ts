@@ -239,6 +239,8 @@ export const RESTRICTED: readonly Table[] = ['plan', 'planNote'];
 /** Also the record that one was changed: it already says whose it is. */
 export const isRestricted = (c: Table, d: object) =>
   RESTRICTED.includes(c) || (c === 'change' && RESTRICTED.includes((d as Partial<Change>).c as Table));
+/** What the server takes, said to the teacher before it is refused there. */
+export const MOST = { points: 100, goals: 40 } as const;
 export type With<T> = T & { id: string };
 
 export const COLORS = ['rosa', 'amarillo', 'verde', 'naranja', 'lila', 'coral', 'menta', 'arena'] as const;

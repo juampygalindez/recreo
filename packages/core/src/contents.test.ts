@@ -28,14 +28,14 @@ test('the history of a student with a content is the newest first, whatever the 
   expect(r.progressOf(db, eq.id, uma.id).map(p => p.date)).toEqual([may.today, april.today, march.today]);
   expect(r.reached(db, eq.id, uma.id)!.state).toBe('done');
 });
-test('priorities of a PPI change who is counted and what is pending', () => {
+test('priorities of a PPI change neither who is counted nor what is pending: they are only read behind the lock', () => {
   const { db, c, ciro, uma, eq, fn } = small();
   r.setReached(db, fn.id, [ciro.id, uma.id], 'todo', march);
   expect(r.contentCounts(db, c)[1]!.todo).toHaveLength(2);
   expect(r.pendingContents(db, c, uma.id)).toHaveLength(1);
   r.savePlan(db, uma.id, { goals: [], focus: [eq.id], adaptations: '' }, march);
-  expect(r.contentCounts(db, c)[1]!.todo.map(s => s.id)).toEqual([ciro.id]);
-  expect(r.pendingContents(db, c, uma.id)).toEqual([]);
+  expect(r.contentCounts(db, c)[1]!.todo.map(s => s.id)).toEqual([ciro.id, uma.id]);
+  expect(r.pendingContents(db, c, uma.id)).toHaveLength(1);
 });
 test('a plan keeps contents that are elsewhere or gone, and shows only the ones that exist', () => {
   const { db, c, uma, eq, fn } = small();
@@ -57,7 +57,8 @@ test('a plan keeps contents that are elsewhere or gone, and shows only the ones 
     ['Cinemática', 'part'],
     ['Ecuaciones', null],
   ]);
-  expect(r.contentsFor(db, c, uma.id).map(x => x.name)).toEqual(['Ecuaciones']);
+  // Outside the lock nothing is shorter for whoever has priorities
+  expect(r.contentCounts(db, c).map(n => n.none.length + n.part.length)).toEqual(r.contents(db, c.id).map(() => 2));
 });
 test('a touch marks today, a second one takes it away, and earlier days stay', () => {
   const { db, uma, eq } = small();
